@@ -14,7 +14,6 @@ concurrency:
 env:
   SOURCE_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   RELEASE_ID: '462498432'
-  RELEASE_TAG: dev-test-1.1.0-e3325ea
 
 jobs:
   build-and-deliver:
@@ -119,11 +118,18 @@ jobs:
           cd "$RUNNER_TEMP/draft-assets"
           endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
           validate_draft() {
-            jq -e --arg commit "$SOURCE_COMMIT" --arg tag "$RELEASE_TAG" \
-              '.draft and .target_commitish == $commit and .tag_name == $tag' >/dev/null
+            jq -e --arg commit "$SOURCE_COMMIT" --argjson id "$RELEASE_ID" \
+              '.draft and .id == $id and .target_commitish == $commit' >/dev/null
           }
           gh api "$endpoint" | validate_draft
-          gh release upload "$RELEASE_TAG" "$DELIVERY_NAME" "$DELIVERY_NAME.sha256" --repo "$GITHUB_REPOSITORY"
+          upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
+          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256"; do
+            type=text/plain
+            [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
+            name=$(jq -rn --arg name "$file" '$name | @uri')
+            gh api --method POST -H "Content-Type: $type" --input "$file" "$upload?name=$name" \
+              --jq '{name,state,size,digest}'
+          done
           gh api "$endpoint" > release.json
           validate_draft < release.json
           for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256"; do
