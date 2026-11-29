@@ -28,6 +28,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private val db = DatabaseHelper(context)
     private val alarms = AlarmScheduler(context)
     private val mode = AirplaneModeManager(context)
+    private val userManager = requireNotNull(context.getSystemService(UserManager::class.java))
+    private val notifications = requireNotNull(context.getSystemService(NotificationManager::class.java))
+
+    // Installed and invoked on Android's main thread.
+    var listener: ((Map<String, Any?>) -> Unit)? = null
 
     // This observer is useful while the process is alive. Reconciliation also
     // compares the actual bit with the last observed value after process death.
@@ -50,19 +55,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
         enqueue(method, result) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
-                "saveSchedule" -> {
+                "saveSchedule" -> edit {
                     val id = db.save(args, Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
                 }
-                "setEnabled" -> {
+                "setEnabled" -> edit {
                     db.setEnabled(args["id"] as String, args["enabled"] as Boolean)
                     reconcile("schedule edit")
                 }
-                "deleteSchedule" -> {
+                "deleteSchedule" -> edit {
                     db.delete(args["id"] as String)
                     reconcile("schedule edit")
                 }
-                "quickSleep" -> {
+                "quickSleep" -> edit {
                     val existing = db.schedules().firstOrNull {
                         it["id"] == DatabaseHelper.QUICK_SLEEP ||
                             it["name"] == "Quick Sleep Mode" &&
@@ -90,6 +95,15 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("root setup") + ("operation" to operation.wire())
                 }
                 "manual" -> manual(args["enabled"] as Boolean)
+                "diagnostic" -> {
+                    val observed = mode.observe()
+                    val operation = if (observed == null) {
+                        Operation(Outcome.FAILED, "Could not read the starting airplane-mode state")
+                    } else {
+                        mode.toggle(observed).also { record("diagnostic", null, observed, it) }
+                    }
+                    reconcile("diagnostic") + ("operation" to operation.wire())
+                }
                 "history" -> mapOf("entries" to db.history())
                 "clearHistory" -> {
                     db.clearHistory()
@@ -104,13 +118,22 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
     }
 
+    private fun edit(action: () -> Map<String, Any?>): Map<String, Any?> {
+        // A pending repair survives a killed process between the SQLite write and
+        // registration. Set it before touching rows so there is no mutation gap.
+        alarms.setRecovery(AlarmScheduler.MUTATION, Instant.now().plusSeconds(30), allowInexact = true)
+        val response = action()
+        alarms.setRecovery(AlarmScheduler.MUTATION, null)
+        return response
+    }
+
     fun onBroadcast(intent: Intent, pending: BroadcastReceiver.PendingResult) {
         val finished = AtomicBoolean()
         val finish = Runnable { if (finished.compareAndSet(false, true)) pending.finish() }
         main.postDelayed(finish, 8500)
         worker.execute {
             try {
-                if (context.getSystemService(UserManager::class.java).isUserUnlocked) {
+                if (userManager.isUserUnlocked) {
                     val source = intent.action
                     if (source == AlarmScheduler.ACTION) dispatchAlarm(intent)
                     else reconcile(source ?: "recovery")
@@ -129,8 +152,14 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val uri = intent.data ?: return
         if (uri.scheme != "scheduler" || uri.authority != context.packageName) return
         val path = uri.pathSegments
-        if (path == listOf("recovery", AlarmScheduler.RESTORE) || path == listOf("recovery", AlarmScheduler.RETRY)) {
-            reconcile(if (path.last() == AlarmScheduler.RESTORE) "restoration alarm" else "restoration retry")
+        if (path.size == 2 && path[0] == "recovery" &&
+            path[1] in setOf(AlarmScheduler.RESTORE, AlarmScheduler.RETRY, AlarmScheduler.MUTATION)
+        ) {
+            reconcile(when (path[1]) {
+                AlarmScheduler.RESTORE -> "restoration alarm"
+                AlarmScheduler.RETRY -> "restoration retry"
+                else -> "schedule edit recovery"
+            })
             return
         }
         if (path.size != 3 || path[0] != "schedule") return
@@ -145,10 +174,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val rows = db.schedules()
         val rules = rules(rows)
         val planner = SchedulePlanner(Clock.systemDefaultZone())
-        val now = Instant.now()
-        val plan = planner.plan(rules, now)
         val authorized = mode.verifyAuthorization()
         val exact = alarms.hasExactAccess()
+        val now = Instant.now()
+        val plan = planner.plan(rules, now)
         val generation = UUID.randomUUID().toString()
         val previous = loadArmed()
         val armed = if (exact && authorized) plan.nextEdges.filter { alarms.register(it, generation) } else emptyList()
@@ -163,7 +192,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val state = if (source == Intent.ACTION_TIME_CHANGED || source == Intent.ACTION_TIMEZONE_CHANGED) {
             oldState.copy(manualUntil = oldState.manualUntil?.let { plan.nextBoundary })
         } else oldState
-        val current = SchedulerEngine(port(source, event)).reconcile(state, plan, now, ready)
+        var outcome: Operation? = null
+        val current = SchedulerEngine(port(source, event) { outcome = it }).reconcile(state, plan, now, ready)
+        val operation = outcome
         val statuses = rows.associate { row ->
             val id = row["id"] as String
             val status = when {
@@ -172,26 +203,31 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 !authorized -> "unsupported"
                 !exact -> "pending"
                 Edge.values().any { (id to it) !in keys } -> "failed"
-                id in plan.active && (!ready || plan.nextOff == null) -> "failed"
+                id in plan.active && (!ready || plan.nextOff == null ||
+                    operation?.outcome?.let { it != Outcome.SUCCESS } == true) -> "failed"
                 id in plan.active -> "active"
                 else -> "armed"
             }
             id to status
         }
-        return mapOf(
+        val snapshot = mapOf(
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
             "restorationFailed" to (current.owned && current.retryCount > 0),
             "notifications" to prefs.getBoolean("notifications", false),
             "notificationsAllowed" to notificationsAllowed(),
+            "reason" to operation?.reason,
             "outcome" to when {
                 statuses.values.any { it == "failed" } -> if (keys.isEmpty()) "failed" else "partial"
                 statuses.values.any { it == "unsupported" } -> "unsupported"
                 statuses.values.any { it == "pending" } -> "failed"
+                operation != null -> operation.outcome.name.lowercase()
                 else -> "success"
             },
         )
+        if (source != "foreground") main.post { listener?.invoke(snapshot) }
+        return snapshot
     }
 
     private fun manual(enable: Boolean): Map<String, Any?> {
@@ -209,14 +245,16 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return reconcile("manual") + ("operation" to operation.wire())
     }
 
-    private fun port(source: String, event: AlarmEvent?) = object : SchedulerPort {
+    private fun port(source: String, event: AlarmEvent?, onResult: (Operation) -> Unit = {}) = object : SchedulerPort {
         override fun save(state: SessionState) = saveSession(state)
         override fun observe() = mode.observe()
         override fun toggle(enable: Boolean) = mode.toggle(enable)
         override fun armRestoration(at: Instant?) = alarms.setRecovery(AlarmScheduler.RESTORE, at)
         override fun armRetry(at: Instant?) = alarms.setRecovery(AlarmScheduler.RETRY, at, allowInexact = true)
-        override fun record(enable: Boolean, result: Operation) =
+        override fun record(enable: Boolean, result: Operation) {
+            onResult(result)
             this@SchedulerRuntime.record(source, event, enable, result)
+        }
     }
 
     private fun recoverFromStorageError() {
@@ -235,16 +273,14 @@ internal class SchedulerRuntime private constructor(private val context: Context
         runCatching { notify(enable, operation) }.onFailure { Log.w(TAG, "Could not post notification", it) }
     }
 
-    private fun notificationsAllowed(): Boolean =
-        context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    private fun notificationsAllowed(): Boolean = notifications.areNotificationsEnabled()
 
     private fun notify(enable: Boolean, operation: Operation) {
         if (!prefs.getBoolean("notifications", false) || !notificationsAllowed()) return
-        val manager = context.getSystemService(NotificationManager::class.java)
         val channel = "airplane_execution"
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(channel, "Schedule results", NotificationManager.IMPORTANCE_DEFAULT))
+            notifications.createNotificationChannel(NotificationChannel(channel, "Schedule results", NotificationManager.IMPORTANCE_DEFAULT))
             Notification.Builder(context, channel)
         } else Notification.Builder(context)
         val success = operation.outcome == Outcome.SUCCESS
@@ -255,7 +291,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             else -> "Check connectivity restoration"
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(if (success) 1 else 2, builder.setSmallIcon(R.drawable.ic_stat_airplane)
+        notifications.notify(if (success) 1 else 2, builder.setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle(title).setContentText(operation.reason ?: "Airplane Mode Scheduler")
             .setContentIntent(open).setAutoCancel(true).build())
     }
@@ -302,7 +338,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun enqueue(source: String, result: ((Map<String, Any?>) -> Unit)? = null, action: () -> Map<String, Any?>) {
         worker.execute {
             val response = try {
-                if (context.getSystemService(UserManager::class.java).isUserUnlocked) action()
+                if (userManager.isUserUnlocked) action()
                 else mapOf("outcome" to "failed", "error" to "Unlock Android to access schedules")
             } catch (error: IllegalArgumentException) {
                 mapOf("outcome" to "failed", "error" to (error.message ?: "Invalid schedule"))

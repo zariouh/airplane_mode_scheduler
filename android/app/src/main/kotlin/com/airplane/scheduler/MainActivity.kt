@@ -7,12 +7,23 @@ import android.os.Build
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val scheduler = SchedulerRuntime.get(this)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/updates")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    scheduler.listener = events::success
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    scheduler.listener = null
+                }
+            })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/scheduler")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

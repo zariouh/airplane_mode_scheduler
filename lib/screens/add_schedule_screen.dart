@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:uuid/uuid.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
-import '../services/database_service.dart';
+import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
-import '../utils/logger.dart';
 
 class AddScheduleScreen extends ConsumerStatefulWidget {
-  final String? scheduleId;
+  final Schedule? schedule;
 
-  const AddScheduleScreen({super.key, this.scheduleId});
+  const AddScheduleScreen({super.key, this.schedule});
 
   @override
   ConsumerState<AddScheduleScreen> createState() => _AddScheduleScreenState();
@@ -26,41 +24,18 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
   TimeOfDay _disableTime = const TimeOfDay(hour: 7, minute: 0);
   List<bool> _selectedDays = [true, true, true, true, true, true, true];
   bool _isLoading = false;
-  bool _isEditing = false;
+  bool get _isEditing => widget.schedule != null;
 
   @override
   void initState() {
     super.initState();
-    if (widget.scheduleId != null) {
-      _isEditing = true;
-      _loadSchedule();
-    }
-  }
-
-  Future<void> _loadSchedule() async {
-    setState(() => _isLoading = true);
-    try {
-      final schedule = await DatabaseService().getSchedule(widget.scheduleId!);
-      if (schedule != null && mounted) {
-        setState(() {
-          _nameController.text = schedule.name;
-          _descriptionController.text = schedule.description ?? '';
-          _enableTime = TimeOfDay(
-            hour: schedule.enableTime.hour,
-            minute: schedule.enableTime.minute,
-          );
-          _disableTime = TimeOfDay(
-            hour: schedule.disableTime.hour,
-            minute: schedule.disableTime.minute,
-          );
-          _selectedDays = List.from(schedule.daysOfWeek);
-        });
-      }
-    } catch (e) {
-      AppLogger.e('Error loading schedule', e);
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
+    if (widget.schedule case final schedule?) {
+      _nameController.text = schedule.name;
+      _descriptionController.text = schedule.description ?? '';
+      _enableTime = TimeOfDay(hour: schedule.enableTime.hour, minute: schedule.enableTime.minute);
+      _disableTime = TimeOfDay(hour: schedule.disableTime.hour, minute: schedule.disableTime.minute);
+      if (schedule.daysOfWeek.length == 7) {
+        _selectedDays = List.of(schedule.daysOfWeek);
       }
     }
   }
@@ -167,7 +142,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                   // Days of week section
                   _buildSectionHeader(
                     context,
-                    'Repeat',
+                    'Start days',
                     LucideIcons.calendar,
                   ),
                   const SizedBox(height: AppConstants.spacingMd),
@@ -274,7 +249,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.1),
+                  color: iconColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
                 ),
                 child: Icon(
@@ -334,7 +309,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
     return Container(
       padding: const EdgeInsets.all(AppConstants.spacingMd),
       decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer.withOpacity(0.5),
+        color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
       ),
       child: Row(
@@ -348,7 +323,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
           const SizedBox(width: AppConstants.spacingSm),
           Expanded(
             child: Text(
-              'Make sure you have granted all required permissions for the app to automatically toggle airplane mode.',
+              'Overnight schedules end on the following day.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSecondaryContainer,
               ),
@@ -365,17 +340,8 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
     final pickedTime = await showTimePicker(
       context: context,
       initialTime: initialTime,
-      builder: (context, child) {
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            alwaysUse24HourFormat: false,
-          ),
-          child: child!,
-        );
-      },
     );
-
-    if (pickedTime != null) {
+    if (pickedTime != null && mounted) {
       setState(() {
         if (isEnableTime) {
           _enableTime = pickedTime;
@@ -391,69 +357,37 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
       return;
     }
 
-    // Validate at least one day is selected
-    if (!_selectedDays.contains(true)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one day'),
-          backgroundColor: Colors.orange,
-        ),
-      );
+    final validation = validateSchedule(
+      _enableTime.hour * 60 + _enableTime.minute,
+      _disableTime.hour * 60 + _disableTime.minute,
+      _selectedDays,
+    );
+    if (validation != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(validation)));
       return;
     }
-
     setState(() => _isLoading = true);
-
     try {
+      final existing = widget.schedule;
       final schedule = Schedule(
-        id: _isEditing ? widget.scheduleId! : const Uuid().v4(),
+        id: existing?.id ?? '',
         name: _nameController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
-        enableTime: TimeOfDayInfo(
-          hour: _enableTime.hour,
-          minute: _enableTime.minute,
-        ),
-        disableTime: TimeOfDayInfo(
-          hour: _disableTime.hour,
-          minute: _disableTime.minute,
-        ),
-        daysOfWeek: _selectedDays,
-        isEnabled: true,
-        createdAt: DateTime.now(),
+        description: _descriptionController.text.trim(),
+        enableTime: TimeOfDayInfo(hour: _enableTime.hour, minute: _enableTime.minute),
+        disableTime: TimeOfDayInfo(hour: _disableTime.hour, minute: _disableTime.minute),
+        daysOfWeek: List.of(_selectedDays),
+        isEnabled: existing?.isEnabled ?? true,
+        createdAt: existing?.createdAt ?? DateTime.now(),
+        lastExecuted: existing?.lastExecuted,
       );
-
-      if (_isEditing) {
-        await ref.read(scheduleListProvider.notifier).updateSchedule(schedule);
-      } else {
-        await ref.read(scheduleListProvider.notifier).addSchedule(schedule);
-      }
-
+      final id = await ref.read(scheduleProvider.notifier).save(schedule, editing: _isEditing);
+      if (mounted) Navigator.pop(context, id);
+    } catch (error) {
       if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_isEditing
-                ? 'Schedule updated successfully'
-                : 'Schedule created successfully'),
-          ),
-        );
-      }
-    } catch (e) {
-      AppLogger.e('Error saving schedule', e);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 }

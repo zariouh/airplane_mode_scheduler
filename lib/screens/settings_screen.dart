@@ -1,12 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:flutter/services.dart'; // NEW: for MethodChannel
-import '../providers/permission_provider.dart';
-import '../services/airplane_mode_service.dart';
+
+import '../providers/schedule_provider.dart';
 import '../utils/constants.dart';
-import '../utils/logger.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -16,352 +12,105 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _appVersion = '';
-  bool _isAirplaneModeOn = false;
+  bool _busy = false;
 
-  static const platformRoot = MethodChannel('com.airplane.scheduler/root'); // NEW channel
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAppInfo();
-    _checkAirplaneModeStatus();
-  }
-
-  Future<void> _loadAppInfo() async {
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      setState(() {
-        _appVersion = '${packageInfo.version}+${packageInfo.buildNumber}';
-      });
-    } catch (e) {
-      AppLogger.e('Error loading app info', e);
+      await action();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _checkAirplaneModeStatus() async {
-    final status = await AirplaneModeService.isAirplaneModeOn();
-    setState(() {
-      _isAirplaneModeOn = status;
-    });
-  }
+  Future<void> _open(String method) => _run(
+    () => ref.read(schedulerServiceProvider).open(method),
+  );
+
+  Future<void> _toggle(String method, [bool? value]) => _run(() async {
+    final result = await ref.read(scheduleProvider.notifier).update(method, {'enabled': value});
+    final operation = result['operation'] as Map?;
+    if (mounted && operation != null) {
+      final message = operation['reason'] as String? ??
+          (method == 'requestRoot' ? 'Root authorized.' : 'Airplane-mode state verified.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final permissionStatus = ref.watch(permissionProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
-      body: ListView(
-        children: [
-          // Airplane Mode Status Card
-          Padding(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: _isAirplaneModeOn
-                                ? colorScheme.primaryContainer
-                                : colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMd,
-                            ),
-                          ),
-                          child: Icon(
-                            _isAirplaneModeOn
-                                ? LucideIcons.plane
-                                : LucideIcons.wifi,
-                            color: _isAirplaneModeOn
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.spacingMd),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Airplane Mode',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                _isAirplaneModeOn ? 'Currently ON' : 'Currently OFF',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _isAirplaneModeOn,
-                          onChanged: (value) => _toggleAirplaneMode(value),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+    final snapshot = ref.watch(scheduleProvider).valueOrNull;
+    final root = snapshot?.root;
+    final observed = snapshot?.observed;
+    final rootExplanation = switch (root) {
+      'authorized' => 'Root is authorized.',
+      'denied' => 'Root authorization was denied or revoked.',
+      'available' => 'A root provider was detected. Authorize this app to automate airplane mode.',
+      'unavailable' => 'No root provider detected. You can use Android’s airplane-mode settings.',
+      _ => 'Checking root access.',
+    };
+    return ListView(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.security),
+          title: const Text('Root access'),
+          subtitle: Text(rootExplanation),
+          trailing: TextButton(
+            onPressed: _busy ? null : () => _toggle('requestRoot'),
+            child: const Text('Authorize'),
           ),
-
-          // Permissions Section
-          _buildSectionHeader(context, 'Permissions'),
-          ListTile(
-            leading: Icon(
-              LucideIcons.alarmClock,
-              color: permissionStatus.hasExactAlarmPermission
-                  ? colorScheme.primary
-                  : colorScheme.error,
-            ),
-            title: const Text('Exact Alarm'),
-            subtitle: Text(
-              permissionStatus.hasExactAlarmPermission ? 'Granted' : 'Required',
-            ),
-            trailing: permissionStatus.hasExactAlarmPermission
-                ? const Icon(LucideIcons.checkCircle, color: Colors.green)
-                : const Icon(LucideIcons.alertCircle, color: Colors.orange),
-            onTap: () => _requestExactAlarmPermission(),
-          ),
-          ListTile(
-            leading: Icon(
-              LucideIcons.batteryCharging,
-              color: permissionStatus.hasBatteryOptimizationExemption
-                  ? colorScheme.primary
-                  : colorScheme.error,
-            ),
-            title: const Text('Battery Optimization'),
-            subtitle: Text(
-              permissionStatus.hasBatteryOptimizationExemption
-                  ? 'Exempted'
-                  : 'Required for background execution',
-            ),
-            trailing: permissionStatus.hasBatteryOptimizationExemption
-                ? const Icon(LucideIcons.checkCircle, color: Colors.green)
-                : const Icon(LucideIcons.alertCircle, color: Colors.orange),
-            onTap: () => _requestBatteryOptimization(),
-          ),          
-
-          const Divider(),
-
-          // Actions Section
-          _buildSectionHeader(context, 'Actions'),
-          ListTile(
-            leading: const Icon(LucideIcons.refreshCw),
-            title: const Text('Refresh Permissions'),
-            subtitle: const Text('Check permission status again'),
-            onTap: () => _refreshPermissions(),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.settings2),
-            title: const Text('Open System Settings'),
-            subtitle: const Text('Open app settings in Android'),
-            onTap: () => AirplaneModeService.openAirplaneModeSettings(),
-          ),
-
-          const Divider(),
-
-          // NEW: Grant Root Access button
-          ListTile(
-            leading: const Icon(LucideIcons.shield, color: Colors.green),
-            title: const Text('Grant Root Access'),
-            subtitle: const Text('Required for automatic airplane mode toggle (one-time Magisk popup)'),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () async {
-              try {
-                await platformRoot.invokeMethod('forceRootRequest');
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Root request triggered — check Magisk popup on your phone'),
-                    duration: Duration(seconds: 4),
-                  ),
-                );
-              } catch (e) {
-                AppLogger.e('Failed to trigger root request', e);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error triggering root: $e'),
-                    backgroundColor: Colors.orange,
-                  ),
-                );
-              }
-            },
-          ),
-
-          // Test Toggle Button
-          ListTile(
-            leading: const Icon(LucideIcons.plane, color: Colors.blue),
-            title: const Text('Test Airplane Mode Toggle'),
-            subtitle: const Text('ON → wait 5 seconds → OFF (diagnostic test)'),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () async {
-              try {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Turning Airplane Mode ON...')),
-                );
-
-                final successOn = await AirplaneModeService.toggleAirplaneMode(true);
-                if (!successOn) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to turn ON – check root grant'),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
-                  return;
-                }
-
-                await Future.delayed(const Duration(seconds: 5));
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Turning Airplane Mode OFF...')),
-                );
-
-                final successOff = await AirplaneModeService.toggleAirplaneMode(false);
-                if (successOff) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Test toggle completed successfully')),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to turn OFF – check root grant'),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
-                }
-
-                // Refresh status after test
-                await _checkAirplaneModeStatus();
-              } catch (e) {
-                AppLogger.e('Test toggle failed', e);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error during test: $e'),
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                );
-              }
-            },
-          ),
-
-          const Divider(),
-
-          // About Section
-          _buildSectionHeader(context, 'About'),
-          ListTile(
-            leading: const Icon(LucideIcons.info),
-            title: const Text('Version'),
-            subtitle: Text(_appVersion.isEmpty ? 'Loading...' : _appVersion),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.fileText),
-            title: const Text('Open Source Licenses'),
-            onTap: () => _showLicenses(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacingMd,
-        AppConstants.spacingMd,
-        AppConstants.spacingMd,
-        AppConstants.spacingSm,
-      ),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: colorScheme.primary,
-          fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-
-  Future<void> _toggleAirplaneMode(bool enable) async {
-    try {
-      final success = await AirplaneModeService.toggleAirplaneMode(enable);
-      if (success) {
-        setState(() {
-          _isAirplaneModeOn = enable;
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                enable ? 'Airplane mode enabled' : 'Airplane mode disabled',
-              ),
-            ),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to toggle airplane mode. Please check root access.'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      AppLogger.e('Error toggling airplane mode', e);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _requestExactAlarmPermission() async {
-    await ref.read(permissionProvider.notifier).requestExactAlarmPermission();
-  }
-
-  Future<void> _requestBatteryOptimization() async {
-    await ref.read(permissionProvider.notifier).requestBatteryOptimizationExemption();
-  }
-
-  
-  Future<void> _refreshPermissions() async {
-    await ref.read(permissionProvider.notifier).checkPermissions();
-    await _checkAirplaneModeStatus();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Permissions refreshed')),
-      );
-    }
-  }
-
-  void _showLicenses() {
-    showLicensePage(
-      context: context,
-      applicationName: AppConstants.appName,
-      applicationVersion: _appVersion,
+        ListTile(
+          leading: const Icon(Icons.alarm),
+          title: const Text('Alarms & reminders'),
+          subtitle: Text(snapshot?.exact == true ? 'Exact alarms allowed' : 'Exact alarms need access'),
+          onTap: _busy ? null : () => _open('exactAlarmSettings'),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.airplanemode_active),
+          title: const Text('Airplane mode'),
+          subtitle: const Text('Manual changes apply until the next scheduled transition.'),
+          value: observed ?? false,
+          onChanged: _busy || root != 'authorized' || observed == null ? null : (value) => _toggle('manual', value),
+        ),
+        ListTile(
+          title: const Text('Open Android airplane-mode settings'),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: _busy ? null : () => _open('airplaneSettings'),
+        ),
+        ListTile(
+          title: const Text('Check airplane-mode control'),
+          subtitle: const Text('Verify root control using the current state.'),
+          onTap: _busy || root != 'authorized' ? null : () => _toggle('diagnostic'),
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.notifications_outlined),
+          title: const Text('Schedule notifications'),
+          subtitle: Text(snapshot?.notificationsAllowed == false
+              ? 'Android notification access is off.'
+              : 'See schedule outcomes and connectivity warnings.'),
+          value: snapshot?.notifications ?? false,
+          onChanged: _busy || snapshot == null
+              ? null
+              : (enabled) => _run(() async {
+                  final notifier = ref.read(scheduleProvider.notifier);
+                  final service = ref.read(schedulerServiceProvider);
+                  await notifier.update('notifications', {'enabled': enabled});
+                  if (enabled && !snapshot.notificationsAllowed) {
+                    await service.open('requestNotifications');
+                    await notifier.refresh();
+                  }
+                }),
+        ),
+        const Divider(),
+        ListTile(
+          title: const Text('Open-source licenses'),
+          onTap: () => showLicensePage(context: context, applicationName: AppConstants.appName),
+        ),
+      ],
     );
   }
 }

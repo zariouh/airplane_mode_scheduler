@@ -25,14 +25,14 @@ class QuickSleepCard extends StatelessWidget {
             colors: [
               colorScheme.primary,
               colorScheme.primary.withBlue(
-                (colorScheme.primary.blue + 40).clamp(0, 255),
+                ((colorScheme.primary.b * 255).round() + 40).clamp(0, 255),
               ),
             ],
           ),
           borderRadius: BorderRadius.circular(AppConstants.borderRadiusLg),
           boxShadow: [
             BoxShadow(
-              color: colorScheme.primary.withOpacity(0.3),
+              color: colorScheme.primary.withValues(alpha: 0.3),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -50,7 +50,7 @@ class QuickSleepCard extends StatelessWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(
                         AppConstants.borderRadiusMd,
                       ),
@@ -66,7 +66,7 @@ class QuickSleepCard extends StatelessWidget {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -93,7 +93,7 @@ class QuickSleepCard extends StatelessWidget {
               Text(
                 'Set bedtime & wake time in one tap',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: Colors.white.withOpacity(0.8),
+                  color: Colors.white.withValues(alpha: 0.8),
                 ),
               ),
               const SizedBox(height: AppConstants.spacingLg),
@@ -104,13 +104,13 @@ class QuickSleepCard extends StatelessWidget {
                   _buildTimeIndicator(
                     icon: LucideIcons.plane,
                     label: 'ON at bedtime',
-                    time: '10:00 PM',
+                    time: const TimeOfDay(hour: 22, minute: 0).format(context),
                   ),
                   const SizedBox(width: AppConstants.spacingMd),
                   _buildTimeIndicator(
                     icon: LucideIcons.wifi,
                     label: 'OFF at wake time',
-                    time: '7:00 AM',
+                    time: const TimeOfDay(hour: 7, minute: 0).format(context),
                   ),
                 ],
               ),
@@ -130,7 +130,7 @@ class QuickSleepCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppConstants.spacingMd),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
+          color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
         ),
         child: Column(
@@ -140,7 +140,7 @@ class QuickSleepCard extends StatelessWidget {
               children: [
                 Icon(
                   icon,
-                  color: Colors.white.withOpacity(0.8),
+                  color: Colors.white.withValues(alpha: 0.8),
                   size: 16,
                 ),
                 const SizedBox(width: 6),
@@ -149,7 +149,7 @@ class QuickSleepCard extends StatelessWidget {
                     label,
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

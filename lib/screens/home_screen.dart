@@ -1,14 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:intl/intl.dart';
+
+import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
-import '../utils/constants.dart';
+import '../services/scheduler_service.dart';
+import '../widgets/bottom_nav_bar.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/quick_sleep_card.dart';
 import '../widgets/schedule_card.dart';
-import '../widgets/empty_state.dart';
-import '../widgets/bottom_nav_bar.dart';
 import 'add_schedule_screen.dart';
+import 'history_screen.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -19,288 +23,184 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  int _currentIndex = 0;
+  late final AppLifecycleListener _lifecycle;
+  int _tab = 0;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    unawaited(ref.read(scheduleProvider.notifier).refresh());
+  }
 
   @override
   Widget build(BuildContext context) {
-    final schedules = ref.watch(scheduleListProvider);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final now = DateTime.now();
-
+    final snapshot = ref.watch(scheduleProvider);
     return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // App Bar
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Schedules',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            DateFormat('EEEE, MMM d').format(now),
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => _openSettings(),
-                      icon: const Icon(LucideIcons.settings),
-                      style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spacingSm),
-                    FilledButton.icon(
-                      onPressed: () => _addNewSchedule(),
-                      icon: const Icon(LucideIcons.plus, size: 18),
-                      label: const Text('Add'),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppConstants.spacingMd,
-                          vertical: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      appBar: AppBar(
+        title: Text(['Schedules', 'History', 'Settings'][_tab]),
+        actions: [
+          if (_tab == 0)
+            IconButton(
+              tooltip: 'Refresh schedules',
+              onPressed: _refresh,
+              icon: const Icon(Icons.refresh),
             ),
-
-            // Quick Sleep Mode Card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingMd,
-                ),
-                child: QuickSleepCard(
-                  onTap: () => _createQuickSleepSchedule(),
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingLg),
-            ),
-
-            // Upcoming Section Header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingMd,
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      'Upcoming',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => _refreshSchedules(),
-                      icon: const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Refresh'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingSm),
-            ),
-
-            // Schedules List
-            schedules.when(
-              data: (scheduleList) {
-                if (scheduleList.isEmpty) {
-                  return const SliverToBoxAdapter(
-                    child: EmptyState(),
-                  );
-                }
-
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final schedule = scheduleList[index];
-                      return ScheduleCard(
-                        schedule: schedule,
-                        onToggle: (enabled) => _toggleSchedule(schedule.id, enabled),
-                        onEdit: () => _editSchedule(schedule.id),
-                        onDelete: () => _deleteSchedule(schedule.id),
-                      );
-                    },
-                    childCount: scheduleList.length,
-                  ),
-                );
-              },
-              loading: () => const SliverToBoxAdapter(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppConstants.spacingLg),
-                    child: CircularProgressIndicator(),
-                  ),
-                ),
-              ),
-              error: (error, stack) => SliverToBoxAdapter(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spacingLg),
-                    child: Column(
-                      children: [
-                        Icon(
-                          LucideIcons.alertCircle,
-                          size: 48,
-                          color: colorScheme.error,
-                        ),
-                        const SizedBox(height: AppConstants.spacingMd),
-                        Text(
-                          'Error loading schedules',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Text(
-                          error.toString(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.error,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingXl),
-            ),
-          ],
+        ],
+      ),
+      body: switch (_tab) {
+        1 => const HistoryScreen(),
+        2 => const SettingsScreen(),
+        _ => snapshot.when(
+          data: _schedules,
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: TextButton(onPressed: _refresh, child: const Text('Retry loading schedules')),
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addNewSchedule(),
-        icon: const Icon(LucideIcons.plus),
-        label: const Text('New Schedule'),
-      ),
+      },
+      floatingActionButton: _tab == 0
+          ? FloatingActionButton.extended(
+              onPressed: _busy ? null : () => _edit(),
+              icon: const Icon(LucideIcons.plus),
+              label: const Text('New Schedule'),
+            )
+          : null,
       bottomNavigationBar: BottomNavBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => _onNavTap(index),
+        currentIndex: _tab,
+        onTap: (index) => setState(() => _tab = index),
       ),
     );
   }
 
-  void _onNavTap(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-
-    if (index == 1) {
-      // History tab - could show execution history
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('History feature coming soon!'),
-          duration: Duration(seconds: 2),
+  Widget _schedules(SchedulerSnapshot snapshot) {
+    final observed = snapshot.observed;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 88),
+      children: [
+        ListTile(
+          leading: Icon(observed == true ? Icons.airplanemode_active : Icons.airplanemode_inactive),
+          title: Text(
+            observed == null ? 'Airplane mode unknown' : 'Airplane mode ${observed ? 'on' : 'off'}',
+          ),
+          subtitle: Text(
+            'Next ON  ${formatTransition(context, snapshot.nextOn)}\n'
+            'Next OFF  ${formatTransition(context, snapshot.nextOff)}',
+          ),
         ),
-      );
-    }
-  }
-
-  void _addNewSchedule() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const AddScheduleScreen(),
-      ),
+        if (snapshot.restorationFailed)
+          const ListTile(
+            leading: Icon(Icons.warning_amber),
+            title: Text('Connectivity restoration needs attention'),
+            subtitle: Text('Check airplane mode and turn it off in Android Settings if needed.'),
+          ),
+        if (snapshot.root != 'authorized' || !snapshot.exact)
+          ListTile(
+            leading: const Icon(Icons.settings),
+            title: const Text('Automatic switching needs setup'),
+            subtitle: Text(snapshot.root != 'authorized'
+                ? 'Root authorization is required. Android airplane-mode settings are available without it.'
+                : 'Allow Alarms & reminders to register exact transitions.'),
+            onTap: () => setState(() => _tab = 2),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: QuickSleepCard(onTap: () {
+            if (!_busy) unawaited(_change('quickSleep'));
+          }),
+        ),
+        if (snapshot.schedules.isEmpty) const EmptyState(),
+        for (final schedule in snapshot.schedules)
+          ScheduleCard(
+            key: ValueKey(schedule.id),
+            schedule: schedule,
+            status: snapshot.statusOf(schedule.id),
+            onToggle: (enabled) {
+              if (!_busy) unawaited(_change('setEnabled', schedule.id, enabled));
+            },
+            onEdit: () {
+              if (!_busy) unawaited(_edit(schedule));
+            },
+            onDelete: () {
+              if (!_busy) unawaited(_delete(schedule));
+            },
+          ),
+      ],
     );
   }
 
-  void _editSchedule(String id) {
-    // Navigate to edit screen with schedule ID
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AddScheduleScreen(scheduleId: id),
-      ),
+  Future<void> _edit([Schedule? schedule]) async {
+    final savedId = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => AddScheduleScreen(schedule: schedule)),
     );
+    if (mounted && savedId != null) _showStatus(savedId);
   }
 
-  Future<void> _deleteSchedule(String id) async {
+  Future<void> _delete(Schedule schedule) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Schedule?'),
-        content: const Text(
-          'This action cannot be undone. The schedule will be permanently deleted.',
-        ),
+        title: Text('Delete ${schedule.name}?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
         ],
       ),
     );
-
-    if (confirmed == true) {
-      await ref.read(scheduleListProvider.notifier).deleteSchedule(id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Schedule deleted'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    }
+    if (confirmed == true && mounted && !_busy) await _change('deleteSchedule', schedule.id);
   }
 
-  Future<void> _toggleSchedule(String id, bool enabled) async {
-    await ref.read(scheduleListProvider.notifier).toggleSchedule(id, enabled);
-  }
-
-  Future<void> _createQuickSleepSchedule() async {
-    await ref.read(scheduleListProvider.notifier).createQuickSleepMode();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Quick Sleep Mode schedule created!'),
-          duration: Duration(seconds: 2),
-        ),
+  Future<void> _change(String method, [String? id, bool? enabled]) async {
+    setState(() => _busy = true);
+    try {
+      final result = await ref.read(scheduleProvider.notifier).update(
+        method,
+        {'id': id, 'enabled': enabled},
       );
+      if (mounted) {
+        if (method == 'deleteSchedule') {
+          final message = result['outcome'] == 'success'
+              ? 'Schedule deleted.'
+              : 'Schedule deleted. Check the status of remaining schedules.';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        } else {
+          _showStatus((result['savedId'] as String?) ?? id!);
+        }
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _refreshSchedules() {
-    ref.read(scheduleListProvider.notifier).refresh();
+  void _showStatus(String id) {
+    final snapshot = ref.read(scheduleProvider).valueOrNull;
+    final status = snapshot?.statusOf(id);
+    final message = switch (status) {
+      ScheduleStatus.active || ScheduleStatus.armed => 'Schedule registered.',
+      ScheduleStatus.inactive => 'Schedule saved and disabled.',
+      ScheduleStatus.unsupported => 'Schedule saved. Authorize root to automate it.',
+      ScheduleStatus.pending => 'Schedule saved. Allow Alarms & reminders to activate it.',
+      _ => snapshot?.operationReason ?? 'Schedule saved. Alarm registration or execution needs attention.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
+}
 
-  void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const SettingsScreen(),
-      ),
-    );
-  }
+String formatTransition(BuildContext context, DateTime? time) {
+  if (time == null) return '—';
+  final date = MaterialLocalizations.of(context).formatShortDate(time);
+  return '$date · ${TimeOfDay.fromDateTime(time).format(context)}';
 }

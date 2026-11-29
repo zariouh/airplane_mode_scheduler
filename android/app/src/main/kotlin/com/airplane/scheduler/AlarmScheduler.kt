@@ -20,7 +20,7 @@ internal object AlarmIdentity {
 }
 
 internal class AlarmScheduler(private val context: Context) {
-    private val manager = context.getSystemService(AlarmManager::class.java)
+    private val manager = requireNotNull(context.getSystemService(AlarmManager::class.java))
 
     fun hasExactAccess(): Boolean = Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
 
@@ -47,7 +47,7 @@ internal class AlarmScheduler(private val context: Context) {
     }
 
     private fun setExact(intent: Intent, at: Instant): Boolean = runCatching {
-        if (!hasExactAccess()) return false
+        if (!hasExactAccess() || at <= Instant.now()) return false
         manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending(intent, PendingIntent.FLAG_UPDATE_CURRENT)!!)
     }.isSuccess
 
@@ -68,5 +68,6 @@ internal class AlarmScheduler(private val context: Context) {
         const val GENERATION = "generation"
         const val RESTORE = "restore"
         const val RETRY = "retry"
+        const val MUTATION = "mutation"
     }
 }

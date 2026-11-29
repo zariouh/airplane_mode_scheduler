@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../models/schedule_model.dart';
+import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
 
 class ScheduleCard extends StatelessWidget {
   final Schedule schedule;
+  final ScheduleStatus status;
   final ValueChanged<bool> onToggle;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -13,6 +15,7 @@ class ScheduleCard extends StatelessWidget {
   const ScheduleCard({
     super.key,
     required this.schedule,
+    required this.status,
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
@@ -99,10 +102,18 @@ class ScheduleCard extends StatelessWidget {
                                   : colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          if (schedule.description != null) ...[
+                          Text(switch (status) {
+                            ScheduleStatus.active => 'Active window',
+                            ScheduleStatus.armed => 'Registered',
+                            ScheduleStatus.inactive => 'Disabled',
+                            ScheduleStatus.pending => 'Exact alarm access needed',
+                            ScheduleStatus.failed => 'Scheduling needs attention',
+                            ScheduleStatus.unsupported => 'Root authorization needed',
+                          }),
+                          if (schedule.description case final description? when description.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
-                              schedule.description!,
+                              description,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -131,7 +142,7 @@ class ScheduleCard extends StatelessWidget {
                       context: context,
                       icon: LucideIcons.plane,
                       label: 'ON',
-                      time: schedule.enableTime.format(),
+                      time: TimeOfDay(hour: schedule.enableTime.hour, minute: schedule.enableTime.minute).format(context),
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: AppConstants.spacingMd),
@@ -144,7 +155,7 @@ class ScheduleCard extends StatelessWidget {
                       context: context,
                       icon: LucideIcons.wifi,
                       label: 'OFF',
-                      time: schedule.disableTime.format(),
+                      time: TimeOfDay(hour: schedule.disableTime.hour, minute: schedule.disableTime.minute).format(context),
                       color: colorScheme.tertiary,
                     ),
                   ],
@@ -194,7 +205,7 @@ class ScheduleCard extends StatelessWidget {
         vertical: AppConstants.spacingSm,
       ),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
       ),
       child: Row(

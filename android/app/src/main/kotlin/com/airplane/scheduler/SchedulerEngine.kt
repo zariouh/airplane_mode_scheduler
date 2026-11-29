@@ -83,7 +83,9 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         }
 
         if (state.owned) {
-            if (state.retryCount >= RETRY_DELAYS.size + 1 || state.retryAt?.let { it > now } == true) {
+            if (state.retryCount >= RETRY_DELAYS.size + 1) return state
+            if (state.retryAt?.let { it > now } == true) {
+                port.armRetry(state.retryAt)
                 return state
             }
             return restore(state, now)
@@ -94,6 +96,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
     }
 
     private fun restore(state: SessionState, now: Instant): SessionState {
+        // Keep a retry available even if Android kills this process while the
+        // restoration command is running. The durable counter bounds attempts.
+        val retryAt = RETRY_DELAYS.getOrNull(state.retryCount)?.let(now::plus)
+        val attempt = state.copy(pendingOn = false, retryCount = state.retryCount + 1, retryAt = retryAt)
+        val retryArmed = retryAt != null && port.armRetry(retryAt)
+        port.save(attempt)
         val outcome = port.toggle(false)
         port.record(false, outcome)
         if (outcome.outcome == Outcome.SUCCESS || outcome.observed == false) {
@@ -102,21 +110,10 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             return state.copy(owned = false, pendingOn = false, observed = false, retryCount = 0, retryAt = null)
                 .also(port::save)
         }
-        val retryAt = RETRY_DELAYS.getOrNull(state.retryCount)?.let(now::plus)
-        val next = state.copy(
-            owned = true,
-            pendingOn = false,
-            observed = outcome.observed ?: state.observed,
-            retryCount = state.retryCount + 1,
-            retryAt = retryAt,
-        )
-        port.save(next)
-        if (retryAt == null) {
-            port.armRetry(null)
-        } else if (!port.armRetry(retryAt)) {
+        if (retryAt != null && !retryArmed) {
             port.record(false, Operation(Outcome.FAILED, "Connectivity recovery alarm could not be registered", outcome.observed))
         }
-        return next
+        return attempt.copy(owned = true, observed = outcome.observed ?: state.observed).also(port::save)
     }
 
     private companion object {

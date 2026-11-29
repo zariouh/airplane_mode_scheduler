@@ -1,0 +1,87 @@
+import 'package:flutter/services.dart';
+
+import '../models/schedule_model.dart';
+
+enum ScheduleStatus { active, armed, inactive, pending, failed, unsupported }
+
+class SchedulerSnapshot {
+  SchedulerSnapshot(Map<Object?, Object?> data)
+    : schedules = (data['schedules'] as List<Object?>)
+          .map((row) => Schedule.fromMap(Map<String, dynamic>.from(row as Map)))
+          .toList(growable: false),
+      statuses = Map<String, String>.from(data['statuses'] as Map),
+      observed = data['observed'] as bool?,
+      nextOn = _time(data['nextOn']),
+      nextOff = _time(data['nextOff']),
+      exact = data['exact'] == true,
+      root = data['root'] as String,
+      restorationFailed = data['restorationFailed'] == true,
+      notifications = data['notifications'] == true,
+      notificationsAllowed = data['notificationsAllowed'] == true,
+      operationReason = data['reason'] as String?;
+
+  final List<Schedule> schedules;
+  final Map<String, String> statuses;
+  final bool? observed;
+  final DateTime? nextOn;
+  final DateTime? nextOff;
+  final bool exact;
+  final String root;
+  final bool restorationFailed;
+  final bool notifications;
+  final bool notificationsAllowed;
+  final String? operationReason;
+
+  ScheduleStatus statusOf(String id) => ScheduleStatus.values.byName(
+    statuses[id] ?? 'failed',
+  );
+
+  static DateTime? _time(Object? value) =>
+      value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
+}
+
+class SchedulerService {
+  const SchedulerService();
+
+  static const methodChannel = MethodChannel(
+    'com.airplane.scheduler/scheduler',
+  );
+  static const _events = EventChannel('com.airplane.scheduler/updates');
+
+  Stream<SchedulerSnapshot> get updates => _events
+      .receiveBroadcastStream()
+      .map((event) => SchedulerSnapshot(Map<Object?, Object?>.from(event as Map)));
+
+  Future<Map<Object?, Object?>> call(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    final response = await methodChannel.invokeMapMethod<Object?, Object?>(
+      method,
+      arguments,
+    );
+    if (response == null) throw StateError('Android returned no scheduling result.');
+    if (response['error'] case final String error) throw StateError(error);
+    return response;
+  }
+
+  Future<void> open(String method) => methodChannel.invokeMethod<void>(method);
+}
+
+String? validateSchedule(
+  int enableMinutes,
+  int disableMinutes,
+  List<bool> weekdays,
+) {
+  if (enableMinutes < 0 ||
+      enableMinutes >= 1440 ||
+      disableMinutes < 0 ||
+      disableMinutes >= 1440) {
+    return 'Select valid start and end times.';
+  }
+  if (enableMinutes == disableMinutes) return 'Start and end times must differ.';
+  if (weekdays.length != 7 || !weekdays.any((selected) => selected)) {
+    return 'Select at least one start day.';
+  }
+  return null;
+}
