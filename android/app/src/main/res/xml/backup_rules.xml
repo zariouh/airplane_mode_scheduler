@@ -1,0 +1,3 @@
+<full-backup-content>
+    <exclude domain="sharedpref" path="native_scheduler.xml" />
+</full-backup-content>

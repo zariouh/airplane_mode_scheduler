@@ -1,75 +1,100 @@
 package com.airplane.scheduler
 
 import android.content.Context
-import android.content.Intent
 import android.provider.Settings
-import android.util.Log
 import com.topjohnwu.superuser.Shell
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
-class AirplaneModeManager(private val context: Context) {
+internal enum class RootAccess { UNAVAILABLE, AVAILABLE, AUTHORIZED, DENIED }
 
-    companion object {
-        private const val TAG = "AirplaneModeManager"
+internal class AirplaneModeManager(private val context: Context) {
+    private val preferences = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
+    private val rootWorker = Executors.newSingleThreadExecutor()
 
-        @JvmStatic
-        fun toggleAirplaneModeStatic(context: Context, enable: Boolean): Boolean {
-            val state = if (enable) "1" else "0"
-            val stateBool = if (enable) "true" else "false"
+    init {
+        Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(3))
+    }
 
-            return try {
-                // 1. Set global setting
-                execRoot("settings put global airplane_mode_on $state")
+    fun observe(): Boolean? = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1
+    }.getOrNull()
 
-                // 2. Send trigger broadcast — system restores wifi/bluetooth state automatically
-                execRoot("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $stateBool")
-
-                Log.i(TAG, "Airplane mode toggled via root: enable=$enable")
-                true
-            } catch (e: Exception) {
-                Log.e(TAG, "Root-based toggle failed", e)
-                false
-            }
+    fun access(): RootAccess {
+        if (Shell.getCachedShell()?.isRoot == true && preferences.getBoolean("rootAllowed", false)) {
+            return RootAccess.AUTHORIZED
         }
+        val available = System.getenv("PATH").orEmpty().split(File.pathSeparator)
+            .filter(String::isNotEmpty).any { File(it, "su").exists() }
+        if (!available && !preferences.getBoolean("rootAllowed", false)) return RootAccess.UNAVAILABLE
+        return if (preferences.getBoolean("rootDenied", false)) RootAccess.DENIED else RootAccess.AVAILABLE
+    }
 
-        private fun execRoot(command: String) {
-            val result = Shell.cmd(command).exec()
-            if (!result.isSuccess) {
-                Log.e(TAG, "Root command failed → $command")
-                result.err.forEach { Log.e(TAG, "stderr: $it") }
+    fun requestRoot(): Operation = rootOperation(8) {
+        if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
+        if (Shell.getShell().isRoot) {
+            setAuthorization(true)
+            Operation(Outcome.SUCCESS)
+        } else {
+            setAuthorization(false)
+            Operation(Outcome.UNSUPPORTED, "Root was denied or no root manager authorized the request")
+        }
+    }
+
+    fun verifyAuthorization(): Boolean {
+        if (!authorizedBefore()) return false
+        if (Shell.getCachedShell()?.isRoot == true) return true
+        return rootOperation(3) {
+            if (Shell.getShell().isRoot) {
+                Operation(Outcome.SUCCESS)
             } else {
-                result.out.forEach { Log.d(TAG, "stdout: $it") }
+                setAuthorization(false)
+                Operation(Outcome.UNSUPPORTED, "Root authorization was revoked")
             }
-        }
+        }.outcome == Outcome.SUCCESS
+    }
 
-        @JvmStatic
-        fun isAirplaneModeOnStatic(context: Context): Boolean {
-            return try {
-                Settings.Global.getInt(
-                    context.contentResolver,
-                    Settings.Global.AIRPLANE_MODE_ON
-                ) == 1
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not read airplane mode state", e)
-                false
+    private fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
+
+    fun toggle(enable: Boolean): Operation {
+        if (!authorizedBefore()) {
+            return Operation(Outcome.UNSUPPORTED, "Authorize root in Settings to switch airplane mode", observe())
+        }
+        return rootOperation(4) {
+            val shell = Shell.getShell()
+            if (!shell.isRoot) {
+                setAuthorization(false)
+                return@rootOperation Operation(Outcome.UNSUPPORTED, "Root authorization was denied or revoked", observe())
+            }
+            val radio = if (enable) "1" else "0"
+            val writeOk = shell.newJob().add("settings put global airplane_mode_on $radio").exec().isSuccess
+            val notifyOk = writeOk && shell.newJob()
+                .add("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $enable")
+                .exec().isSuccess
+            val observed = observe()
+            when {
+                writeOk && notifyOk && observed == enable -> Operation(Outcome.SUCCESS, observed = observed)
+                writeOk -> Operation(Outcome.PARTIAL, "Android did not confirm the complete airplane-mode change", observed)
+                else -> Operation(Outcome.FAILED, "Android rejected the airplane-mode setting", observed)
             }
         }
     }
 
-    fun toggleAirplaneMode(enable: Boolean): Boolean =
-        toggleAirplaneModeStatic(context, enable)
+    private fun setAuthorization(allowed: Boolean) {
+        check(preferences.edit().putBoolean("rootAllowed", allowed).putBoolean("rootDenied", !allowed).commit())
+    }
 
-    fun isAirplaneModeOn(): Boolean =
-        isAirplaneModeOnStatic(context)
-
-    fun openAirplaneModeSettings() {
-        try {
-            context.startActivity(
-                Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Error opening airplane mode settings", e)
+    private fun rootOperation(seconds: Long, action: () -> Operation): Operation {
+        val future = rootWorker.submit<Operation>(action)
+        return try {
+            future.get(seconds, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            future.cancel(true)
+            Operation(Outcome.FAILED, "Root operation timed out")
+        } catch (_: Exception) {
+            Operation(Outcome.FAILED, "Android could not complete the root operation", observe())
         }
     }
 }

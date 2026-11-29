@@ -4,85 +4,69 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.util.Log
-import java.util.Calendar
+import android.net.Uri
+import android.os.Build
+import java.time.Instant
 
-class AlarmScheduler(private val context: Context) {
+internal object AlarmIdentity {
+    // PendingIntent identity ignores extras. The path carries the full UUID and edge.
+    fun schedule(context: Context, id: String, edge: Edge): Uri =
+        Uri.Builder().scheme("scheduler").authority(context.packageName)
+            .appendPath("schedule").appendPath(id).appendPath(edge.name).build()
+
+    fun recovery(context: Context, type: String): Uri =
+        Uri.Builder().scheme("scheduler").authority(context.packageName)
+            .appendPath("recovery").appendPath(type).build()
+}
+
+internal class AlarmScheduler(private val context: Context) {
+    private val manager = context.getSystemService(AlarmManager::class.java)
+
+    fun hasExactAccess(): Boolean = Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()
+
+    fun register(transition: Transition, generation: String): Boolean {
+        val rule = transition.rule
+        val uri = AlarmIdentity.schedule(context, rule.id, transition.edge)
+        val intent = intent(uri).apply { putExtra(GENERATION, generation) }
+        return setExact(intent, transition.at)
+    }
+
+    fun cancel(id: String, edge: Edge) = cancel(intent(AlarmIdentity.schedule(context, id, edge)))
+
+    fun setRecovery(type: String, at: Instant?, allowInexact: Boolean = false): Boolean {
+        val intent = intent(AlarmIdentity.recovery(context, type))
+        if (at == null) {
+            cancel(intent)
+            return true
+        }
+        if (setExact(intent, at)) return true
+        if (!allowInexact) return false
+        return runCatching {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending(intent, PendingIntent.FLAG_UPDATE_CURRENT)!!)
+        }.isSuccess
+    }
+
+    private fun setExact(intent: Intent, at: Instant): Boolean = runCatching {
+        if (!hasExactAccess()) return false
+        manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pending(intent, PendingIntent.FLAG_UPDATE_CURRENT)!!)
+    }.isSuccess
+
+    private fun intent(uri: Uri) = Intent(context, AlarmReceiver::class.java).setAction(ACTION).setData(uri)
+
+    private fun pending(intent: Intent, flags: Int) =
+        PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun cancel(intent: Intent) {
+        pending(intent, PendingIntent.FLAG_NO_CREATE)?.let {
+            manager.cancel(it)
+            it.cancel()
+        }
+    }
 
     companion object {
-        private const val TAG = "AlarmScheduler"
-    }
-
-    fun scheduleAlarm(
-        alarmId: Int,
-        hour: Int,
-        minute: Int,
-        daysOfWeek: List<Boolean>,
-        enable: Boolean,
-        scheduleName: String
-    ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-        val now = Calendar.getInstance()
-        var scheduled = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        // If time already passed today, start from tomorrow
-        if (scheduled.before(now)) {
-            scheduled.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        // Advance to the next enabled day of week
-        // daysOfWeek is Mon=index 0 ... Sun=index 6
-        // Calendar.DAY_OF_WEEK: Mon=2 ... Sun=1, so we map accordingly
-        var attempts = 0
-        while (attempts < 7) {
-            val calDay = scheduled.get(Calendar.DAY_OF_WEEK) // 1=Sun, 2=Mon...7=Sat
-            val idx = if (calDay == Calendar.SUNDAY) 6 else calDay - 2
-            if (daysOfWeek[idx]) break
-            scheduled.add(Calendar.DAY_OF_YEAR, 1)
-            attempts++
-        }
-
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            putExtra(AlarmReceiver.EXTRA_ENABLE, enable)
-            putExtra(AlarmReceiver.EXTRA_SCHEDULE_NAME, scheduleName)
-            putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)
-            putExtra(AlarmReceiver.EXTRA_HOUR, hour)
-            putExtra(AlarmReceiver.EXTRA_MINUTE, minute)
-            putExtra(AlarmReceiver.EXTRA_DAYS_OF_WEEK, daysOfWeek.joinToString(","))
-        }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            scheduled.timeInMillis,
-            pendingIntent
-        )
-
-        Log.i(TAG, "Scheduled alarm $alarmId for ${scheduled.time}, enable=$enable")
-    }
-
-    fun cancelAlarm(alarmId: Int) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            alarmId,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.cancel(pendingIntent)
-        Log.i(TAG, "Cancelled alarm $alarmId")
+        const val ACTION = "com.airplane.scheduler.TRANSITION"
+        const val GENERATION = "generation"
+        const val RESTORE = "restore"
+        const val RETRY = "retry"
     }
 }
