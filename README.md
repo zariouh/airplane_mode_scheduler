@@ -51,6 +51,35 @@ sha256sum "$apk"
 
 If Gradle cannot resolve Android dependencies, the same Kotlin planner and state-machine tests can run through JUnit with `tool/test-native-jvm.sh /path/to/gradle-8.14/lib`. These tests do not exercise Android firmware, resource packaging, or Gradle’s Android test task.
 
+### Deliver a build through a draft GitHub Release
+
+If a Codex artifact download fails, reuse the verified APK and attach it to a draft GitHub Release. Record the full source commit when building. Before upload, verify the APK with the commands above and record its package ID, version, and signing certificate SHA-256. Use an authenticated GitHub CLI session with repository Contents write access. Keep credentials out of commands, release notes, and Git.
+
+From the directory containing the APK, use a descriptive filename that includes the app version, abbreviated source commit, and build type. Prepare a release notes file that says **Development test build — real-device verification required** and records the full source commit, check results, package ID, version, signing certificate digest, and any device or upgrade checks still pending. Then run the following with the actual filenames and build commit:
+
+```sh
+repository=zariouh/airplane_mode_scheduler
+commit='<full commit used to build the APK>'
+tag='dev-test-<version>-<short commit>'
+apk='<descriptive filename>.apk'
+sha256sum "$apk" > "$apk.sha256"
+sha256sum --check "$apk.sha256"
+gh release create "$tag" --repo "$repository" --draft --target "$commit" \
+  --title "Development test build ($tag)" --notes-file release-notes.md \
+  "$apk" "$apk.sha256"
+gh release view "$tag" --repo "$repository" --json isDraft,targetCommitish,url,assets
+```
+
+Use a new tag for each draft so GitHub can associate it with the exact target commit. Confirm the release is still a draft, the target matches the recorded commit, and both assets appear as uploaded. Compare GitHub’s asset SHA-256 digests with local values when available. Otherwise download the attachments into a separate directory and run `sha256sum --check` there. Share the draft release URL with authorized repository users. Keep the binary and checksum as release assets and leave the draft unpublished.
+
+### GitHub Actions fallback for draft APK delivery
+
+When Codex cannot transfer the binary, use [Android draft delivery](.github/workflows/android-draft-delivery.yml). A push that changes the workflow on `fix/scheduler-reliability` starts it without a change to `main`. The workflow checks out the pinned source commit independently of the workflow commit. For a future build, update the source commit, draft release ID and tag, and expected APK version checks together. The draft must target that exact commit.
+
+The hosted runner runs the Flutter, Android, and SQLite checks, then sends the ARM64 APK and its checksum directly to the existing draft. The delivery step verifies both uploaded digests and sizes, records the signing certificate, and lists the draft link in the Actions job summary. Run-specific asset names preserve previous build records.
+
+Each run currently generates a separate, temporary development signing key and deletes it from the runner after the build. Use the resulting APK for a fresh installation on a test device. If a future build must support upgrades, configure the existing approved signing identity through GitHub Actions secrets before building and verify its certificate against the installed APK.
+
 ## Updates and signing
 
 The package ID is `com.airplane.scheduler`. This branch advances the version to `1.1.0+2`. SQLite schema version 2 adds a revision column and a local history table to the original `airplane_scheduler.db`. Original IDs, descriptions, times, enabled flags and timestamps remain in the same rows. Upgrade logic ignores pre-upgrade alarm payloads because those alarms had no durable schedule identity. If you upgrade while airplane mode is on, the new version cannot determine who enabled it before the upgrade.
