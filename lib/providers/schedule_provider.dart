@@ -15,7 +15,7 @@ final scheduleProvider =
 class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
   ScheduleNotifier(this._service) : super(const AsyncLoading()) {
     _updates = _service.updates.listen(
-      (snapshot) => state = AsyncData(snapshot),
+      _accept,
       onError: (Object error, StackTrace stack) {
         if (state.valueOrNull == null) state = AsyncError(error, stack);
       },
@@ -42,8 +42,16 @@ class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
   ]) async {
     final response = await _service.call(method, arguments);
     final snapshot = SchedulerSnapshot(response);
-    if (mounted) state = AsyncData(snapshot);
+    _accept(snapshot);
     return response;
+  }
+
+  void _accept(SchedulerSnapshot snapshot) {
+    if (!mounted) return;
+    final previous = state.valueOrNull?.revision;
+    final revision = snapshot.revision;
+    if (previous != null && revision != null && revision <= previous) return;
+    state = AsyncData(snapshot);
   }
 
   Future<String> save(Schedule schedule, {required bool editing}) async {

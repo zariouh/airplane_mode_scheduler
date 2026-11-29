@@ -14,6 +14,11 @@ class SchedulerSnapshot {
       nextOn = _time(data['nextOn']),
       nextOff = _time(data['nextOff']),
       manualUntil = _time(data['manualUntil']),
+      overrideReason = data['overrideReason'] as String?,
+      scheduleWantsOn = data['scheduleWantsOn'] == true,
+      restorationOwned = data['restorationOwned'] == true,
+      transitionPending = data['transitionPending'] == true,
+      revision = data['snapshotRevision'] as int?,
       exact = data['exact'] == true,
       root = data['root'] as String,
       restorationFailed = data['restorationFailed'] == true,
@@ -27,6 +32,11 @@ class SchedulerSnapshot {
   final DateTime? nextOn;
   final DateTime? nextOff;
   final DateTime? manualUntil;
+  final String? overrideReason;
+  final bool scheduleWantsOn;
+  final bool restorationOwned;
+  final bool transitionPending;
+  final int? revision;
   final bool exact;
   final String root;
   final bool restorationFailed;

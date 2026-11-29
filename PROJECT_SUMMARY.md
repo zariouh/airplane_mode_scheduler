@@ -1,5 +1,7 @@
 # Scheduler engineering notes
 
+This document records the 1.1 reliability baseline. See the [1.2 regression investigation and rooted-device checklist](REGRESSION_1_2.md) for the current override, restoration and diagnostic behavior.
+
 ## Architecture
 
 Flutter and Riverpod present snapshots from the native method and event channels. Kotlin is the sole writer of the original SQLite schedules. One process-wide worker serializes writes, alarm delivery, root state transitions, and lifecycle recovery. The Android receivers use `goAsync()` with a bounded lifetime; shell work runs on a dedicated executor. Credential-protected SQLite is opened after unlock. Root must be authorized explicitly in Settings before automation.

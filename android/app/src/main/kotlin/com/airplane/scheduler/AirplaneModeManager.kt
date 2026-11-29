@@ -5,6 +5,7 @@ import android.provider.Settings
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -13,6 +14,11 @@ internal enum class RootAccess { UNAVAILABLE, AVAILABLE, AUTHORIZED, DENIED }
 internal class AirplaneModeManager(private val context: Context) {
     private val preferences = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
     private val rootWorker = Executors.newSingleThreadExecutor()
+    // Accessed by the scheduler worker. A timed-out caller cannot stop a root
+    // shell job that has already started, so never queue a competing write.
+    private var inFlight: Future<Operation>? = null
+
+    fun busy(): Boolean = inFlight?.isDone == false
 
     init {
         Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(8))
@@ -58,22 +64,52 @@ internal class AirplaneModeManager(private val context: Context) {
 
     private fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
 
+    fun checkControl(): Operation {
+        if (!authorizedBefore()) return Operation(Outcome.UNSUPPORTED, "Root is not authorized", observe())
+        return rootOperation(4) {
+            val shell = Shell.getShell()
+            if (!shell.isRoot) return@rootOperation Operation(Outcome.UNSUPPORTED, "Root is unavailable", observe())
+            val output = mutableListOf<String>()
+            val probe = shell.newJob().add("cmd connectivity airplane-mode").to(output).exec()
+            val reported = output.firstOrNull()?.trim()?.lowercase()
+            val supported = probe.isSuccess && reported in setOf("enabled", "disabled")
+            Operation(Outcome.SUCCESS, "Root and setting checked. Radio connectivity was not tested.", observe(),
+                evidence = "connectivityCommandQuery=$supported code=${probe.code} serviceState=${reported.takeIf { supported }}")
+        }
+    }
+
     fun toggle(enable: Boolean): Operation {
         if (!authorizedBefore()) {
             return Operation(Outcome.UNSUPPORTED, "Authorize root in Settings to switch airplane mode", observe())
         }
         return rootOperation(4) {
+            val started = android.os.SystemClock.elapsedRealtime()
             val shell = Shell.getShell()
             if (!shell.isRoot) {
                 setAuthorization(false)
                 return@rootOperation Operation(Outcome.UNSUPPORTED, "Root authorization was denied or revoked", observe())
             }
             val radio = if (enable) "1" else "0"
-            val writeOk = shell.newJob().add("settings put global airplane_mode_on $radio").exec().isSuccess
-            val notifyOk = writeOk && shell.newJob()
+            val write = shell.newJob().add("settings put global airplane_mode_on $radio").exec()
+            val notify = if (write.isSuccess) shell.newJob()
                 .add("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $enable")
-                .exec().isSuccess
-            verifyToggle(enable, writeOk, notifyOk, observe())
+                .exec() else null
+            val samples = mutableListOf(observe())
+            while (notify?.isSuccess == true && samples.size < 5 &&
+                !(samples.size >= 2 && samples.takeLast(2).all { it == enable })
+            ) {
+                Thread.sleep(150)
+                samples.add(observe())
+            }
+            val confirmed = samples.size >= 2 && samples.takeLast(2).all { it == enable }
+            val observed = samples.last()
+            verifyToggle(enable, write.isSuccess, notify?.isSuccess == true, observed)
+                .let { operation ->
+                    if (operation.outcome == Outcome.SUCCESS && !confirmed) {
+                        Operation(Outcome.PARTIAL, "The Android setting did not settle", observed)
+                    } else operation
+                }.copy(evidence = "legacy settingExit=${write.code} broadcastExit=${notify?.code} " +
+                    "samples=$samples durationMs=${android.os.SystemClock.elapsedRealtime() - started} radios=unverified")
         }
     }
 
@@ -82,12 +118,13 @@ internal class AirplaneModeManager(private val context: Context) {
     }
 
     private fun rootOperation(seconds: Long, action: () -> Operation): Operation {
+        if (busy()) return Operation(Outcome.PARTIAL, "Previous root command is still running", observe(), pending = true)
         val future = rootWorker.submit<Operation>(action)
+        inFlight = future
         return try {
             future.get(seconds, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
-            future.cancel(true)
-            Operation(Outcome.FAILED, "Root operation timed out")
+            Operation(Outcome.PARTIAL, "Root timed out and may still complete", observe(), pending = true)
         } catch (_: Exception) {
             Operation(Outcome.FAILED, "Android could not complete the root operation", observe())
         }

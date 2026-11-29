@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/schedule_provider.dart';
@@ -33,10 +34,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _open(String method) =>
       _run(() => ref.read(schedulerServiceProvider).open(method));
 
+  Future<void> _copyDiagnostics() => _run(() async {
+    final result = await ref
+        .read(schedulerServiceProvider)
+        .call('diagnosticReport');
+    await Clipboard.setData(ClipboardData(text: result['report'] as String));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Diagnostic report copied.')),
+      );
+    }
+  });
+
+  Future<void> _confirmHandover() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keep airplane mode on?'),
+        content: const Text(
+          'The scheduler will stop trying to turn it off. You will need to turn it off yourself.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keep on'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true) await _toggle('keepAirplaneOn');
+  }
+
   Future<void> _toggle(String method, [bool? value]) => _run(() async {
-    final result = await ref.read(scheduleProvider.notifier).update(method, {
-      'enabled': value,
-    });
+    final result = method == 'diagnostic'
+        ? await ref.read(schedulerServiceProvider).call(method)
+        : await ref.read(scheduleProvider.notifier).update(method, {
+            'enabled': value,
+          });
     final operation = result['operation'] as Map?;
     if (mounted && operation != null) {
       final message =
@@ -89,13 +127,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           secondary: const Icon(Icons.airplanemode_active),
           title: const Text('Airplane mode'),
           subtitle: const Text(
-            'Manual changes apply until the next scheduled transition.',
+            'Manual changes pause switching until the next ON or OFF boundary.',
           ),
           value: observed ?? false,
-          onChanged: _busy || root != 'authorized' || observed == null
+          onChanged:
+              _busy ||
+                  root != 'authorized' ||
+                  observed == null ||
+                  snapshot?.transitionPending == true
               ? null
               : (value) => _toggle('manual', value),
         ),
+        if (snapshot?.restorationOwned == true && observed == true)
+          ListTile(
+            title: const Text('Keep airplane mode on'),
+            subtitle: const Text('Take over from the scheduled session.'),
+            onTap: _busy || snapshot?.transitionPending == true
+                ? null
+                : _confirmHandover,
+          ),
         ListTile(
           title: const Text('Open Android airplane-mode settings'),
           trailing: const Icon(Icons.open_in_new),
@@ -103,10 +153,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         ListTile(
           title: const Text('Check airplane-mode control'),
-          subtitle: const Text('Verify root control using the current state.'),
+          subtitle: const Text('Read root access and the Android setting.'),
           onTap: _busy || root != 'authorized'
               ? null
               : () => _toggle('diagnostic'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.copy),
+          title: const Text('Copy diagnostic report'),
+          subtitle: const Text(
+            'Copy recent alarm, command, and recovery events.',
+          ),
+          onTap: _busy ? null : _copyDiagnostics,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.notifications_outlined),

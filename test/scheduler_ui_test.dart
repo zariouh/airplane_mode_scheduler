@@ -56,6 +56,52 @@ void main() {
     expect(find.text('Turn OFF'), findsOneWidget);
     expect(find.textContaining('root revoked'), findsOneWidget);
   });
+
+  testWidgets('pause explains resuming can turn on and exposes resume', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'root': 'authorized',
+      'exact': true,
+      'observed': false,
+      'manualUntil': 1796079600000,
+      'overrideReason': 'android_off',
+      'scheduleWantsOn': true,
+      'restorationOwned': true,
+    });
+    await openApp(tester, service);
+    expect(find.text('Automation paused'), findsOneWidget);
+    expect(find.textContaining('may turn airplane mode on'), findsOneWidget);
+    expect(
+      find.text('The scheduler still owes an OFF command.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Resume automation'));
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('resumeAutomation'));
+    expect(find.text('Automation paused'), findsNothing);
+  });
+
+  testWidgets('failed restoration exposes an explicit OFF action', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'root': 'authorized',
+      'exact': true,
+      'restorationFailed': true,
+      'restorationOwned': true,
+    });
+    await openApp(tester, service);
+    expect(
+      find.text('Connectivity restoration needs attention'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Restore connectivity'));
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('recoverConnectivity'));
+  });
 }
 
 Future<void> openApp(WidgetTester tester, FakeService service) async {
@@ -69,8 +115,13 @@ Future<void> openApp(WidgetTester tester, FakeService service) async {
 }
 
 class FakeService extends SchedulerService {
+  FakeService([Map<Object?, Object?>? initial])
+    : initial = initial ?? snapshotData;
+
+  final Map<Object?, Object?> initial;
   final quickSleep = Completer<Map<Object?, Object?>>();
   final opened = <String>[];
+  final requests = <String>[];
   int quickSleepCalls = 0;
 
   @override
@@ -86,6 +137,7 @@ class FakeService extends SchedulerService {
     String method, [
     Map<String, Object?>? arguments,
   ]) async {
+    requests.add(method);
     if (method == 'quickSleep') {
       quickSleepCalls++;
       return quickSleep.future;
@@ -104,6 +156,6 @@ class FakeService extends SchedulerService {
         ],
       };
     }
-    return snapshotData;
+    return method == 'snapshot' ? initial : snapshotData;
   }
 }

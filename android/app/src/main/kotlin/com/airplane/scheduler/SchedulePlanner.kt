@@ -86,7 +86,17 @@ internal class SchedulePlanner(private val clock: Clock) {
     }
 }
 
-internal data class AlarmEvent(val id: String, val name: String?, val edge: Edge, val revision: String, val at: Instant)
+internal data class AlarmEvent(
+    val id: String,
+    val name: String?,
+    val edge: Edge,
+    val revision: String,
+    val at: Instant,
+    val generation: String? = null,
+) {
+    fun matches(transition: Transition): Boolean = id == transition.rule.id && edge == transition.edge &&
+        revision == transition.rule.revision && at == transition.at && generation != null
+}
 
 internal fun validDelivery(received: String?, expected: String?, event: AlarmEvent, rule: ScheduleRule?, now: Instant): Boolean =
     received != null && received == expected && rule?.id == event.id && rule.revision == event.revision && event.at <= now

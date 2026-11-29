@@ -16,12 +16,16 @@ class MainActivity : FlutterActivity() {
         val scheduler = SchedulerRuntime.get(this)
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/updates")
             .setStreamHandler(object : EventChannel.StreamHandler {
+                private var registeredListener: ((Map<String, Any?>) -> Unit)? = null
+
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    scheduler.listener = events::success
+                    registeredListener = events::success
+                    scheduler.listener = registeredListener
                 }
 
                 override fun onCancel(arguments: Any?) {
-                    scheduler.listener = null
+                    if (scheduler.listener === registeredListener) scheduler.listener = null
+                    registeredListener = null
                 }
             })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/scheduler")

@@ -13,13 +13,13 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 
 - Selected weekdays are start days. A Monday schedule from 10 p.m. to 7 a.m. ends on Tuesday morning. Equal start and end times and empty weekday selections are invalid.
 - Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
-- A manual change from the app takes priority through the next scheduled boundary. A change detected from Android Settings also gives the user control. The scheduler only turns airplane mode off automatically when it owns the current session. Airplane mode that was already on when a window started stays under the user’s control. Android reports state changes, so the app cannot distinguish another user action that leaves the same setting unchanged.
+- A manual change pauses automation until the next ON or OFF boundary of the combined schedule, if one exists. On the Schedules tab, **Resume automation** clears the pause and explains when doing so may turn airplane mode on. Turning airplane mode on independently stays under your control. To take over an already scheduled ON session, use **Keep airplane mode on** in Settings. An Android setting change can pause re-enabling while the scheduler retains responsibility for sending OFF.
 - Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
-- **Check airplane-mode control** reapplies and verifies the current setting. It preserves your starting state and tests the root command path. Use the [rooted-device checklist](PROJECT_SUMMARY.md#rooted-device-checklist) to verify actual radio changes in both directions.
+- **Check airplane-mode control** reads root access and the Android setting. **Copy diagnostic report** copies recent alarm, setting, command and recovery events so you can share them after a failure. Use the [1.2 regression checklist](REGRESSION_1_2.md#rooted-device-checklist) to verify actual radio changes in both directions.
 
 ### Background and recovery
 
-The app recalculates from SQLite after reboot and unlock, an app update, a clock or timezone change, Android granting exact-alarm access, or reopening the app. A delayed alarm recalculates the current window. If an owned session cannot be restored, the app attempts up to three retries after the first attempt and shows a warning on reopening. Permission and root changes can require user action. Android can defer exact-while-idle alarms under Doze, cancel them when exact-alarm access is revoked, and prevent execution after a force-stop until the app is opened again. Device policies and root managers can also prevent switching.
+The app recalculates from SQLite after reboot and unlock, an app update, a clock or timezone change, Android granting exact-alarm access, or reopening the app. A delayed alarm recalculates the current window. Before scheduled ON, the app registers the matching OFF deadline as a user-visible Android alarm-clock alarm. An owned session stays protected until the OFF setting settles or you explicitly take ownership. If restoration fails, the app attempts up to three retries after the first attempt. The Schedules tab offers **Restore connectivity** and a shortcut to Android Settings. Android can delay ordinary scheduled starts under Doze, cancel exact alarms when access is revoked, and prevent app execution after force-stop. Root providers and device policies can also prevent switching.
 
 ## Build directly in Codex
 
@@ -35,7 +35,7 @@ flutter analyze --no-pub
 flutter test --no-pub
 python3 tool/test_migration.py
 flutter build apk --debug --no-pub
-(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)
+(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest)
 ```
 
 The build writes `build/app/outputs/flutter-apk/app-debug.apk` on success. Run the following against that file before distributing it:
@@ -78,11 +78,11 @@ When Codex cannot transfer the binary, use [Android draft delivery](.github/work
 
 The hosted runner runs the Flutter, Android, and SQLite checks, then sends the ARM64 APK and its checksum directly to the existing draft. The delivery step verifies both uploaded digests and sizes, records the signing certificate, and lists the draft link in the Actions job summary. Run-specific asset names preserve previous build records.
 
-Each run currently generates a separate, temporary development signing key and deletes it from the runner after the build. Use the resulting APK for a fresh installation on a test device. If a future build must support upgrades, configure the existing approved signing identity through GitHub Actions secrets before building and verify its certificate against the installed APK.
+To make subsequent test builds updateable, create or select a dedicated development JKS keystore on a trusted machine and back it up securely. Use alias `development-test` and the same password for the store and its key. In GitHub **Settings → Secrets and variables → Actions**, store the base64-encoded keystore as `TEST_SIGNING_KEYSTORE_BASE64` and its password as `TEST_SIGNING_PASSWORD`. The job reconstructs the keystore in its temporary directory, writes an ignored signing configuration, and deletes both when the build step ends. Verify the certificate in the release notes against the installed APK before testing upgrades. With both secrets absent, the job creates a temporary signing key for a fresh installation. The key from the 1.1 GitHub-hosted test build was temporary and cannot be reused.
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. This branch advances the version to `1.1.0+2`. SQLite schema version 2 adds a revision column and a local history table to the original `airplane_scheduler.db`. Original IDs, descriptions, times, enabled flags and timestamps remain in the same rows. Upgrade logic ignores pre-upgrade alarm payloads because those alarms had no durable schedule identity. If you upgrade while airplane mode is on, the new version cannot determine who enabled it before the upgrade.
+The package ID is `com.airplane.scheduler`. The app version is `1.2.0+3` (ARM64 split version code `2003`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. Signing compatibility with the old distribution is unverified. Uninstalling can delete your schedules, history, and preferences.
 

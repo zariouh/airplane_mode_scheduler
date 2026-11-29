@@ -100,8 +100,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           title: Text(
             observed == null
-                ? 'Airplane mode unknown'
-                : 'Airplane mode ${observed ? 'on' : 'off'}',
+                ? 'Android airplane-mode setting unknown'
+                : 'Android airplane-mode setting ${observed ? 'on' : 'off'}',
           ),
           subtitle: Text(
             'Next ON  ${formatTransition(context, snapshot.nextOn)}\n'
@@ -109,17 +109,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
         if (snapshot.manualUntil case final until?)
-          ListTile(
-            leading: const Icon(Icons.pan_tool_outlined),
-            title: const Text('Manual override'),
-            subtitle: Text('Until ${formatTransition(context, until)}'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Automation paused',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(switch (snapshot.overrideReason) {
+                    'manual_off' => 'You chose to keep airplane mode off.',
+                    'manual_on' => 'You chose to keep airplane mode on.',
+                    'android_off' =>
+                      'Android reports airplane mode off. The scheduler will leave it off during this window.',
+                    'recovery' =>
+                      'The scheduler paused this window after a switching or alarm failure.',
+                    _ => 'A previous override paused scheduled switching.',
+                  }),
+                  Text('Resumes ${formatTransition(context, until)}.'),
+                  if (snapshot.restorationOwned)
+                    const Text('The scheduler still owes an OFF command.'),
+                  Text(
+                    snapshot.scheduleWantsOn && observed == false
+                        ? 'Resuming now may turn airplane mode on for the active schedule.'
+                        : 'Resuming now clears this pause. Scheduled switching follows the times above.',
+                  ),
+                  FilledButton(
+                    onPressed: _busy || snapshot.transitionPending
+                        ? null
+                        : () => _control('resumeAutomation'),
+                    child: const Text('Resume automation'),
+                  ),
+                ],
+              ),
+            ),
           ),
         if (snapshot.restorationFailed)
-          const ListTile(
-            leading: Icon(Icons.warning_amber),
-            title: Text('Connectivity restoration needs attention'),
-            subtitle: Text(
-              'Check airplane mode and turn it off in Android Settings if needed.',
+          Card(
+            child: Column(
+              children: [
+                const ListTile(
+                  leading: Icon(Icons.warning_amber),
+                  title: Text('Connectivity restoration needs attention'),
+                  subtitle: Text(
+                    'Restore connectivity sends an OFF command. Android Settings is also available.',
+                  ),
+                ),
+                OverflowBar(
+                  children: [
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _control('airplaneSettings', open: true),
+                      child: const Text('Android Settings'),
+                    ),
+                    FilledButton(
+                      onPressed: _busy || snapshot.transitionPending
+                          ? null
+                          : () => _control('recoverConnectivity'),
+                      child: const Text('Restore connectivity'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         if (snapshot.root != 'authorized' || !snapshot.exact)
@@ -161,6 +215,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
       ],
     );
+  }
+
+  Future<void> _control(String method, {bool open = false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (open) {
+        await ref.read(schedulerServiceProvider).open(method);
+        return;
+      }
+      final result = await ref.read(scheduleProvider.notifier).update(method);
+      if (!mounted) return;
+      final operation = result['operation'] as Map?;
+      final reason = operation?['reason'] ?? result['reason'];
+      final message = reason is String
+          ? reason
+          : method == 'recoverConnectivity'
+          ? 'OFF command accepted. Checking the Android setting.'
+          : 'Automation resumed.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _edit([Schedule? schedule]) async {

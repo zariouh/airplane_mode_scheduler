@@ -2,6 +2,7 @@ package com.airplane.scheduler
 
 import java.time.Duration
 import java.time.Instant
+import java.util.UUID
 
 internal enum class Outcome { SUCCESS, PARTIAL, FAILED, UNSUPPORTED, SKIPPED }
 
@@ -9,6 +10,8 @@ internal data class Operation(
     val outcome: Outcome,
     val reason: String? = null,
     val observed: Boolean? = null,
+    val pending: Boolean = false,
+    val evidence: String? = null,
 ) {
     fun wire(): Map<String, Any?> = mapOf("outcome" to outcome.name.lowercase(), "reason" to reason, "observed" to observed)
 }
@@ -16,9 +19,18 @@ internal data class Operation(
 internal fun verifyToggle(requested: Boolean, writeOk: Boolean, notifyOk: Boolean, observed: Boolean?): Operation =
     when {
         writeOk && notifyOk && observed == requested -> Operation(Outcome.SUCCESS, observed = observed)
-        writeOk -> Operation(Outcome.PARTIAL, "Android did not confirm the complete airplane-mode change", observed)
+        writeOk -> Operation(Outcome.PARTIAL, "Android did not confirm the setting and broadcast", observed)
         else -> Operation(Outcome.FAILED, "Android rejected the airplane-mode setting", observed)
     }
+
+internal enum class OverrideReason { MANUAL_OFF, MANUAL_ON, ANDROID_OFF, RECOVERY }
+internal enum class CommandPhase { RUNNING, SETTLING, UNCERTAIN }
+internal data class ModeCommand(
+    val id: String,
+    val target: Boolean,
+    val startedAt: Instant,
+    val phase: CommandPhase = CommandPhase.RUNNING,
+)
 
 internal data class SessionState(
     val owned: Boolean = false,
@@ -27,7 +39,11 @@ internal data class SessionState(
     val manualUntil: Instant? = null,
     val retryCount: Int = 0,
     val retryAt: Instant? = null,
+    val overrideReason: OverrideReason? = null,
+    val command: ModeCommand? = null,
 )
+
+internal fun SchedulePlan.automationBoundary(): Instant? = if (active.isEmpty()) nextOn else nextOff
 
 internal interface SchedulerPort {
     fun save(state: SessionState)
@@ -36,94 +52,195 @@ internal interface SchedulerPort {
     fun armRestoration(at: Instant?): Boolean
     fun armRetry(at: Instant?): Boolean
     fun record(enable: Boolean, result: Operation)
+    fun trace(message: String) {}
+    fun now(): Instant? = null
+    fun busy(): Boolean = false
 }
 
-/** All calls are serialized by the Android runtime. Persist ownership before the root side effect. */
+/** Setting reads never transfer ownership. An unowned ON is never turned off by the scheduler. */
 internal class SchedulerEngine(private val port: SchedulerPort) {
     fun reconcile(
         previous: SessionState,
         plan: SchedulePlan,
         now: Instant,
         alarmsReady: Boolean,
-        manualOverrideUntil: Instant? = null,
+        rebaseOverride: Boolean = false,
+        resume: Boolean = false,
     ): SessionState {
         val observed = port.observe()
-        var state = previous
-        if (observed != null) {
-            if (state.pendingOn) {
-                state = state.copy(owned = observed, pendingOn = false, observed = observed)
-            } else if (state.observed != null && state.observed != observed) {
-                // A toggle outside this worker supersedes its ownership.
-                state = SessionState(observed = observed, manualUntil = manualOverrideUntil ?: plan.nextBoundary)
-            } else {
-                state = state.copy(observed = observed)
+        val boundary = plan.automationBoundary()
+        val command = previous.command
+        val settling = command?.phase == CommandPhase.SETTLING &&
+            now >= command.startedAt && now < command.startedAt.plusSeconds(SETTLING_SECONDS)
+        var state = previous.copy(observed = observed, command = command?.takeUnless {
+            it.phase == CommandPhase.SETTLING && !settling
+        })
+        if (previous.owned && command?.phase == CommandPhase.SETTLING && !command.target) {
+            if (settling) return state.also { persist(previous, it) }
+            if (observed == false) return relinquish(state, false)
+            port.trace("OFF settlement did not confirm setting=$observed; restoration retained")
+        }
+        if (previous.pendingOn || previous.owned && command?.phase in setOf(CommandPhase.RUNNING, CommandPhase.UNCERTAIN)) {
+            // This includes old persisted pendingOn records. The command could have
+            // changed services even when the setting still reads OFF.
+            state = state.copy(owned = true, pendingOn = false)
+            port.trace("Incomplete command id=${command?.id}; preserving restoration")
+            if (state.retryCount == 0) {
+                if (state.retryAt?.let { it > now } == true) return state
+                return restore(pause(state, boundary, OverrideReason.RECOVERY), now)
             }
         }
-        val overridden = state.manualUntil?.let { it > now } == true
-        if (!overridden) state = state.copy(manualUntil = null)
-        port.save(state)
 
-        val wantsOn = plan.active.isNotEmpty() && !overridden
-        if (!state.owned && (overridden || observed != false || !wantsOn || !alarmsReady)) {
-            port.armRestoration(null)
-            port.armRetry(null)
-            return state
+        val existingPause = previous.manualUntil?.takeIf { it > now && boundary != null && !resume }
+        state = state.copy(
+            manualUntil = if (rebaseOverride && existingPause != null) boundary else existingPause,
+            overrideReason = if (existingPause == null) null else previous.overrideReason ?: OverrideReason.MANUAL_OFF,
+        )
+        val unexpectedOff = observed == false && (previous.observed == true || previous.owned)
+        if (!resume && !settling && unexpectedOff && plan.active.isNotEmpty() && state.manualUntil == null) {
+            state = pause(state, boundary, OverrideReason.ANDROID_OFF)
+            port.trace("Observed Android OFF; origin ambiguous; ownership retained=${state.owned}")
         }
-        // Restoration is registered before ON and revalidated while we own the state.
-        if (wantsOn && alarmsReady && state.retryCount == 0 && plan.nextOff != null &&
-            port.armRestoration(plan.nextOff)
-        ) {
-            if (state.owned || observed != false) return state
-            val pending = state.copy(owned = true, pendingOn = true)
-            port.save(pending)
-            val result = port.toggle(true)
-            port.record(true, result)
-            if (result.outcome == Outcome.SUCCESS) {
-                return pending.copy(observed = true, pendingOn = false).also(port::save)
-            }
-            // A partial command may already have enabled airplane mode.
-            if (result.observed != false) {
-                return restore(pending.copy(pendingOn = false, observed = result.observed), now)
-            }
-            port.armRestoration(null)
-            return state.copy(observed = false).also(port::save)
-        }
+        persist(previous, state)
 
         if (state.owned) {
+            val end = plan.nextOff
+            // A pause on an ambiguous OFF suppresses re-enabling, never restoration.
+            if (state.retryCount == 0 && plan.active.isNotEmpty() && alarmsReady && end != null &&
+                port.armRestoration(end)
+            ) {
+                return if (resume && observed == false) start(state, now, end) else state
+            }
             if (state.retryCount >= RETRY_DELAYS.size + 1) return state
             if (state.retryAt?.let { it > now } == true) {
                 port.armRetry(state.retryAt)
                 return state
             }
-            return restore(state, now)
+            val recovery = if (plan.active.isNotEmpty() && state.manualUntil == null) {
+                pause(state, boundary, OverrideReason.RECOVERY)
+            } else state
+            return restore(recovery, now)
         }
-        port.armRestoration(null)
+        if (state.manualUntil != null || observed != false || plan.active.isEmpty() || !alarmsReady || settling && !resume) {
+            return state
+        }
+        if (plan.nextOff != null && port.armRestoration(plan.nextOff)) return start(state, now, plan.nextOff)
         port.record(true, Operation(Outcome.FAILED, "A restorable end alarm could not be registered", observed))
         return state
     }
 
-    private fun restore(state: SessionState, now: Instant): SessionState {
-        // Keep a retry available even if Android kills this process while the
-        // restoration command is running. The durable counter bounds attempts.
+    fun manual(
+        state: SessionState,
+        plan: SchedulePlan,
+        now: Instant,
+        enable: Boolean,
+        takeOver: Boolean = false,
+        recover: Boolean = false,
+    ): Pair<SessionState, Operation> {
+        val before = port.observe()
+        val boundary = plan.automationBoundary()
+        if (port.busy()) return state to Operation(
+            Outcome.PARTIAL, "The previous root command is still running. Try again when it finishes.", before, pending = true,
+        )
+        if (takeOver) {
+            if (!state.owned || before != true || state.pendingOn ||
+                state.command?.let { it.phase != CommandPhase.SETTLING && now < it.startedAt.plusSeconds(10) } == true
+            ) {
+                return state to Operation(Outcome.SKIPPED, "Airplane mode is not ready to hand over", before)
+            }
+            val transferred = relinquish(state, true)
+            port.trace("User explicitly took ownership of ON")
+            return transferred to Operation(Outcome.SUCCESS, "Airplane mode will stay on until you turn it off", true)
+        }
+        if (recover && state.owned) {
+            val paused = pause(state.copy(retryCount = 0, retryAt = null), boundary, OverrideReason.MANUAL_OFF)
+            var operation = Operation(Outcome.FAILED, "Connectivity restoration has not finished", before)
+            val restored = restore(paused, now) { operation = it }
+            return restored to operation
+        }
+        if (before == null) return state to Operation(Outcome.FAILED, "Could not read the starting setting")
+        if (before == enable) {
+            return state to Operation(Outcome.SKIPPED, "Airplane mode is already ${if (enable) "on" else "off"}", before)
+        }
+        val requested = pause(state.copy(observed = before), boundary, if (enable) OverrideReason.MANUAL_ON else OverrideReason.MANUAL_OFF)
+        val (after, result) = switch(requested, enable, now)
+        return if (result.outcome == Outcome.SUCCESS) {
+            (if (!enable && after.owned) awaitOffConfirmation(after, now) else relinquish(after, enable)) to result
+        } else {
+            after to result
+        }
+    }
+
+    private fun start(state: SessionState, now: Instant, end: Instant): SessionState {
+        val (after, result) = switch(state.copy(owned = true, pendingOn = true), true, now)
+        val finished = after.copy(pendingOn = false)
+        if (result.outcome == Outcome.SUCCESS) return finished.also(port::save)
+        return if (result.pending) {
+            val retryAt = (port.now() ?: now).plusSeconds(10)
+            finished.copy(retryAt = retryAt).also {
+                port.save(it)
+                port.armRetry(retryAt)
+            }
+        } else restore(pause(finished, end, OverrideReason.RECOVERY), port.now() ?: now)
+    }
+
+    private fun restore(state: SessionState, now: Instant, result: (Operation) -> Unit = {}): SessionState {
         val retryAt = RETRY_DELAYS.getOrNull(state.retryCount)?.let(now::plus)
         val attempt = state.copy(pendingOn = false, retryCount = state.retryCount + 1, retryAt = retryAt)
-        val retryArmed = retryAt != null && port.armRetry(retryAt)
         port.save(attempt)
-        val outcome = port.toggle(false)
-        port.record(false, outcome)
-        if (outcome.outcome == Outcome.SUCCESS || outcome.observed == false) {
-            port.armRestoration(null)
-            port.armRetry(null)
-            return state.copy(owned = false, pendingOn = false, observed = false, retryCount = 0, retryAt = null)
-                .also(port::save)
-        }
+        val retryArmed = retryAt != null && port.armRetry(retryAt)
+        val (after, outcome) = switch(attempt, false, now)
+        result(outcome)
+        if (outcome.outcome == Outcome.SUCCESS) return awaitOffConfirmation(after, now)
         if (retryAt != null && !retryArmed) {
             port.record(false, Operation(Outcome.FAILED, "Connectivity recovery alarm could not be registered", outcome.observed))
         }
-        return attempt.copy(owned = true, observed = outcome.observed ?: state.observed).also(port::save)
+        return after
     }
 
-    private companion object {
+    private fun awaitOffConfirmation(state: SessionState, now: Instant): SessionState {
+        // Keep a durable wakeup for the second read even if the process dies.
+        val confirmAt = (port.now() ?: now).plusSeconds(SETTLING_SECONDS)
+        val confirming = state.copy(retryAt = confirmAt)
+        port.save(confirming)
+        port.armRetry(confirmAt)
+        return confirming
+    }
+
+    private fun switch(state: SessionState, enable: Boolean, now: Instant): Pair<SessionState, Operation> {
+        val command = ModeCommand(UUID.randomUUID().toString(), enable, now)
+        port.save(state.copy(command = command))
+        port.trace("Command id=${command.id} requested=$enable before=${state.observed} owned=${state.owned}")
+        val result = port.toggle(enable)
+        val phase = if (result.outcome == Outcome.SUCCESS) CommandPhase.SETTLING else CommandPhase.UNCERTAIN
+        val after = state.copy(observed = result.observed, command = command.copy(
+            startedAt = port.now() ?: now, phase = phase,
+        ))
+        port.save(after)
+        port.trace("Command id=${command.id} outcome=${result.outcome} after=${result.observed} pending=${result.pending} ${result.evidence.orEmpty()}")
+        port.record(enable, result)
+        return after to result
+    }
+
+    private fun relinquish(state: SessionState, observed: Boolean): SessionState {
+        val finished = state.copy(owned = false, pendingOn = false, observed = observed, retryCount = 0, retryAt = null)
+        // Publish the outcome before disarming recovery, so a persistence failure leaves a wakeup.
+        port.save(finished)
+        port.armRestoration(null)
+        port.armRetry(null)
+        port.trace("Ownership released after confirmed command or explicit handover")
+        return finished
+    }
+
+    private fun pause(state: SessionState, until: Instant?, reason: OverrideReason) =
+        state.copy(manualUntil = until, overrideReason = reason.takeIf { until != null })
+
+    private fun persist(before: SessionState, after: SessionState) {
+        if (before != after) port.save(after)
+    }
+
+    internal companion object {
+        const val SETTLING_SECONDS = 3L
         val RETRY_DELAYS = listOf(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15))
     }
 }
