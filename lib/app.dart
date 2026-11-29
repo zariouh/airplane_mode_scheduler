@@ -3,13 +3,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/home_screen.dart';
 import 'utils/constants.dart';
-import 'widgets/product_layout.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'design/appearance.dart';
+import 'design/theme.dart';
 
-class AirplaneModeSchedulerApp extends StatelessWidget {
+class AirplaneModeSchedulerApp extends ConsumerWidget {
   const AirplaneModeSchedulerApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearanceProvider);
     return MaterialApp(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
@@ -23,54 +26,14 @@ class AirplaneModeSchedulerApp extends StatelessWidget {
         }
         return const Locale('en');
       },
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: productTheme(appearance.palette, Brightness.light),
+      darkTheme: productTheme(appearance.palette, Brightness.dark),
+      themeMode: appearance.mode,
+      themeAnimationDuration:
+          MediaQuery.maybeDisableAnimationsOf(context) == true
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       home: const HomeScreen(),
-    );
-  }
-
-  ThemeData _theme(Brightness brightness) {
-    final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF604795),
-      brightness: brightness,
-    );
-    final theme = ThemeData(colorScheme: colors, useMaterial3: true);
-    return theme.copyWith(
-      scaffoldBackgroundColor: colors.surface,
-      appBarTheme: AppBarTheme(
-        backgroundColor: colors.surface,
-        foregroundColor: colors.onSurface,
-        scrolledUnderElevation: 0,
-        titleTextStyle: theme.textTheme.titleLarge?.copyWith(
-          color: colors.onSurface,
-          fontSize: 22,
-          height: 1.2,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colors.surfaceContainerLow,
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(Space.radius)),
-        ),
-      ),
-      dialogTheme: const DialogThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-        ),
-      ),
-      filledButtonTheme: const FilledButtonThemeData(
-        style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48))),
-      ),
-      textButtonTheme: const TextButtonThemeData(
-        style: ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(48, 48))),
-      ),
-      dividerTheme: DividerThemeData(
-        color: colors.outlineVariant,
-        space: 1,
-        thickness: 1,
-      ),
     );
   }
 }

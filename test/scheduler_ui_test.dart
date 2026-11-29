@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Scheduling paused'), findsOneWidget);
     expect(find.textContaining('may turn it back on'), findsOneWidget);
     expect(
-      find.text('The app will still try to turn it off at the end.'),
+      find.text('If it’s on at the end, the app will try to turn it off.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Resume automation'));
@@ -194,6 +194,7 @@ void main() {
     await tester.ensureVisible(
       find.byTooltip('Options for A longer overnight schedule title'),
     );
+    await tester.pumpAndSettle();
     await tester.tap(
       find.byTooltip('Options for A longer overnight schedule title'),
     );
@@ -221,7 +222,8 @@ void main() {
     await openApp(tester, service);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Advanced'), 240);
+    await tester.scrollUntilVisible(find.text('Advanced').hitTestable(), 160);
+    await tester.pumpAndSettle();
     expect(find.text('Copy diagnostic report'), findsNothing);
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();

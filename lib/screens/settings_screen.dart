@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/schedule_provider.dart';
 import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/appearance_panel.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -147,6 +148,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 details: [
                   if (snapshot?.restorationOwned == true && observed == true)
                     TextButton(
+                      style: inlineActionStyle,
                       onPressed: locked ? null : _confirmHandover,
                       child: const Text('Keep airplane mode on'),
                     ),
@@ -176,7 +178,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   if (root == 'denied' ||
                       root == 'available' ||
                       root == 'unavailable')
-                    FilledButton.tonal(
+                    TextButton(
+                      style: inlineActionStyle,
                       onPressed: locked ? null : () => _toggle('requestRoot'),
                       child: Text(
                         root == 'unavailable'
@@ -186,6 +189,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   if (root == 'authorized')
                     TextButton(
+                      style: inlineActionStyle,
                       onPressed: locked ? null : () => _toggle('requestRoot'),
                       child: const Text('Check root access'),
                     ),
@@ -206,6 +210,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
+        const SectionTitle('Appearance'),
+        const AppearancePanel(),
         const SectionTitle('Notifications'),
         Panel(
           child: AlignedRow(

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../design/theme.dart';
+import '../widgets/weekdays.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
-import '../utils/format_transition.dart';
 import '../widgets/product_layout.dart';
 
 class AddScheduleScreen extends ConsumerStatefulWidget {
@@ -95,7 +96,9 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
               child: AlignedRow(
                 icon: Icons.airplanemode_active_outlined,
                 title: 'Turn on',
-                subtitle: _enableTime.format(context),
+                details: [
+                  Text(_enableTime.format(context), style: AppTypography.time),
+                ],
                 trailing: const Icon(Icons.chevron_right),
               ),
             ),
@@ -105,8 +108,13 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
               child: AlignedRow(
                 icon: Icons.airplanemode_inactive_outlined,
                 title: 'Turn off',
-                subtitle:
-                    '${_disableTime.format(context)} · ${overnight ? 'Next day' : 'Same day'}',
+                details: [
+                  Text(_disableTime.format(context), style: AppTypography.time),
+                  Text(
+                    overnight ? 'Next day' : 'Same day',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
                 trailing: const Icon(Icons.chevron_right),
               ),
             ),
@@ -118,28 +126,19 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
               ),
             ),
             const SizedBox(height: Space.sm),
-            Wrap(
-              spacing: Space.sm,
-              runSpacing: Space.xs,
-              children: List.generate(
-                7,
-                (index) => Semantics(
-                  label: weekday(context, index, full: true),
-                  child: FilterChip(
-                    label: Text(weekday(context, index)),
-                    selected: _selectedDays[index],
-                    onSelected: _isLoading
-                        ? null
-                        : (value) =>
-                              setState(() => _selectedDays[index] = value),
-                  ),
-                ),
-              ),
+            Weekdays(
+              selected: _selectedDays,
+              onChanged: _isLoading
+                  ? null
+                  : (index) => setState(
+                      () => _selectedDays[index] = !_selectedDays[index],
+                    ),
             ),
             Wrap(
               spacing: Space.sm,
               children: [
                 TextButton(
+                  style: inlineActionStyle,
                   onPressed: _isLoading
                       ? null
                       : () => setState(
@@ -148,6 +147,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                   child: const Text('Select all'),
                 ),
                 TextButton(
+                  style: inlineActionStyle,
                   onPressed: _isLoading
                       ? null
                       : () => setState(
@@ -160,20 +160,25 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: Material(
-        color: theme.colorScheme.surface,
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.all(Space.panel),
-          child: Align(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Space.maxWidth),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _isLoading ? null : _saveSchedule,
-                  child: Text(_isLoading ? 'Saving…' : 'Save schedule'),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Material(
+          color: theme.colorScheme.surface,
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.all(Space.panel),
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: Space.maxWidth),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _isLoading ? null : _saveSchedule,
+                    child: Text(_isLoading ? 'Saving…' : 'Save schedule'),
+                  ),
                 ),
               ),
             ),

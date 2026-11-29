@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../design/theme.dart';
+import '../widgets/session_deadline.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
@@ -61,6 +63,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             IconButton(
               tooltip: 'Add schedule',
               onPressed: _busy ? null : () => _edit(),
+              style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.primary,
+              ),
               icon: const Icon(Icons.add),
             ),
           const SizedBox(width: Space.sm),
@@ -149,7 +155,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
         if (next != null) ...[
           const SizedBox(height: Space.row),
-          Panel(
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.panel,
+              vertical: Space.xs,
+            ),
             child: AlignedRow(
               icon: Icons.event_outlined,
               title: 'Next scheduled session',
@@ -206,8 +216,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         snapshot.restorationFailed ||
         phase == 'uncertain' ||
         phase == 'stalled';
-    final prominent = observed == true && !error;
-    final foreground = prominent ? colors.onPrimaryContainer : colors.onSurface;
+    final tint = until != null && !error
+        ? Signal.pause.ink(theme.brightness)
+        : snapshot.transitionPending
+        ? Signal.pending.ink(theme.brightness)
+        : colors.primary;
+    final background = until != null || snapshot.transitionPending
+        ? Color.alphaBlend(
+            tint.withValues(alpha: .09),
+            colors.surfaceContainerLow,
+          )
+        : colors.primaryContainer;
     final end = snapshot.nextOff;
     final state = switch (phase) {
       'stalled' => 'Switching needs attention',
@@ -220,10 +239,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ when snapshot.restorationFailed => null,
       _ when until != null && snapshot.overrideReason == 'recovery' =>
         'Scheduling paused for recovery',
+      _
+          when until != null &&
+              (snapshot.overrideReason == 'manual_on' ||
+                  snapshot.overrideReason == 'manual_off') =>
+        'You paused scheduling',
       _ when until != null => 'Scheduling paused',
       _ when snapshot.statuses.containsValue('failed') =>
         'A schedule needs attention',
-      _ when snapshot.scheduleWantsOn && observed == true =>
+      _
+          when snapshot.scheduleWantsOn &&
+              snapshot.restorationOwned &&
+              observed == true =>
         'Scheduled session in progress',
       _ when snapshot.scheduleWantsOn => 'Scheduled window in progress',
       _
@@ -236,7 +263,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Semantics(
       liveRegion: true,
       child: Panel(
-        color: prominent ? colors.primaryContainer : colors.surfaceContainer,
+        color: background,
         child: AlignedRow(
           icon: observed == true
               ? Icons.airplanemode_active
@@ -246,22 +273,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             false => 'Airplane mode is off',
             null => 'Airplane mode status unknown',
           },
-          titleStyle: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-          foreground: foreground,
+          titleStyle: AppTypography.status.copyWith(color: colors.onSurface),
+          iconColor: tint,
           subtitle: state,
           details: [
             if (until != null) ...[
               Text(
-                'Resumes ${formatTransition(context, until, relative: true)}.',
+                'Resumes at ${TimeOfDay.fromDateTime(until).format(context)} · ${formatDay(context, until)}',
               ),
-              if (snapshot.restorationOwned &&
-                  end != null &&
-                  !snapshot.restorationFailed) ...[
-                const SizedBox(height: Space.xs),
-                const Text('The app will still try to turn it off at the end.'),
-              ],
               if (snapshot.scheduleWantsOn &&
                   observed == false &&
                   !snapshot.restorationFailed) ...[
@@ -278,12 +297,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (snapshot.restorationOwned &&
+                  end != null &&
+                  !snapshot.restorationFailed) ...[
+                const SizedBox(height: Space.sm),
+                Text(
+                  observed == false
+                      ? 'If it’s on at the end, the app will try to turn it off.'
+                      : 'The app will try to turn airplane mode off at the scheduled end.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
             ] else if (snapshot.scheduleWantsOn && end != null) ...[
-              Text(
-                snapshot.restorationOwned && !error && observed == true
-                    ? 'Airplane mode is scheduled to turn off ${formatTransition(context, end, relative: true)}.'
-                    : 'Scheduled window ends ${formatTransition(context, end, relative: true)}.',
-              ),
+              if (snapshot.restorationOwned &&
+                  !error &&
+                  !snapshot.transitionPending &&
+                  observed == true)
+                SessionDeadline(end)
+              else
+                Text(
+                  'Scheduled window ends ${formatTransition(context, end, relative: true)}.',
+                ),
               if (!snapshot.restorationOwned && observed == true)
                 const Text('Airplane mode will stay on until you turn it off.'),
             ] else if (snapshot.scheduleWantsOn && end == null)

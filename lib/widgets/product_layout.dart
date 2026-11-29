@@ -2,17 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-abstract final class Space {
-  static const xs = 4.0;
-  static const sm = 8.0;
-  static const row = 12.0;
-  static const panel = 16.0;
-  static const section = 24.0;
-  static const iconLane = 24.0;
-  static const touch = 48.0;
-  static const radius = 16.0;
-  static const maxWidth = 600.0;
-}
+import '../design/dimensions.dart';
+export '../design/dimensions.dart';
 
 class PageList extends StatelessWidget {
   const PageList({super.key, required this.children});
@@ -73,8 +64,7 @@ class Panel extends StatelessWidget {
     return Material(
       color: color ?? colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Space.radius),
-        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(Corners.panel),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -100,6 +90,7 @@ class AlignedRow extends StatelessWidget {
     this.onTap,
     this.titleStyle,
     this.foreground,
+    this.iconColor,
     this.padding = EdgeInsets.zero,
   });
 
@@ -111,6 +102,7 @@ class AlignedRow extends StatelessWidget {
   final VoidCallback? onTap;
   final TextStyle? titleStyle;
   final Color? foreground;
+  final Color? iconColor;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -134,7 +126,10 @@ class AlignedRow extends StatelessWidget {
               child: Icon(
                 icon,
                 size: iconSize,
-                color: foreground ?? theme.colorScheme.onSurfaceVariant,
+                color:
+                    iconColor ??
+                    foreground ??
+                    theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -174,3 +169,9 @@ class AlignedRow extends StatelessWidget {
     );
   }
 }
+
+final inlineActionStyle = TextButton.styleFrom(
+  alignment: AlignmentDirectional.centerStart,
+  padding: const EdgeInsetsDirectional.only(end: Space.row),
+  minimumSize: const Size(Space.touch, Space.touch),
+);

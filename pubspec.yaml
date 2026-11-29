@@ -1,7 +1,7 @@
 name: airplane_mode_scheduler
 description: Schedule airplane mode on authorized rooted Android devices.
 publish_to: 'none'
-version: 1.3.0+5
+version: 1.4.0+6
 
 environment:
   sdk: ^3.11.0
@@ -14,11 +14,19 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^2.6.1
   intl: ^0.20.2
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  shared_preferences_platform_interface: ^2.4.2
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL-Manrope.txt
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf

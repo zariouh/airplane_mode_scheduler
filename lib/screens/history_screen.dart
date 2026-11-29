@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../design/theme.dart';
 import '../providers/schedule_provider.dart';
 import '../utils/format_transition.dart';
 import '../widgets/empty_state.dart';
@@ -171,6 +172,11 @@ class _HistoryEntryState extends State<_HistoryEntry> {
     return Panel(
       onTap: () => setState(() => _expanded = !_expanded),
       child: AlignedRow(
+        iconColor: switch (entry['outcome']) {
+          'success' => Signal.active.ink(Theme.of(context).brightness),
+          'skipped' => Theme.of(context).colorScheme.onSurfaceVariant,
+          _ => Theme.of(context).colorScheme.error,
+        },
         icon: switch (entry['outcome']) {
           'success' =>
             entry['enable'] == 1

@@ -12,10 +12,15 @@ class QuickSleepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final start = const TimeOfDay(hour: 22, minute: 0).format(context);
     final end = const TimeOfDay(hour: 7, minute: 0).format(context);
-    return Panel(
-      onTap: onTap,
+    return Material(
+      color: Colors.transparent,
       child: AlignedRow(
         icon: Icons.nights_stay_outlined,
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.panel,
+          vertical: Space.xs,
+        ),
         title: 'Quick Sleep',
         subtitle: saved
             ? 'Use your saved bedtime schedule'
