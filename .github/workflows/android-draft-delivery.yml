@@ -47,8 +47,24 @@ jobs:
             --output "$archive"
           echo "cf2631dde02570733921a530f47a96abe896b5e334682d2743c29530ea88bb2e  $archive" | sha256sum --check
           tar -xJf "$archive" -C "$RUNNER_TEMP"
+          rm -f "$archive"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          sdk="$RUNNER_TEMP/android-sdk"
+          tools="$RUNNER_TEMP/android-command-line-tools.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+            --output "$tools"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $tools" | sha1sum --check
+          unzip -q "$tools" -d "$RUNNER_TEMP/android-command-line-tools"
+          rm -f "$tools"
+          mkdir -p "$sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-command-line-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          manager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
+          yes 2>/dev/null | "$manager" --sdk_root="$sdk" --licenses ||
+            test "${PIPESTATUS[1]}" -eq 0
+          "$manager" --sdk_root="$sdk" --install 'platform-tools' 'platforms;android-36' \
+            'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
 
       - name: Resolve and test Flutter and database
         run: |
