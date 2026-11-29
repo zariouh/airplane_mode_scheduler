@@ -32,8 +32,14 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
     if (widget.schedule case final schedule?) {
       _nameController.text = schedule.name;
       _descriptionController.text = schedule.description ?? '';
-      _enableTime = TimeOfDay(hour: schedule.enableTime.hour, minute: schedule.enableTime.minute);
-      _disableTime = TimeOfDay(hour: schedule.disableTime.hour, minute: schedule.disableTime.minute);
+      _enableTime = TimeOfDay(
+        hour: schedule.enableTime.hour,
+        minute: schedule.enableTime.minute,
+      );
+      _disableTime = TimeOfDay(
+        hour: schedule.disableTime.hour,
+        minute: schedule.disableTime.minute,
+      );
       if (schedule.daysOfWeek.length == 7) {
         _selectedDays = List.of(schedule.daysOfWeek);
       }
@@ -176,7 +182,15 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                       TextButton.icon(
                         onPressed: () {
                           setState(() {
-                            _selectedDays = [true, true, true, true, true, true, true];
+                            _selectedDays = [
+                              true,
+                              true,
+                              true,
+                              true,
+                              true,
+                              true,
+                              true,
+                            ];
                           });
                         },
                         icon: const Icon(LucideIcons.checkSquare, size: 16),
@@ -185,7 +199,15 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                       TextButton.icon(
                         onPressed: () {
                           setState(() {
-                            _selectedDays = [false, false, false, false, false, false, false];
+                            _selectedDays = [
+                              false,
+                              false,
+                              false,
+                              false,
+                              false,
+                              false,
+                              false,
+                            ];
                           });
                         },
                         icon: const Icon(LucideIcons.square, size: 16),
@@ -203,17 +225,17 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title, IconData icon) {
+  Widget _buildSectionHeader(
+    BuildContext context,
+    String title,
+    IconData icon,
+  ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: colorScheme.primary,
-        ),
+        Icon(icon, size: 20, color: colorScheme.primary),
         const SizedBox(width: AppConstants.spacingSm),
         Text(
           title,
@@ -250,12 +272,11 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                 height: 48,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+                  borderRadius: BorderRadius.circular(
+                    AppConstants.borderRadiusMd,
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                ),
+                child: Icon(icon, color: iconColor),
               ),
               const SizedBox(width: AppConstants.spacingMd),
               Expanded(
@@ -285,7 +306,9 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                 ),
                 decoration: BoxDecoration(
                   color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+                  borderRadius: BorderRadius.circular(
+                    AppConstants.borderRadiusMd,
+                  ),
                 ),
                 child: Text(
                   time.format(context),
@@ -363,7 +386,9 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
       _selectedDays,
     );
     if (validation != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(validation)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(validation)));
       return;
     }
     setState(() => _isLoading = true);
@@ -373,18 +398,28 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
         id: existing?.id ?? '',
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
-        enableTime: TimeOfDayInfo(hour: _enableTime.hour, minute: _enableTime.minute),
-        disableTime: TimeOfDayInfo(hour: _disableTime.hour, minute: _disableTime.minute),
+        enableTime: TimeOfDayInfo(
+          hour: _enableTime.hour,
+          minute: _enableTime.minute,
+        ),
+        disableTime: TimeOfDayInfo(
+          hour: _disableTime.hour,
+          minute: _disableTime.minute,
+        ),
         daysOfWeek: List.of(_selectedDays),
         isEnabled: existing?.isEnabled ?? true,
         createdAt: existing?.createdAt ?? DateTime.now(),
         lastExecuted: existing?.lastExecuted,
       );
-      final id = await ref.read(scheduleProvider.notifier).save(schedule, editing: _isEditing);
+      final id = await ref
+          .read(scheduleProvider.notifier)
+          .save(schedule, editing: _isEditing);
       if (mounted) Navigator.pop(context, id);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

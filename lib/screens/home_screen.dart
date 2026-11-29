@@ -7,6 +7,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
+import '../utils/format_transition.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/quick_sleep_card.dart';
@@ -65,7 +66,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           data: _schedules,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(
-            child: TextButton(onPressed: _refresh, child: const Text('Retry loading schedules')),
+            child: TextButton(
+              onPressed: _refresh,
+              child: const Text('Retry loading schedules'),
+            ),
           ),
         ),
       },
@@ -89,35 +93,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: const EdgeInsets.only(bottom: 88),
       children: [
         ListTile(
-          leading: Icon(observed == true ? Icons.airplanemode_active : Icons.airplanemode_inactive),
+          leading: Icon(
+            observed == true
+                ? Icons.airplanemode_active
+                : Icons.airplanemode_inactive,
+          ),
           title: Text(
-            observed == null ? 'Airplane mode unknown' : 'Airplane mode ${observed ? 'on' : 'off'}',
+            observed == null
+                ? 'Airplane mode unknown'
+                : 'Airplane mode ${observed ? 'on' : 'off'}',
           ),
           subtitle: Text(
             'Next ON  ${formatTransition(context, snapshot.nextOn)}\n'
             'Next OFF  ${formatTransition(context, snapshot.nextOff)}',
           ),
         ),
+        if (snapshot.manualUntil case final until?)
+          ListTile(
+            leading: const Icon(Icons.pan_tool_outlined),
+            title: const Text('Manual override'),
+            subtitle: Text('Until ${formatTransition(context, until)}'),
+          ),
         if (snapshot.restorationFailed)
           const ListTile(
             leading: Icon(Icons.warning_amber),
             title: Text('Connectivity restoration needs attention'),
-            subtitle: Text('Check airplane mode and turn it off in Android Settings if needed.'),
+            subtitle: Text(
+              'Check airplane mode and turn it off in Android Settings if needed.',
+            ),
           ),
         if (snapshot.root != 'authorized' || !snapshot.exact)
           ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('Automatic switching needs setup'),
-            subtitle: Text(snapshot.root != 'authorized'
-                ? 'Root authorization is required. Android airplane-mode settings are available without it.'
-                : 'Allow Alarms & reminders to register exact transitions.'),
+            subtitle: Text(
+              snapshot.root != 'authorized'
+                  ? 'Root authorization is required. Android airplane-mode settings are available without it.'
+                  : 'Allow Alarms & reminders to register exact transitions.',
+            ),
             onTap: () => setState(() => _tab = 2),
           ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: QuickSleepCard(onTap: () {
-            if (!_busy) unawaited(_change('quickSleep'));
-          }),
+          child: QuickSleepCard(
+            onTap: () {
+              if (!_busy) unawaited(_change('quickSleep'));
+            },
+          ),
         ),
         if (snapshot.schedules.isEmpty) const EmptyState(),
         for (final schedule in snapshot.schedules)
@@ -126,7 +148,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             schedule: schedule,
             status: snapshot.statusOf(schedule.id),
             onToggle: (enabled) {
-              if (!_busy) unawaited(_change('setEnabled', schedule.id, enabled));
+              if (!_busy) {
+                unawaited(_change('setEnabled', schedule.id, enabled));
+              }
             },
             onEdit: () {
               if (!_busy) unawaited(_edit(schedule));
@@ -153,33 +177,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       builder: (context) => AlertDialog(
         title: Text('Delete ${schedule.name}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
-    if (confirmed == true && mounted && !_busy) await _change('deleteSchedule', schedule.id);
+    if (confirmed == true && mounted && !_busy) {
+      await _change('deleteSchedule', schedule.id);
+    }
   }
 
   Future<void> _change(String method, [String? id, bool? enabled]) async {
     setState(() => _busy = true);
     try {
-      final result = await ref.read(scheduleProvider.notifier).update(
-        method,
-        {'id': id, 'enabled': enabled},
-      );
+      final result = await ref.read(scheduleProvider.notifier).update(method, {
+        'id': id,
+        'enabled': enabled,
+      });
       if (mounted) {
         if (method == 'deleteSchedule') {
           final message = result['outcome'] == 'success'
               ? 'Schedule deleted.'
               : 'Schedule deleted. Check the status of remaining schedules.';
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(message)));
         } else {
           _showStatus((result['savedId'] as String?) ?? id!);
         }
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -191,16 +229,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final message = switch (status) {
       ScheduleStatus.active || ScheduleStatus.armed => 'Schedule registered.',
       ScheduleStatus.inactive => 'Schedule saved and disabled.',
-      ScheduleStatus.unsupported => 'Schedule saved. Authorize root to automate it.',
-      ScheduleStatus.pending => 'Schedule saved. Allow Alarms & reminders to activate it.',
-      _ => snapshot?.operationReason ?? 'Schedule saved. Alarm registration or execution needs attention.',
+      ScheduleStatus.unsupported =>
+        'Schedule saved. Authorize root to automate it.',
+      ScheduleStatus.pending =>
+        'Schedule saved. Allow Alarms & reminders to activate it.',
+      _ =>
+        snapshot?.operationReason ??
+            'Schedule saved. Alarm registration or execution needs attention.',
     };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
-}
-
-String formatTransition(BuildContext context, DateTime? time) {
-  if (time == null) return '—';
-  final date = MaterialLocalizations.of(context).formatShortDate(time);
-  return '$date · ${TimeOfDay.fromDateTime(time).format(context)}';
 }

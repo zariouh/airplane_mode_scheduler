@@ -13,6 +13,7 @@ class SchedulerSnapshot {
       observed = data['observed'] as bool?,
       nextOn = _time(data['nextOn']),
       nextOff = _time(data['nextOff']),
+      manualUntil = _time(data['manualUntil']),
       exact = data['exact'] == true,
       root = data['root'] as String,
       restorationFailed = data['restorationFailed'] == true,
@@ -25,6 +26,7 @@ class SchedulerSnapshot {
   final bool? observed;
   final DateTime? nextOn;
   final DateTime? nextOff;
+  final DateTime? manualUntil;
   final bool exact;
   final String root;
   final bool restorationFailed;
@@ -32,9 +34,8 @@ class SchedulerSnapshot {
   final bool notificationsAllowed;
   final String? operationReason;
 
-  ScheduleStatus statusOf(String id) => ScheduleStatus.values.byName(
-    statuses[id] ?? 'failed',
-  );
+  ScheduleStatus statusOf(String id) =>
+      ScheduleStatus.values.byName(statuses[id] ?? 'failed');
 
   static DateTime? _time(Object? value) =>
       value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
@@ -48,9 +49,9 @@ class SchedulerService {
   );
   static const _events = EventChannel('com.airplane.scheduler/updates');
 
-  Stream<SchedulerSnapshot> get updates => _events
-      .receiveBroadcastStream()
-      .map((event) => SchedulerSnapshot(Map<Object?, Object?>.from(event as Map)));
+  Stream<SchedulerSnapshot> get updates => _events.receiveBroadcastStream().map(
+    (event) => SchedulerSnapshot(Map<Object?, Object?>.from(event as Map)),
+  );
 
   Future<Map<Object?, Object?>> call(
     String method, [
@@ -60,7 +61,9 @@ class SchedulerService {
       method,
       arguments,
     );
-    if (response == null) throw StateError('Android returned no scheduling result.');
+    if (response == null) {
+      throw StateError('Android returned no scheduling result.');
+    }
     if (response['error'] case final String error) throw StateError(error);
     return response;
   }
@@ -79,7 +82,9 @@ String? validateSchedule(
       disableMinutes >= 1440) {
     return 'Select valid start and end times.';
   }
-  if (enableMinutes == disableMinutes) return 'Start and end times must differ.';
+  if (enableMinutes == disableMinutes) {
+    return 'Start and end times must differ.';
+  }
   if (weekdays.length != 7 || !weekdays.any((selected) => selected)) {
     return 'Select at least one start day.';
   }

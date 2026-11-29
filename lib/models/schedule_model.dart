@@ -104,16 +104,10 @@ class TimeOfDayInfo {
   final int hour;
   final int minute;
 
-  const TimeOfDayInfo({
-    required this.hour,
-    required this.minute,
-  });
+  const TimeOfDayInfo({required this.hour, required this.minute});
 
   Map<String, dynamic> toMap() {
-    return {
-      'hour': hour,
-      'minute': minute,
-    };
+    return {'hour': hour, 'minute': minute};
   }
 
   factory TimeOfDayInfo.fromMap(Map<String, dynamic> map) {
@@ -129,8 +123,8 @@ class TimeOfDayInfo {
     final displayHour = hour == 0
         ? 12
         : hour > 12
-            ? hour - 12
-            : hour;
+        ? hour - 12
+        : hour;
     final displayMinute = minute.toString().padLeft(2, '0');
     return '$displayHour:$displayMinute $period';
   }

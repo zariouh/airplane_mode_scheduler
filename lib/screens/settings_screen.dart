@@ -20,23 +20,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await action();
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _open(String method) => _run(
-    () => ref.read(schedulerServiceProvider).open(method),
-  );
+  Future<void> _open(String method) =>
+      _run(() => ref.read(schedulerServiceProvider).open(method));
 
   Future<void> _toggle(String method, [bool? value]) => _run(() async {
-    final result = await ref.read(scheduleProvider.notifier).update(method, {'enabled': value});
+    final result = await ref.read(scheduleProvider.notifier).update(method, {
+      'enabled': value,
+    });
     final operation = result['operation'] as Map?;
     if (mounted && operation != null) {
-      final message = operation['reason'] as String? ??
-          (method == 'requestRoot' ? 'Root authorized.' : 'Airplane-mode state verified.');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      final message =
+          operation['reason'] as String? ??
+          (method == 'requestRoot'
+              ? 'Root authorized.'
+              : 'Airplane-mode state verified.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   });
 
@@ -48,8 +58,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final rootExplanation = switch (root) {
       'authorized' => 'Root is authorized.',
       'denied' => 'Root authorization was denied or revoked.',
-      'available' => 'A root provider was detected. Authorize this app to automate airplane mode.',
-      'unavailable' => 'No root provider detected. You can use Android’s airplane-mode settings.',
+      'available' =>
+        'A root provider was detected. Authorize this app to automate airplane mode.',
+      'unavailable' =>
+        'No root provider detected. You can use Android’s airplane-mode settings.',
       _ => 'Checking root access.',
     };
     return ListView(
@@ -66,15 +78,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ListTile(
           leading: const Icon(Icons.alarm),
           title: const Text('Alarms & reminders'),
-          subtitle: Text(snapshot?.exact == true ? 'Exact alarms allowed' : 'Exact alarms need access'),
+          subtitle: Text(
+            snapshot?.exact == true
+                ? 'Exact alarms allowed'
+                : 'Exact alarms need access',
+          ),
           onTap: _busy ? null : () => _open('exactAlarmSettings'),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.airplanemode_active),
           title: const Text('Airplane mode'),
-          subtitle: const Text('Manual changes apply until the next scheduled transition.'),
+          subtitle: const Text(
+            'Manual changes apply until the next scheduled transition.',
+          ),
           value: observed ?? false,
-          onChanged: _busy || root != 'authorized' || observed == null ? null : (value) => _toggle('manual', value),
+          onChanged: _busy || root != 'authorized' || observed == null
+              ? null
+              : (value) => _toggle('manual', value),
         ),
         ListTile(
           title: const Text('Open Android airplane-mode settings'),
@@ -84,14 +104,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ListTile(
           title: const Text('Check airplane-mode control'),
           subtitle: const Text('Verify root control using the current state.'),
-          onTap: _busy || root != 'authorized' ? null : () => _toggle('diagnostic'),
+          onTap: _busy || root != 'authorized'
+              ? null
+              : () => _toggle('diagnostic'),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.notifications_outlined),
           title: const Text('Schedule notifications'),
-          subtitle: Text(snapshot?.notificationsAllowed == false
-              ? 'Android notification access is off.'
-              : 'See schedule outcomes and connectivity warnings.'),
+          subtitle: Text(
+            snapshot?.notificationsAllowed == false
+                ? 'Android notification access is off.'
+                : 'See schedule outcomes and connectivity warnings.',
+          ),
           value: snapshot?.notifications ?? false,
           onChanged: _busy || snapshot == null
               ? null
@@ -108,7 +132,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const Divider(),
         ListTile(
           title: const Text('Open-source licenses'),
-          onTap: () => showLicensePage(context: context, applicationName: AppConstants.appName),
+          onTap: () => showLicensePage(
+            context: context,
+            applicationName: AppConstants.appName,
+          ),
         ),
       ],
     );

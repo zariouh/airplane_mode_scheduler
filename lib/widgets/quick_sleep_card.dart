@@ -5,10 +5,7 @@ import '../utils/constants.dart';
 class QuickSleepCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const QuickSleepCard({
-    super.key,
-    required this.onTap,
-  });
+  const QuickSleepCard({super.key, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

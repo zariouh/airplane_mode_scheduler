@@ -10,9 +10,11 @@ import java.time.Instant
 
 internal object AlarmIdentity {
     // PendingIntent identity ignores extras. The path carries the full UUID and edge.
-    fun schedule(context: Context, id: String, edge: Edge): Uri =
-        Uri.Builder().scheme("scheduler").authority(context.packageName)
-            .appendPath("schedule").appendPath(id).appendPath(edge.name).build()
+    fun schedule(context: Context, id: String, edge: Edge): Uri {
+        val builder = Uri.Builder().scheme("scheduler").authority(context.packageName)
+        AlarmKey(id, edge).segments.forEach(builder::appendPath)
+        return builder.build()
+    }
 
     fun recovery(context: Context, type: String): Uri =
         Uri.Builder().scheme("scheduler").authority(context.packageName)

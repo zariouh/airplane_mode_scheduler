@@ -15,7 +15,7 @@ internal class AirplaneModeManager(private val context: Context) {
     private val rootWorker = Executors.newSingleThreadExecutor()
 
     init {
-        Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(3))
+        Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(8))
     }
 
     fun observe(): Boolean? = runCatching {
@@ -32,7 +32,7 @@ internal class AirplaneModeManager(private val context: Context) {
         return if (preferences.getBoolean("rootDenied", false)) RootAccess.DENIED else RootAccess.AVAILABLE
     }
 
-    fun requestRoot(): Operation = rootOperation(8) {
+    fun requestRoot(): Operation = rootOperation(15) {
         if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
         if (Shell.getShell().isRoot) {
             setAuthorization(true)
@@ -73,12 +73,7 @@ internal class AirplaneModeManager(private val context: Context) {
             val notifyOk = writeOk && shell.newJob()
                 .add("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $enable")
                 .exec().isSuccess
-            val observed = observe()
-            when {
-                writeOk && notifyOk && observed == enable -> Operation(Outcome.SUCCESS, observed = observed)
-                writeOk -> Operation(Outcome.PARTIAL, "Android did not confirm the complete airplane-mode change", observed)
-                else -> Operation(Outcome.FAILED, "Android rejected the airplane-mode setting", observed)
-            }
+            verifyToggle(enable, writeOk, notifyOk, observe())
         }
     }
 

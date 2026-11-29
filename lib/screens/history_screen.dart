@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/schedule_provider.dart';
-import 'home_screen.dart';
+import '../utils/format_transition.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -31,8 +31,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Clear execution history?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
         ],
       ),
     );
@@ -58,15 +64,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           );
         }
         final history = snapshot.data;
-        if (history == null) return const Center(child: CircularProgressIndicator());
-        if (history.isEmpty) return const Center(child: Text('No execution history yet.'));
+        if (history == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (history.isEmpty) {
+          return const Center(child: Text('No execution history yet.'));
+        }
         return ListView.builder(
           itemCount: history.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
               return Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(onPressed: _clear, child: const Text('Clear history')),
+                child: TextButton(
+                  onPressed: _clear,
+                  child: const Text('Clear history'),
+                ),
               );
             }
             final entry = history[index - 1]! as Map;
@@ -84,7 +97,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               'Executed ${formatTransition(context, DateTime.fromMillisecondsSinceEpoch(entry['executedAt'] as int))}',
               if (entry['reason'] case final String reason) reason,
             ];
-            return ListTile(title: Text(title), subtitle: Text(details.join('\n')));
+            return ListTile(
+              title: Text(title),
+              subtitle: Text(details.join('\n')),
+            );
           },
         );
       },

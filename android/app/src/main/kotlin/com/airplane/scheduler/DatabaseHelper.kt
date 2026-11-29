@@ -132,7 +132,7 @@ internal class DatabaseHelper(context: Context) :
         fun parseRule(row: Map<*, *>): ScheduleRule? = runCatching {
             fun time(key: String): LocalTime {
                 val value = JSONObject(row[key] as String)
-                return LocalTime.of(value.getInt("hour"), value.getInt("minute"))
+                return LocalTime.of(value.get("hour") as Int, value.get("minute") as Int)
             }
             val days = JSONArray(row["daysOfWeek"] as String)
             require(days.length() == 7)

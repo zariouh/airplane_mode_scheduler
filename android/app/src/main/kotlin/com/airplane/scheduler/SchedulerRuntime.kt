@@ -193,8 +193,16 @@ internal class SchedulerRuntime private constructor(private val context: Context
             oldState.copy(manualUntil = oldState.manualUntil?.let { plan.nextBoundary })
         } else oldState
         var outcome: Operation? = null
-        val current = SchedulerEngine(port(source, event) { outcome = it }).reconcile(state, plan, now, ready)
+        val current = SchedulerEngine(port(source, event) { result ->
+            // A successful rollback must not erase the failure that required it.
+            if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
+        }).reconcile(state, plan, now, ready)
         val operation = outcome
+        if (event != null && operation == null) {
+            record(source, event, event.edge == Edge.ON, Operation(
+                Outcome.SKIPPED, "No airplane-mode change was needed or permitted", current.observed,
+            ))
+        }
         val statuses = rows.associate { row ->
             val id = row["id"] as String
             val status = when {
@@ -215,6 +223,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
             "restorationFailed" to (current.owned && current.retryCount > 0),
+            "manualUntil" to current.manualUntil?.toEpochMilli(),
             "notifications" to prefs.getBoolean("notifications", false),
             "notificationsAllowed" to notificationsAllowed(),
             "reason" to operation?.reason,
@@ -270,7 +279,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun record(source: String, event: AlarmEvent?, enable: Boolean, operation: Operation) {
         runCatching { db.addHistory(event, enable, operation, Instant.now(), source) }
             .onFailure { Log.e(TAG, "Could not write execution history", it) }
-        runCatching { notify(enable, operation) }.onFailure { Log.w(TAG, "Could not post notification", it) }
+        if (operation.outcome != Outcome.SKIPPED) {
+            runCatching { notify(enable, operation) }.onFailure { Log.w(TAG, "Could not post notification", it) }
+        }
     }
 
     private fun notificationsAllowed(): Boolean = notifications.areNotificationsEnabled()

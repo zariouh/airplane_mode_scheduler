@@ -22,6 +22,10 @@ internal data class ScheduleRule(
 
 internal enum class Edge { ON, OFF }
 
+internal data class AlarmKey(val scheduleId: String, val edge: Edge) {
+    val segments get() = listOf("schedule", scheduleId, edge.name)
+}
+
 internal data class Transition(
     val rule: ScheduleRule,
     val edge: Edge,

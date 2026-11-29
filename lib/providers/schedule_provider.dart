@@ -7,9 +7,10 @@ import '../services/scheduler_service.dart';
 
 final schedulerServiceProvider = Provider((ref) => const SchedulerService());
 
-final scheduleProvider = StateNotifierProvider<ScheduleNotifier, AsyncValue<SchedulerSnapshot>>(
-  (ref) => ScheduleNotifier(ref.watch(schedulerServiceProvider)),
-);
+final scheduleProvider =
+    StateNotifierProvider<ScheduleNotifier, AsyncValue<SchedulerSnapshot>>(
+      (ref) => ScheduleNotifier(ref.watch(schedulerServiceProvider)),
+    );
 
 class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
   ScheduleNotifier(this._service) : super(const AsyncLoading()) {
@@ -29,7 +30,9 @@ class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
     try {
       await update('snapshot');
     } catch (error, stack) {
-      if (mounted && state.valueOrNull == null) state = AsyncError(error, stack);
+      if (mounted && state.valueOrNull == null) {
+        state = AsyncError(error, stack);
+      }
     }
   }
 

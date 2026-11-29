@@ -106,11 +106,15 @@ class ScheduleCard extends StatelessWidget {
                             ScheduleStatus.active => 'Active window',
                             ScheduleStatus.armed => 'Registered',
                             ScheduleStatus.inactive => 'Disabled',
-                            ScheduleStatus.pending => 'Exact alarm access needed',
-                            ScheduleStatus.failed => 'Scheduling needs attention',
-                            ScheduleStatus.unsupported => 'Root authorization needed',
+                            ScheduleStatus.pending =>
+                              'Exact alarm access needed',
+                            ScheduleStatus.failed =>
+                              'Scheduling needs attention',
+                            ScheduleStatus.unsupported =>
+                              'Root authorization needed',
                           }),
-                          if (schedule.description case final description? when description.isNotEmpty) ...[
+                          if (schedule.description case final description?
+                              when description.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
                               description,
@@ -126,10 +130,7 @@ class ScheduleCard extends StatelessWidget {
                     ),
 
                     // Toggle switch
-                    Switch(
-                      value: schedule.isEnabled,
-                      onChanged: onToggle,
-                    ),
+                    Switch(value: schedule.isEnabled, onChanged: onToggle),
                   ],
                 ),
 
@@ -142,20 +143,23 @@ class ScheduleCard extends StatelessWidget {
                       context: context,
                       icon: LucideIcons.plane,
                       label: 'ON',
-                      time: TimeOfDay(hour: schedule.enableTime.hour, minute: schedule.enableTime.minute).format(context),
+                      time: TimeOfDay(
+                        hour: schedule.enableTime.hour,
+                        minute: schedule.enableTime.minute,
+                      ).format(context),
                       color: colorScheme.primary,
                     ),
                     const SizedBox(width: AppConstants.spacingMd),
-                    const Icon(
-                      LucideIcons.arrowRight,
-                      size: 16,
-                    ),
+                    const Icon(LucideIcons.arrowRight, size: 16),
                     const SizedBox(width: AppConstants.spacingMd),
                     _buildTimeChip(
                       context: context,
                       icon: LucideIcons.wifi,
                       label: 'OFF',
-                      time: TimeOfDay(hour: schedule.disableTime.hour, minute: schedule.disableTime.minute).format(context),
+                      time: TimeOfDay(
+                        hour: schedule.disableTime.hour,
+                        minute: schedule.disableTime.minute,
+                      ).format(context),
                       color: colorScheme.tertiary,
                     ),
                   ],
@@ -211,11 +215,7 @@ class ScheduleCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 14,
-            color: color,
-          ),
+          Icon(icon, size: 14, color: color),
           const SizedBox(width: 6),
           Text(
             label,
@@ -242,9 +242,11 @@ class ScheduleCard extends StatelessWidget {
   String _getActiveDaysText() {
     final allDaysSelected = schedule.daysOfWeek.every((day) => day);
     final noDaysSelected = schedule.daysOfWeek.every((day) => !day);
-    final weekdaysSelected = schedule.daysOfWeek.sublist(0, 5).every((day) => day) &&
+    final weekdaysSelected =
+        schedule.daysOfWeek.sublist(0, 5).every((day) => day) &&
         schedule.daysOfWeek.sublist(5).every((day) => !day);
-    final weekendsSelected = schedule.daysOfWeek.sublist(0, 5).every((day) => !day) &&
+    final weekendsSelected =
+        schedule.daysOfWeek.sublist(0, 5).every((day) => !day) &&
         schedule.daysOfWeek.sublist(5).every((day) => day);
 
     if (allDaysSelected) return 'Every day';

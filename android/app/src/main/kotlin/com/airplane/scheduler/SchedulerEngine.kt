@@ -3,7 +3,7 @@ package com.airplane.scheduler
 import java.time.Duration
 import java.time.Instant
 
-internal enum class Outcome { SUCCESS, PARTIAL, FAILED, UNSUPPORTED }
+internal enum class Outcome { SUCCESS, PARTIAL, FAILED, UNSUPPORTED, SKIPPED }
 
 internal data class Operation(
     val outcome: Outcome,
@@ -12,6 +12,13 @@ internal data class Operation(
 ) {
     fun wire(): Map<String, Any?> = mapOf("outcome" to outcome.name.lowercase(), "reason" to reason, "observed" to observed)
 }
+
+internal fun verifyToggle(requested: Boolean, writeOk: Boolean, notifyOk: Boolean, observed: Boolean?): Operation =
+    when {
+        writeOk && notifyOk && observed == requested -> Operation(Outcome.SUCCESS, observed = observed)
+        writeOk -> Operation(Outcome.PARTIAL, "Android did not confirm the complete airplane-mode change", observed)
+        else -> Operation(Outcome.FAILED, "Android rejected the airplane-mode setting", observed)
+    }
 
 internal data class SessionState(
     val owned: Boolean = false,
