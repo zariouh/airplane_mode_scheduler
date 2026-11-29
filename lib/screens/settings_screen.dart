@@ -119,38 +119,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return PageList(
       children: [
         Panel(
-          child: AlignedRow(
-            icon: observed == true
-                ? Icons.airplanemode_active
-                : Icons.airplanemode_inactive,
-            title: 'Airplane mode',
-            subtitle: switch (observed) {
-              true => 'On',
-              false => 'Off',
-              null => 'Status unknown',
-            },
-            trailing: Semantics(
-              label: 'Airplane mode',
-              child: SizedBox(
-                height: Space.touch,
-                child: Switch(
-                  value: observed ?? false,
-                  onChanged: locked || root != 'authorized' || observed == null
-                      ? null
-                      : (value) => _toggle('manual', value),
+          child: Column(
+            children: [
+              AlignedRow(
+                icon: observed == true
+                    ? Icons.airplanemode_active
+                    : Icons.airplanemode_inactive,
+                title: 'Airplane mode',
+                subtitle: switch (observed) {
+                  true => 'On',
+                  false => 'Off',
+                  null => 'Status unknown',
+                },
+                trailing: Semantics(
+                  label: 'Airplane mode',
+                  child: SizedBox(
+                    height: Space.touch,
+                    child: Switch(
+                      value: observed ?? false,
+                      onChanged:
+                          locked || root != 'authorized' || observed == null
+                          ? null
+                          : (value) => _toggle('manual', value),
+                    ),
+                  ),
                 ),
+                details: [
+                  if (snapshot?.restorationOwned == true && observed == true)
+                    TextButton(
+                      onPressed: locked ? null : _confirmHandover,
+                      child: const Text('Keep airplane mode on'),
+                    ),
+                ],
               ),
-            ),
-            details: [
-              if (snapshot?.restorationOwned == true && observed == true)
-                TextButton(
-                  onPressed: locked ? null : _confirmHandover,
-                  child: const Text('Keep airplane mode on'),
-                ),
-              TextButton.icon(
-                onPressed: _busy ? null : () => _open('airplaneSettings'),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('Open Android Settings'),
+              const SizedBox(height: Space.sm),
+              const Divider(),
+              const SizedBox(height: Space.sm),
+              AlignedRow(
+                icon: Icons.open_in_new,
+                title: 'Open Android Settings',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy ? null : () => _open('airplaneSettings'),
               ),
             ],
           ),

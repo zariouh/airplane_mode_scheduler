@@ -11,6 +11,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
+  testWidgets(
+    'Android Settings shares the controls text column at large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 680);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.9;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final service = FakeService();
+      await openApp(tester, service);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      final mode = find.text('Airplane mode');
+      final fallback = find.text('Open Android Settings');
+      expect(tester.getTopLeft(fallback).dx, tester.getTopLeft(mode).dx);
+      expect(tester.takeException(), isNull);
+      await tester.tap(fallback);
+      expect(service.opened, ['airplaneSettings']);
+    },
+  );
+
   testWidgets('stock device can enter Settings and open Android controls', (
     tester,
   ) async {

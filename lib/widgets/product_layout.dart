@@ -174,8 +174,3 @@ class AlignedRow extends StatelessWidget {
     );
   }
 }
-
-const rowPadding = EdgeInsets.symmetric(
-  horizontal: Space.panel,
-  vertical: Space.row,
-);
