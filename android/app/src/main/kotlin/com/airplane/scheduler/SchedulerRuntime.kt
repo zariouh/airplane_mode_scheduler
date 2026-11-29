@@ -197,12 +197,16 @@ internal class SchedulerRuntime private constructor(private val context: Context
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         }).reconcile(state, plan, now, ready)
-        val operation = outcome
-        if (event != null && operation == null) {
-            record(source, event, event.edge == Edge.ON, Operation(
-                Outcome.SKIPPED, "No airplane-mode change was needed or permitted", current.observed,
-            ))
+        if (event != null && outcome == null) {
+            val result = when {
+                !authorized -> Operation(Outcome.UNSUPPORTED, "Root authorization is unavailable", current.observed)
+                !ready -> Operation(Outcome.FAILED, "Required alarms could not be registered", current.observed)
+                else -> Operation(Outcome.SKIPPED, "This transition did not require a state change", current.observed)
+            }
+            record(source, event, event.edge == Edge.ON, result)
+            if (result.outcome != Outcome.SKIPPED) outcome = result
         }
+        val operation = outcome
         val statuses = rows.associate { row ->
             val id = row["id"] as String
             val status = when {

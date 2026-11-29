@@ -1,268 +1,62 @@
 # Airplane Mode Scheduler
 
-A beautiful Material You designed Android app that allows you to schedule airplane mode automatically. Perfect for sleep schedules, work hours, or any time you want your device to automatically disconnect from all networks.
+Schedule airplane mode on Android. Automatic changes require a device with root access and explicit authorization for Airplane Mode Scheduler. The app stores schedules and history locally and works offline. On a stock device, you can manage schedules and open Android’s airplane-mode settings from the app.
 
-![Material You Design](https://img.shields.io/badge/Material%20You-3.0-blue)
-![Flutter](https://img.shields.io/badge/Flutter-3.16+-blue)
-![Android](https://img.shields.io/badge/Android-5.0+-green)
+## Setup
 
-## Features
+1. Open **Settings** in the app. Choose **Authorize** and approve the request in your device’s root manager. The app shows whether it detected a root provider and whether access was authorized.
+2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
+3. Add a schedule. A schedule’s switch records your preference. Its status tells you whether Android registered the alarms or needs your attention.
+4. Enable **Schedule notifications** if you want to see execution results. Android can independently block notifications. The **History** tab keeps the most recent 200 entries and has a clear action.
 
-- **Quick Sleep Mode**: One-tap setup for bedtime airplane mode
-- **Custom Schedules**: Create multiple schedules with different times and days
-- **Material You Design**: Beautiful, modern UI with dynamic theming
-- **Background Execution**: Works even when the app is closed
-- **Battery Optimization**: Handles all necessary permissions for reliable operation
-- **Notifications**: Get notified when airplane mode is toggled
+## What a schedule does
 
-## Screenshots
+- Selected weekdays are start days. A Monday schedule from 10 p.m. to 7 a.m. ends on Tuesday morning. Equal start and end times and empty weekday selections are invalid.
+- Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
+- A manual change from the app takes priority through the next scheduled boundary. A change detected from Android Settings also gives the user control. The scheduler only turns airplane mode off automatically when it owns the current session. Airplane mode that was already on when a window started stays under the user’s control. Android reports state changes, so the app cannot distinguish another user action that leaves the same setting unchanged.
+- Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
+- **Check airplane-mode control** reapplies and verifies the current setting. It preserves your starting state and tests the root command path. Use the [rooted-device checklist](PROJECT_SUMMARY.md#rooted-device-checklist) to verify actual radio changes in both directions.
 
-*Coming soon*
+### Background and recovery
 
-## Prerequisites
+The app recalculates from SQLite after reboot and unlock, an app update, a clock or timezone change, Android granting exact-alarm access, or reopening the app. A delayed alarm recalculates the current window. If an owned session cannot be restored, the app attempts up to three retries after the first attempt and shows a warning on reopening. Permission and root changes can require user action. Android can defer exact-while-idle alarms under Doze, cancel them when exact-alarm access is revoked, and prevent execution after a force-stop until the app is opened again. Device policies and root managers can also prevent switching.
 
-Before using this app, you need to grant a special permission via ADB (Android Debug Bridge). This is a one-time setup required for the app to control airplane mode automatically.
+## Build directly in Codex
 
-### Why is ADB required?
+Use Flutter **3.41.9** (Dart 3.11.5), **JDK 17**, Android SDK platform **36**, build-tools **35.0.0**, and NDK **28.2.13676358**. The checked-in wrapper uses Gradle **8.14** with Android Gradle Plugin **8.11.1** and Kotlin **2.2.0**. The minimum supported Android version is Android 7.0 (API 24). Obtain Flutter and Android tooling from their official distributions. Point `JAVA_HOME` at a full JDK and `ANDROID_HOME` at the installed Android SDK. Codex needs access to Google Maven, Maven Central, Gradle distributions and Plugin Portal, Flutter’s artifact server, and JitPack for `libsu`.
 
-Android disabled programmatic airplane mode control starting from Android 7.0 (API 24) for security reasons. The only way for non-system apps to toggle airplane mode is through the `WRITE_SECURE_SETTINGS` permission, which can only be granted via ADB.
+From the repository root in Codex:
 
-## Setup Instructions
-
-### Step 1: Enable Developer Options
-
-1. Open **Settings** on your Android device
-2. Go to **About Phone**
-3. Find **Build Number** and tap it 7 times
-4. You'll see a message: "You are now a developer!"
-
-### Step 2: Enable USB Debugging
-
-1. Go to **Settings** > **System** > **Developer Options**
-2. Enable **USB Debugging**
-3. On some devices (Xiaomi/Redmi), also enable **USB Debugging (Security Settings)**
-
-### Step 3: Download ADB Tools
-
-Download the Android SDK Platform Tools for your computer:
-- [Windows](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)
-- [Mac](https://dl.google.com/android/repository/platform-tools-latest-darwin.zip)
-- [Linux](https://dl.google.com/android/repository/platform-tools-latest-linux.zip)
-
-Extract the downloaded file to a folder on your computer.
-
-### Step 4: Connect Your Device
-
-1. Connect your Android device to your computer via USB
-2. On your device, allow USB debugging when prompted
-3. Open a terminal/command prompt in the platform-tools folder
-
-### Step 5: Verify Connection
-
-Run this command to verify your device is connected:
-
-```bash
-adb devices
+```sh
+flutter --version
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub
+python3 tool/test_migration.py
+flutter build apk --debug --no-pub
+(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)
 ```
 
-You should see your device listed.
+The build writes `build/app/outputs/flutter-apk/app-debug.apk` on success. Run the following against that file before distributing it:
 
-### Step 6: Grant Permission
-
-Run this command to grant the required permission:
-
-```bash
-adb shell pm grant com.airplane.scheduler android.permission.WRITE_SECURE_SETTINGS
+```sh
+apk=build/app/outputs/flutter-apk/app-debug.apk
+test -f "$apk"
+wc -c < "$apk"
+sha256sum "$apk"
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+"$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk"
 ```
 
-### Step 7: Verify in App
+If Gradle cannot resolve Android dependencies, the same Kotlin planner and state-machine tests can run through JUnit with `tool/test-native-jvm.sh /path/to/gradle-8.14/lib`. These tests do not exercise Android firmware, resource packaging, or Gradle’s Android test task.
 
-1. Open the Airplane Mode Scheduler app
-2. Go to Settings
-3. Tap "Verify Permission" to confirm the permission was granted
+## Updates and signing
 
-## Building with Codemagic
+The package ID is `com.airplane.scheduler`. This branch advances the version to `1.1.0+2`. SQLite schema version 2 adds a revision column and a local history table to the original `airplane_scheduler.db`. Original IDs, descriptions, times, enabled flags and timestamps remain in the same rows. Upgrade logic ignores pre-upgrade alarm payloads because those alarms had no durable schedule identity. If you upgrade while airplane mode is on, the new version cannot determine who enabled it before the upgrade.
 
-This project is configured for [Codemagic](https://codemagic.io) CI/CD. To build:
+A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. Signing compatibility with the old distribution is unverified. Uninstalling can delete your schedules, history, and preferences.
 
-### 1. Fork/Clone this Repository
+Debug builds use Android’s debug signing configuration. Release signing uses a local, ignored `android/key.properties` with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Release builds without those settings are unsigned. Use the real distribution key through authorized secret handling. Keep keys and credentials out of Git.
 
-```bash
-git clone https://github.com/yourusername/airplane-mode-scheduler.git
-cd airplane-mode-scheduler
-```
-
-### 2. Set Up Codemagic
-
-1. Go to [codemagic.io](https://codemagic.io) and sign in with your GitHub account
-2. Add your repository to Codemagic
-3. Go to **Team Settings** > **Code signing identities**
-4. Add your Android Keystore:
-   - Upload your keystore file or generate a new one
-   - Set the keystore password, key alias, and key password
-   - Give it a reference name (e.g., "airplane_scheduler_keystore")
-
-### 3. Update codemagic.yaml
-
-Edit the `codemagic.yaml` file and update:
-- Email recipients for notifications
-- Package name (if changed)
-- Keystore reference name
-
-### 4. Push to GitHub
-
-```bash
-git add .
-git commit -m "Initial commit"
-git push origin main
-```
-
-### 5. Build in Codemagic
-
-1. Go to your app in Codemagic dashboard
-2. Click "Start new build"
-3. Select the workflow (android-workflow or android-debug-workflow)
-4. Wait for the build to complete
-5. Download your APK/AAB file
-
-## Local Development
-
-### Requirements
-
-- Flutter 3.16 or higher
-- Dart 3.0 or higher
-- Android Studio or VS Code
-- Android SDK (API 21+)
-
-### Setup
-
-1. Clone the repository:
-```bash
-git clone https://github.com/yourusername/airplane-mode-scheduler.git
-cd airplane-mode-scheduler
-```
-
-2. Install dependencies:
-```bash
-flutter pub get
-```
-
-3. Run the app:
-```bash
-flutter run
-```
-
-### Building Release APK
-
-```bash
-flutter build apk --release
-```
-
-The APK will be at `build/app/outputs/flutter-apk/app-release.apk`
-
-### Building App Bundle (for Play Store)
-
-```bash
-flutter build appbundle --release
-```
-
-The AAB will be at `build/app/outputs/bundle/release/app-release.aab`
-
-## Project Structure
-
-```
-airplane_mode_scheduler/
-├── android/                    # Android-specific code
-│   ├── app/
-│   │   ├── src/main/kotlin/   # Kotlin native code
-│   │   │   └── com/airplane/scheduler/
-│   │   │       ├── MainActivity.kt
-│   │   │       ├── AirplaneModeManager.kt
-│   │   │       ├── PermissionManager.kt
-│   │   │       ├── AlarmReceiver.kt
-│   │   │       ├── BootReceiver.kt
-│   │   │       └── NotificationHelper.kt
-│   │   └── src/main/AndroidManifest.xml
-├── lib/                        # Flutter Dart code
-│   ├── main.dart
-│   ├── app.dart
-│   ├── models/
-│   ├── providers/
-│   ├── screens/
-│   ├── services/
-│   ├── widgets/
-│   └── utils/
-├── codemagic.yaml             # CI/CD configuration
-└── pubspec.yaml               # Dependencies
-```
-
-## Permissions Explained
-
-| Permission | Purpose | Required |
-|------------|---------|----------|
-| `WRITE_SECURE_SETTINGS` | Toggle airplane mode | Yes (via ADB) |
-| `SCHEDULE_EXACT_ALARM` | Schedule exact time triggers | Yes |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Run in background | Yes |
-| `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot | Yes |
-| `WAKE_LOCK` | Keep device awake during alarm | Yes |
-| `POST_NOTIFICATIONS` | Show notifications | No (optional) |
-
-## Troubleshooting
-
-### "Permission denied" when toggling airplane mode
-
-1. Make sure you've granted WRITE_SECURE_SETTINGS via ADB
-2. Run `adb shell pm grant com.airplane.scheduler android.permission.WRITE_SECURE_SETTINGS` again
-3. Restart the app
-
-### Alarms not firing at exact time
-
-1. Make sure you've granted "Alarms & Reminders" permission
-2. Disable battery optimization for the app
-3. Check that the schedule is enabled
-
-### App is killed in background
-
-1. Go to Settings > Apps > Airplane Mode Scheduler > Battery
-2. Set to "Unrestricted"
-3. Disable any battery saver modes
-
-### Can't find WRITE_SECURE_SETTINGS permission
-
-Some devices (especially Samsung, Xiaomi, OPPO) may have additional restrictions:
-- Check "Auto-start" permission in device settings
-- Disable "MIUI Optimization" on Xiaomi devices
-- Add app to "Protected apps" list
-
-## Contributing
-
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- [Flutter](https://flutter.dev) - UI framework
-- [Material You](https://m3.material.io/) - Design system
-- [android_alarm_manager_plus](https://pub.dev/packages/android_alarm_manager_plus) - Alarm scheduling
-- [flutter_riverpod](https://pub.dev/packages/flutter_riverpod) - State management
-
-## Support
-
-If you encounter any issues or have questions:
-
-1. Check the [Troubleshooting](#troubleshooting) section
-2. Search existing [GitHub Issues](../../issues)
-3. Create a new issue with details about your problem
-
----
-
-**Note**: This app requires technical setup (ADB) due to Android security restrictions. This is intentional by Google to prevent malicious apps from controlling airplane mode without user consent.
+[Quick start](QUICK_START.md) · [Architecture, verification and device checklist](PROJECT_SUMMARY.md) · [MIT license](LICENSE)

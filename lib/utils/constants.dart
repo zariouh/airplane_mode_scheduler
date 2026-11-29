@@ -3,18 +3,6 @@ import 'package:flutter/material.dart';
 class AppConstants {
   // App info
   static const String appName = 'Airplane Mode Scheduler';
-  static const String appVersion = '1.0.0';
-
-  // Storage keys
-  static const String keyFirstLaunch = 'first_launch';
-  static const String keyPermissionsGranted = 'permissions_granted';
-  static const String keySchedules = 'schedules';
-
-  // Permission request codes
-  static const int requestExactAlarm = 1001;
-  static const int requestBatteryOptimization = 1002;
-  static const int requestNotification = 1003;
-
   // Animation durations
   static const Duration animationDuration = Duration(milliseconds: 300);
   static const Duration longAnimationDuration = Duration(milliseconds: 500);

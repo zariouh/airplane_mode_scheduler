@@ -376,7 +376,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
   }
 
   Future<void> _saveSchedule() async {
-    if (!_formKey.currentState!.validate()) {
+    if (_isLoading || !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 

@@ -33,7 +33,7 @@ class MainActivity : FlutterActivity() {
                     } else result.success(null)
                     "requestNotifications" -> {
                         if (Build.VERSION.SDK_INT >= 33) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1003)
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
                         }
                         result.success(null)
                     }
@@ -44,6 +44,16 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATIONS_REQUEST) {
+            val scheduler = SchedulerRuntime.get(this)
+            scheduler.call("snapshot", emptyMap<String, Any>()) {
+                if ("schedules" in it) scheduler.listener?.invoke(it)
+            }
+        }
+    }
+
     private fun open(action: String, data: Uri?, result: MethodChannel.Result) {
         try {
             startActivity(Intent(action, data))
@@ -51,5 +61,8 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             result.error("settings_unavailable", "Android could not open this settings page", null)
         }
+    }
+    private companion object {
+        const val NOTIFICATIONS_REQUEST = 1003
     }
 }
