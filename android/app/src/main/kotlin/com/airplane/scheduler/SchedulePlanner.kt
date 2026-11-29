@@ -37,6 +37,7 @@ internal data class SchedulePlan(
     val nextEdges: List<Transition>,
     val nextOn: Instant?,
     val nextOff: Instant?,
+    val nextSessionEnd: Instant? = null,
 ) {
     val nextBoundary: Instant? get() = nextEdges.minOfOrNull { it.at }
 }
@@ -60,6 +61,7 @@ internal class SchedulePlanner(private val clock: Clock) {
         var activeCount = windows.count { (start, end) -> start.at <= now && now < end.at }
         var nextOn: Instant? = null
         var nextOff: Instant? = null
+        var nextSessionEnd: Instant? = null
         for ((instant, edges) in transitions.groupBy { it.at }) {
             // Every weekly rule needs a full date on either side of the final
             // inspected boundary. Beyond that, the generated horizon truncates the union.
@@ -67,9 +69,12 @@ internal class SchedulePlanner(private val clock: Clock) {
             val before = activeCount
             activeCount += edges.count { it.edge == Edge.ON } - edges.count { it.edge == Edge.OFF }
             if (before == 0 && activeCount > 0 && nextOn == null) nextOn = instant
-            if (before > 0 && activeCount == 0 && nextOff == null) nextOff = instant
+            if (before > 0 && activeCount == 0) {
+                if (nextOff == null) nextOff = instant
+                if (nextOn != null && nextSessionEnd == null) nextSessionEnd = instant
+            }
         }
-        return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff)
+        return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff, nextSessionEnd)
     }
 
     private fun window(rule: ScheduleRule, date: LocalDate): Pair<Transition, Transition>? {

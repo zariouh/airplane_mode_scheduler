@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
@@ -10,6 +9,7 @@ import '../services/scheduler_service.dart';
 import '../utils/format_transition.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/product_layout.dart';
 import '../widgets/quick_sleep_card.dart';
 import '../widgets/schedule_card.dart';
 import 'add_schedule_screen.dart';
@@ -54,9 +54,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (_tab == 0)
             IconButton(
               tooltip: 'Refresh schedules',
-              onPressed: _refresh,
-              icon: const Icon(Icons.refresh),
+              onPressed: _busy ? null : _refresh,
+              icon: const Icon(Icons.refresh_outlined),
             ),
+          if (_tab == 0)
+            IconButton(
+              tooltip: 'Add schedule',
+              onPressed: _busy ? null : () => _edit(),
+              icon: const Icon(Icons.add),
+            ),
+          const SizedBox(width: Space.sm),
         ],
       ),
       body: switch (_tab) {
@@ -64,22 +71,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         2 => const SettingsScreen(),
         _ => snapshot.when(
           data: _schedules,
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: TextButton(
-              onPressed: _refresh,
-              child: const Text('Retry loading schedules'),
+          loading: () => const Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Loading schedules',
             ),
+          ),
+          error: (error, _) => PageList(
+            children: [
+              EmptyState(
+                icon: Icons.error_outline,
+                title: 'Schedules couldn’t load',
+                message: 'Try loading your saved schedules again.',
+                action: TextButton(
+                  onPressed: _refresh,
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
           ),
         ),
       },
-      floatingActionButton: _tab == 0
-          ? FloatingActionButton.extended(
-              onPressed: _busy ? null : () => _edit(),
-              icon: const Icon(LucideIcons.plus),
-              label: const Text('New Schedule'),
-            )
-          : null,
       bottomNavigationBar: BottomNavBar(
         currentIndex: _tab,
         onTap: (index) => setState(() => _tab = index),
@@ -88,157 +99,234 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _schedules(SchedulerSnapshot snapshot) {
-    final observed = snapshot.observed;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 88),
+    final next = snapshot.nextOn;
+    final isPaused = snapshot.manualUntil != null;
+    final savedSleep = snapshot.schedules.any(
+      (schedule) =>
+          schedule.id == 'quick-sleep' ||
+          (schedule.name == 'Quick Sleep Mode' &&
+              RegExp(r'^\d+$').hasMatch(schedule.id) &&
+              schedule.description ==
+                  'Automatically enable airplane mode at bedtime and disable at wake time'),
+    );
+    return PageList(
       children: [
-        ListTile(
-          leading: Icon(
-            observed == true
-                ? Icons.airplanemode_active
-                : Icons.airplanemode_inactive,
-          ),
-          title: Text(
-            observed == null
-                ? 'Android airplane-mode setting unknown'
-                : 'Android airplane-mode setting ${observed ? 'on' : 'off'}',
-          ),
-          subtitle: Text(
-            'Next ON  ${formatTransition(context, snapshot.nextOn, relative: true)}\n'
-            'Next OFF  ${formatTransition(context, snapshot.nextOff, relative: true)}',
-          ),
-        ),
-        if (snapshot.transitionPending || snapshot.commandPhase == 'uncertain')
-          ListTile(
-            leading: const Icon(Icons.sync),
-            title: Text(switch (snapshot.commandPhase) {
-              'stalled' => 'Airplane-mode command stalled',
-              'settling' => 'Confirming the Android OFF setting',
-              'uncertain' => 'Airplane-mode command did not confirm',
-              'running' =>
-                snapshot.commandTarget == true
-                    ? 'Waiting for the ON command to finish'
-                    : 'Waiting for the OFF command to finish',
-              _ => 'Checking root access',
-            }),
-            subtitle: const Text(
-              'The setting and radio recovery are separate. You can use Android Settings at any time.',
-            ),
-            trailing: TextButton(
+        _status(snapshot),
+        if (snapshot.restorationFailed) ...[
+          const SizedBox(height: Space.row),
+          _recovery(snapshot),
+        ] else if (snapshot.transitionPending ||
+            snapshot.commandPhase == 'uncertain') ...[
+          const SizedBox(height: Space.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
               onPressed: _busy
                   ? null
                   : () => _control('airplaneSettings', open: true),
-              child: const Text('Android Settings'),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Open Android Settings'),
             ),
           ),
-        if (snapshot.manualUntil case final until?)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    snapshot.overrideReason == 'recovery'
-                        ? 'Automatic switching paused for recovery'
-                        : 'Automation paused',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(switch (snapshot.overrideReason) {
-                    'manual_off' => 'You chose to keep airplane mode off.',
-                    'manual_on' => 'You chose to keep airplane mode on.',
-                    'android_off' =>
-                      'Android reports airplane mode off. The scheduler will leave it off during this window.',
-                    'recovery' =>
-                      'The scheduler paused this window after a switching or alarm failure.',
-                    _ => 'A previous override paused scheduled switching.',
-                  }),
-                  Text('Resumes ${formatTransition(context, until)}.'),
-                  if (snapshot.restorationOwned)
-                    const Text('The scheduler still owes an OFF command.'),
-                  Text(
-                    snapshot.scheduleWantsOn && observed == false
-                        ? 'Resuming now may turn airplane mode on for the active schedule.'
-                        : 'Resuming now clears this pause. Scheduled switching follows the times above.',
-                  ),
-                  FilledButton(
-                    onPressed: _busy || snapshot.transitionPending
-                        ? null
-                        : () => _control('resumeAutomation'),
-                    child: const Text('Resume automation'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (snapshot.restorationFailed)
-          Card(
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.warning_amber),
-                  title: Text('Connectivity restoration needs attention'),
-                  subtitle: Text(
-                    'Restore connectivity sends an OFF command. Android Settings is also available.',
-                  ),
-                ),
-                OverflowBar(
-                  children: [
-                    TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _control('airplaneSettings', open: true),
-                      child: const Text('Android Settings'),
-                    ),
-                    FilledButton(
-                      onPressed: _busy || snapshot.transitionPending
-                          ? null
-                          : () => _control('recoverConnectivity'),
-                      child: const Text('Restore connectivity'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        if (snapshot.root != 'authorized' || !snapshot.exact)
-          ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('Automatic switching needs setup'),
-            subtitle: Text(
-              snapshot.root != 'authorized'
-                  ? 'Root authorization is required. Android airplane-mode settings are available without it.'
-                  : 'Allow Alarms & reminders to register exact transitions.',
-            ),
+        ],
+        if ((!snapshot.exact || snapshot.root != 'authorized') &&
+            !snapshot.restorationFailed &&
+            !snapshot.transitionPending) ...[
+          const SizedBox(height: Space.row),
+          Panel(
             onTap: () => setState(() => _tab = 2),
+            child: AlignedRow(
+              icon: Icons.info_outline,
+              title: 'Finish setup',
+              subtitle: switch (snapshot.root) {
+                'unavailable' => 'Automatic switching needs a rooted phone.',
+                'authorized' => 'Allow alarms to run schedules on time.',
+                _ => 'Allow root access to switch automatically.',
+              },
+              trailing: const Icon(Icons.chevron_right),
+            ),
           ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: QuickSleepCard(
-            onTap: () {
-              if (!_busy) unawaited(_change('quickSleep'));
-            },
+        ],
+        if (next != null) ...[
+          const SizedBox(height: Space.row),
+          Panel(
+            child: AlignedRow(
+              icon: Icons.event_outlined,
+              title: 'Next scheduled session',
+              subtitle: formatSession(context, next, snapshot.nextSessionEnd),
+            ),
           ),
-        ),
-        if (snapshot.schedules.isEmpty) const EmptyState(),
-        for (final schedule in snapshot.schedules)
+        ],
+        const SectionTitle('Your schedules'),
+        if (snapshot.schedules.isEmpty)
+          const EmptyState(
+            icon: Icons.event_available_outlined,
+            title: 'No schedules yet',
+            message: 'Choose when airplane mode turns on and off.',
+          ),
+        for (final schedule in snapshot.schedules) ...[
           ScheduleCard(
             key: ValueKey(schedule.id),
             schedule: schedule,
             status: snapshot.statusOf(schedule.id),
-            onToggle: (enabled) {
-              if (!_busy) {
-                unawaited(_change('setEnabled', schedule.id, enabled));
-              }
-            },
-            onEdit: () {
-              if (!_busy) unawaited(_edit(schedule));
-            },
-            onDelete: () {
-              if (!_busy) unawaited(_delete(schedule));
-            },
+            paused: isPaused,
+            onToggle: _busy
+                ? null
+                : (enabled) =>
+                      unawaited(_change('setEnabled', schedule.id, enabled)),
+            onEdit: _busy ? null : () => unawaited(_edit(schedule)),
+            onDelete: _busy ? null : () => unawaited(_delete(schedule)),
           ),
+          const SizedBox(height: Space.sm),
+        ],
+        const SizedBox(height: Space.panel),
+        QuickSleepCard(
+          saved: savedSleep,
+          onTap: _busy ? null : () => unawaited(_change('quickSleep')),
+        ),
+        if (snapshot.schedules.isEmpty) ...[
+          const SizedBox(height: Space.row),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _edit(),
+            icon: const Icon(Icons.add),
+            label: const Text('Create a schedule'),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _status(SchedulerSnapshot snapshot) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final observed = snapshot.observed;
+    final until = snapshot.manualUntil;
+    final phase = snapshot.commandPhase;
+    final error =
+        snapshot.restorationFailed ||
+        phase == 'uncertain' ||
+        phase == 'stalled';
+    final prominent = observed == true && !error;
+    final foreground = prominent ? colors.onPrimaryContainer : colors.onSurface;
+    final end = snapshot.nextOff;
+    final state = switch (phase) {
+      'stalled' => 'Switching needs attention',
+      'uncertain' => 'Switching could not be confirmed',
+      'settling' when snapshot.transitionPending => 'Checking airplane mode…',
+      'running' when snapshot.commandTarget == true =>
+        'Turning airplane mode on…',
+      'running' => 'Turning airplane mode off…',
+      _ when snapshot.transitionPending => 'Checking permissions…',
+      _ when snapshot.restorationFailed => null,
+      _ when until != null && snapshot.overrideReason == 'recovery' =>
+        'Scheduling paused for recovery',
+      _ when until != null => 'Scheduling paused',
+      _ when snapshot.statuses.containsValue('failed') =>
+        'A schedule needs attention',
+      _ when snapshot.scheduleWantsOn && observed == true =>
+        'Scheduled session in progress',
+      _ when snapshot.scheduleWantsOn => 'Scheduled window in progress',
+      _
+          when snapshot.nextOn != null &&
+              snapshot.root == 'authorized' &&
+              snapshot.exact =>
+        'Ready for the next session',
+      _ => null,
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Panel(
+        color: prominent ? colors.primaryContainer : colors.surfaceContainer,
+        child: AlignedRow(
+          icon: observed == true
+              ? Icons.airplanemode_active
+              : Icons.airplanemode_inactive,
+          title: switch (observed) {
+            true => 'Airplane mode is on',
+            false => 'Airplane mode is off',
+            null => 'Airplane mode status unknown',
+          },
+          titleStyle: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+          foreground: foreground,
+          subtitle: state,
+          details: [
+            if (until != null) ...[
+              Text(
+                'Resumes ${formatTransition(context, until, relative: true)}.',
+              ),
+              if (snapshot.restorationOwned &&
+                  end != null &&
+                  !snapshot.restorationFailed) ...[
+                const SizedBox(height: Space.xs),
+                const Text('The app will still try to turn it off at the end.'),
+              ],
+              if (snapshot.scheduleWantsOn &&
+                  observed == false &&
+                  !snapshot.restorationFailed) ...[
+                const SizedBox(height: Space.xs),
+                const Text('Resuming now may turn it back on.'),
+              ],
+              const SizedBox(height: Space.sm),
+              FilledButton(
+                onPressed: _busy || snapshot.transitionPending
+                    ? null
+                    : () => _control('resumeAutomation'),
+                child: const Text(
+                  'Resume automation',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ] else if (snapshot.scheduleWantsOn && end != null) ...[
+              Text(
+                snapshot.restorationOwned && !error && observed == true
+                    ? 'Airplane mode is scheduled to turn off ${formatTransition(context, end, relative: true)}.'
+                    : 'Scheduled window ends ${formatTransition(context, end, relative: true)}.',
+              ),
+              if (!snapshot.restorationOwned && observed == true)
+                const Text('Airplane mode will stay on until you turn it off.'),
+            ] else if (snapshot.scheduleWantsOn && end == null)
+              const Text('These schedules have no shared end time.'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _recovery(SchedulerSnapshot snapshot) {
+    final colors = Theme.of(context).colorScheme;
+    return Panel(
+      color: colors.errorContainer,
+      child: AlignedRow(
+        icon: Icons.warning_amber,
+        title: 'Airplane mode needs attention',
+        foreground: colors.onErrorContainer,
+        subtitle: 'Try turning it off again, or use Android Settings.',
+        details: [
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.xs,
+            children: [
+              FilledButton(
+                onPressed: _busy || snapshot.transitionPending
+                    ? null
+                    : () => _control('recoverConnectivity'),
+                child: const Text('Restore connectivity'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onErrorContainer,
+                ),
+                onPressed: _busy
+                    ? null
+                    : () => _control('airplaneSettings', open: true),
+                child: const Text('Open Android Settings'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -253,20 +341,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final result = await ref.read(scheduleProvider.notifier).update(method);
       if (!mounted) return;
       final operation = result['operation'] as Map?;
-      final reason = operation?['reason'] ?? result['reason'];
-      final message = reason is String
-          ? reason
-          : method == 'recoverConnectivity'
-          ? 'OFF command accepted. Checking the Android setting.'
-          : 'Automation resumed.';
+      final message = switch ((method, operation?['outcome'])) {
+        ('recoverConnectivity', _) when operation?['pending'] == true =>
+          'Turning airplane mode off…',
+        ('recoverConnectivity', 'success') =>
+          'Checking that airplane mode is off.',
+        ('recoverConnectivity', _) =>
+          'Couldn’t confirm airplane mode off. Try Android Settings.',
+        _ => 'Automatic scheduling resumed.',
+      };
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t complete this action. Try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -274,18 +367,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _edit([Schedule? schedule]) async {
-    final savedId = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => AddScheduleScreen(schedule: schedule)),
-    );
-    if (mounted && savedId != null) _showStatus(savedId);
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final savedId = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AddScheduleScreen(schedule: schedule),
+        ),
+      );
+      if (mounted && savedId != null) _showStatus(savedId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _delete(Schedule schedule) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete ${schedule.name}?'),
+        scrollable: true,
+        title: const Text('Delete schedule?'),
+        content: Text('“${schedule.name}” will be removed.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -304,6 +407,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _change(String method, [String? id, bool? enabled]) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       final result = await ref.read(scheduleProvider.notifier).update(method, {
@@ -322,11 +426,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           _showStatus((result['savedId'] as String?) ?? id!);
         }
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t update your schedules. Try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -337,12 +443,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final snapshot = ref.read(scheduleProvider).valueOrNull;
     final status = snapshot?.statusOf(id);
     final message = switch (status) {
-      ScheduleStatus.active || ScheduleStatus.armed => 'Schedule registered.',
+      ScheduleStatus.active || ScheduleStatus.armed => 'Schedule ready.',
       ScheduleStatus.inactive => 'Schedule saved and disabled.',
       ScheduleStatus.unsupported =>
-        'Schedule saved. Authorize root to automate it.',
-      ScheduleStatus.pending =>
-        'Schedule saved. Allow Alarms & reminders to activate it.',
+        'Schedule saved. Finish setup to switch automatically.',
+      ScheduleStatus.pending => 'Schedule saved. Allow alarms in Settings.',
       _ =>
         snapshot?.operationReason ??
             'Schedule saved. Alarm registration or execution needs attention.',

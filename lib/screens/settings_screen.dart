@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/schedule_provider.dart';
 import '../utils/constants.dart';
+import '../widgets/product_layout.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -22,9 +23,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await action();
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t complete this action. Try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -50,9 +53,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Keep airplane mode on?'),
         content: const Text(
-          'The scheduler will stop trying to turn it off. You will need to turn it off yourself.',
+          'Airplane mode will stay on after this schedule ends. You can turn it off yourself at any time.',
         ),
         actions: [
           TextButton(
@@ -77,122 +81,197 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           });
     final operation = result['operation'] as Map?;
     if (mounted && operation != null) {
-      final message =
-          operation['reason'] as String? ??
-          (method == 'requestRoot'
-              ? 'Root authorized.'
-              : 'Airplane-mode state verified.');
+      final message = switch ((method, operation['outcome'])) {
+        ('requestRoot', 'success') => 'Root access granted.',
+        ('requestRoot', _) =>
+          'Couldn’t get root access. Check your root manager.',
+        ('diagnostic', 'success') =>
+          'Airplane mode checked. The report is ready to copy.',
+        ('diagnostic', _) =>
+          'Couldn’t check airplane mode. See the diagnostic report.',
+        ('keepAirplaneOn', 'success') => 'Airplane mode will stay on.',
+        _ when operation['pending'] == true => 'Switching airplane mode…',
+        (_, 'success') => 'Airplane mode updated.',
+        (_, 'skipped') => 'Airplane mode stayed as it was.',
+        _ => 'Couldn’t confirm the change. Check Android Settings.',
+      };
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
     }
   });
 
+  bool _advanced = false;
+
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(scheduleProvider).valueOrNull;
     final root = snapshot?.root;
     final observed = snapshot?.observed;
+    final locked = _busy || snapshot?.transitionPending == true;
     final rootExplanation = switch (root) {
-      'authorized' => 'Root is authorized.',
-      'denied' => 'Root authorization was denied or revoked.',
-      'available' =>
-        'A root provider was detected. Authorize this app to automate airplane mode.',
-      'unavailable' =>
-        'No root provider detected. You can use Android’s airplane-mode settings.',
-      _ => 'Checking root access.',
+      'authorized' => 'Access granted',
+      'denied' => 'Access denied. Check your root manager.',
+      'available' => 'Allow access to switch airplane mode automatically.',
+      'unavailable' => 'Automatic switching requires a rooted Android phone.',
+      _ => 'Checking access…',
     };
-    return ListView(
+    return PageList(
       children: [
-        ListTile(
-          leading: const Icon(Icons.security),
-          title: const Text('Root access'),
-          subtitle: Text(rootExplanation),
-          trailing: TextButton(
-            onPressed: _busy ? null : () => _toggle('requestRoot'),
-            child: const Text('Authorize'),
+        Panel(
+          child: AlignedRow(
+            icon: observed == true
+                ? Icons.airplanemode_active
+                : Icons.airplanemode_inactive,
+            title: 'Airplane mode',
+            subtitle: switch (observed) {
+              true => 'On',
+              false => 'Off',
+              null => 'Status unknown',
+            },
+            trailing: Semantics(
+              label: 'Airplane mode',
+              child: SizedBox(
+                height: Space.touch,
+                child: Switch(
+                  value: observed ?? false,
+                  onChanged: locked || root != 'authorized' || observed == null
+                      ? null
+                      : (value) => _toggle('manual', value),
+                ),
+              ),
+            ),
+            details: [
+              if (snapshot?.restorationOwned == true && observed == true)
+                TextButton(
+                  onPressed: locked ? null : _confirmHandover,
+                  child: const Text('Keep airplane mode on'),
+                ),
+              TextButton.icon(
+                onPressed: _busy ? null : () => _open('airplaneSettings'),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Open Android Settings'),
+              ),
+            ],
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.alarm),
-          title: const Text('Alarms & reminders'),
-          subtitle: Text(
-            snapshot?.exact == true
-                ? 'Exact alarms allowed'
-                : 'Exact alarms need access',
+        const SectionTitle('Automatic scheduling'),
+        Panel(
+          child: Column(
+            children: [
+              AlignedRow(
+                icon: Icons.security_outlined,
+                title: 'Root access',
+                subtitle: rootExplanation,
+                details: [
+                  if (root == 'denied' ||
+                      root == 'available' ||
+                      root == 'unavailable')
+                    FilledButton.tonal(
+                      onPressed: locked ? null : () => _toggle('requestRoot'),
+                      child: Text(
+                        root == 'unavailable'
+                            ? 'Try root access'
+                            : 'Allow root access',
+                      ),
+                    ),
+                  if (root == 'authorized')
+                    TextButton(
+                      onPressed: locked ? null : () => _toggle('requestRoot'),
+                      child: const Text('Check root access'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Space.row),
+              const Divider(),
+              const SizedBox(height: Space.row),
+              AlignedRow(
+                icon: Icons.alarm_outlined,
+                title: 'Alarms & reminders',
+                subtitle: snapshot?.exact == true
+                    ? 'Access granted'
+                    : 'Allow alarms to run schedules on time.',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy ? null : () => _open('exactAlarmSettings'),
+              ),
+            ],
           ),
-          onTap: _busy ? null : () => _open('exactAlarmSettings'),
         ),
-        SwitchListTile(
-          secondary: const Icon(Icons.airplanemode_active),
-          title: const Text('Airplane mode'),
-          subtitle: const Text(
-            'Manual changes pause switching until the next ON or OFF boundary.',
-          ),
-          value: observed ?? false,
-          onChanged:
-              _busy ||
-                  root != 'authorized' ||
-                  observed == null ||
-                  snapshot?.transitionPending == true
-              ? null
-              : (value) => _toggle('manual', value),
-        ),
-        if (snapshot?.restorationOwned == true && observed == true)
-          ListTile(
-            title: const Text('Keep airplane mode on'),
-            subtitle: const Text('Take over from the scheduled session.'),
-            onTap: _busy || snapshot?.transitionPending == true
-                ? null
-                : _confirmHandover,
-          ),
-        ListTile(
-          title: const Text('Open Android airplane-mode settings'),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: _busy ? null : () => _open('airplaneSettings'),
-        ),
-        ListTile(
-          title: const Text('Check airplane-mode control'),
-          subtitle: const Text('Read root access and the Android setting.'),
-          onTap: _busy || root != 'authorized'
-              ? null
-              : () => _toggle('diagnostic'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.copy),
-          title: const Text('Copy diagnostic report'),
-          subtitle: const Text(
-            'Copy recent alarm, command, and recovery events.',
-          ),
-          onTap: _busy ? null : _copyDiagnostics,
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.notifications_outlined),
-          title: const Text('Schedule notifications'),
-          subtitle: Text(
-            snapshot?.notificationsAllowed == false
+        const SectionTitle('Notifications'),
+        Panel(
+          child: AlignedRow(
+            icon: Icons.notifications_outlined,
+            title: 'Schedule notifications',
+            subtitle: snapshot?.notificationsAllowed == false
                 ? 'Android notification access is off.'
-                : 'See schedule outcomes and connectivity warnings.',
+                : 'Get updates when airplane mode changes.',
+            trailing: Semantics(
+              label: 'Schedule notifications',
+              child: SizedBox(
+                height: Space.touch,
+                child: Switch(
+                  value: snapshot?.notifications ?? false,
+                  onChanged: _busy || snapshot == null
+                      ? null
+                      : (enabled) => _run(() async {
+                          final notifier = ref.read(scheduleProvider.notifier);
+                          final service = ref.read(schedulerServiceProvider);
+                          await notifier.update('notifications', {
+                            'enabled': enabled,
+                          });
+                          if (enabled && !snapshot.notificationsAllowed) {
+                            await service.open('requestNotifications');
+                            await notifier.refresh();
+                          }
+                        }),
+                ),
+              ),
+            ),
           ),
-          value: snapshot?.notifications ?? false,
-          onChanged: _busy || snapshot == null
-              ? null
-              : (enabled) => _run(() async {
-                  final notifier = ref.read(scheduleProvider.notifier);
-                  final service = ref.read(schedulerServiceProvider);
-                  await notifier.update('notifications', {'enabled': enabled});
-                  if (enabled && !snapshot.notificationsAllowed) {
-                    await service.open('requestNotifications');
-                    await notifier.refresh();
-                  }
-                }),
         ),
-        const Divider(),
-        ListTile(
-          title: const Text('Open-source licenses'),
-          onTap: () => showLicensePage(
-            context: context,
-            applicationName: AppConstants.appName,
+        const SizedBox(height: Space.section),
+        Panel(
+          child: Column(
+            children: [
+              AlignedRow(
+                icon: Icons.tune,
+                title: 'Advanced',
+                subtitle: 'Troubleshooting and licenses',
+                trailing: Icon(
+                  _advanced ? Icons.expand_less : Icons.expand_more,
+                ),
+                onTap: () => setState(() => _advanced = !_advanced),
+              ),
+              if (_advanced) ...[
+                const SizedBox(height: Space.sm),
+                const Divider(),
+                AlignedRow(
+                  icon: Icons.fact_check_outlined,
+                  title: 'Check airplane-mode control',
+                  subtitle: 'Read the current setting and root access.',
+                  padding: const EdgeInsets.only(top: Space.row),
+                  onTap: locked || root != 'authorized'
+                      ? null
+                      : () => _toggle('diagnostic'),
+                ),
+                AlignedRow(
+                  icon: Icons.copy_outlined,
+                  title: 'Copy diagnostic report',
+                  subtitle: 'Copy the full report for troubleshooting.',
+                  padding: const EdgeInsets.only(top: Space.row),
+                  onTap: _busy ? null : _copyDiagnostics,
+                ),
+                AlignedRow(
+                  icon: Icons.article_outlined,
+                  title: 'Open-source licenses',
+                  padding: const EdgeInsets.only(top: Space.row),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: AppConstants.appName,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],

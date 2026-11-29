@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
-import '../utils/constants.dart';
+import '../utils/format_transition.dart';
+import '../widgets/product_layout.dart';
 
 class AddScheduleScreen extends ConsumerStatefulWidget {
   final Schedule? schedule;
@@ -56,307 +56,129 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
+    final overnight =
+        _disableTime.hour * 60 + _disableTime.minute <
+        _enableTime.hour * 60 + _enableTime.minute;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Schedule' : 'New Schedule'),
-        actions: [
-          if (_isLoading)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppConstants.spacingMd),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            TextButton.icon(
-              onPressed: () => _saveSchedule(),
-              icon: const Icon(LucideIcons.check),
-              label: Text(_isEditing ? 'Update' : 'Save'),
-            ),
-        ],
+        title: Text(_isEditing ? 'Edit schedule' : 'New schedule'),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                children: [
-                  // Name field
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Schedule Name',
-                      hintText: 'e.g., Sleep Mode, Work Hours',
-                      prefixIcon: Icon(LucideIcons.tag),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a name';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppConstants.spacingMd),
-
-                  // Description field
-                  TextFormField(
-                    controller: _descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Description (Optional)',
-                      hintText: 'Add a note about this schedule',
-                      prefixIcon: Icon(LucideIcons.fileText),
-                    ),
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: AppConstants.spacingLg),
-
-                  // Time Selection Section
-                  _buildSectionHeader(
-                    context,
-                    'Time Settings',
-                    LucideIcons.clock,
-                  ),
-                  const SizedBox(height: AppConstants.spacingMd),
-
-                  // Enable time (Airplane mode ON)
-                  _buildTimeSelector(
-                    context: context,
-                    label: 'Enable Airplane Mode',
-                    subtitle: 'Airplane mode will turn ON at this time',
-                    icon: LucideIcons.plane,
-                    iconColor: colorScheme.primary,
-                    time: _enableTime,
-                    onTap: () => _selectTime(context, true),
-                  ),
-                  const SizedBox(height: AppConstants.spacingMd),
-
-                  // Disable time (Airplane mode OFF)
-                  _buildTimeSelector(
-                    context: context,
-                    label: 'Disable Airplane Mode',
-                    subtitle:
-                        _disableTime.hour * 60 + _disableTime.minute <
-                            _enableTime.hour * 60 + _enableTime.minute
-                        ? 'Turns OFF the next day (overnight schedule)'
-                        : 'Turns OFF on the same day',
-                    icon: LucideIcons.wifi,
-                    iconColor: colorScheme.tertiary,
-                    time: _disableTime,
-                    onTap: () => _selectTime(context, false),
-                  ),
-                  const SizedBox(height: AppConstants.spacingLg),
-
-                  // Days of week section
-                  _buildSectionHeader(
-                    context,
-                    'Start days',
-                    LucideIcons.calendar,
-                  ),
-                  const SizedBox(height: AppConstants.spacingMd),
-
-                  // Day selector chips
-                  Wrap(
-                    spacing: AppConstants.spacingSm,
-                    runSpacing: AppConstants.spacingSm,
-                    children: List.generate(7, (index) {
-                      final dayName = AppConstants.dayNames[index];
-                      final isSelected = _selectedDays[index];
-
-                      return FilterChip(
-                        label: Text(dayName),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          setState(() {
-                            _selectedDays[index] = selected;
-                          });
-                        },
-                        selectedColor: colorScheme.primaryContainer,
-                        checkmarkColor: colorScheme.onPrimaryContainer,
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: AppConstants.spacingSm),
-
-                  // Select all / Clear all buttons
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _selectedDays = [
-                              true,
-                              true,
-                              true,
-                              true,
-                              true,
-                              true,
-                              true,
-                            ];
-                          });
-                        },
-                        icon: const Icon(LucideIcons.checkSquare, size: 16),
-                        label: const Text('Select All'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _selectedDays = [
-                              false,
-                              false,
-                              false,
-                              false,
-                              false,
-                              false,
-                              false,
-                            ];
-                          });
-                        },
-                        icon: const Icon(LucideIcons.square, size: 16),
-                        label: const Text('Clear All'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.spacingLg),
-
-                  // Info card
-                  _buildInfoCard(context),
-                ],
+      body: Form(
+        key: _formKey,
+        child: PageList(
+          children: [
+            TextFormField(
+              controller: _nameController,
+              enabled: !_isLoading,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Schedule name',
+                hintText: 'Bedtime, focus time…',
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a schedule name.'
+                  : null,
+            ),
+            const SizedBox(height: Space.row),
+            TextFormField(
+              controller: _descriptionController,
+              enabled: !_isLoading,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Note (optional)'),
+              minLines: 1,
+              maxLines: 3,
+            ),
+            const SectionTitle('Schedule times'),
+            Panel(
+              onTap: _isLoading ? null : () => _selectTime(context, true),
+              child: AlignedRow(
+                icon: Icons.airplanemode_active_outlined,
+                title: 'Turn on',
+                subtitle: _enableTime.format(context),
+                trailing: const Icon(Icons.chevron_right),
               ),
             ),
-    );
-  }
-
-  Widget _buildSectionHeader(
-    BuildContext context,
-    String title,
-    IconData icon,
-  ) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: colorScheme.primary),
-        const SizedBox(width: AppConstants.spacingSm),
-        Text(
-          title,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTimeSelector({
-    required BuildContext context,
-    required String label,
-    required String subtitle,
-    required IconData icon,
-    required Color iconColor,
-    required TimeOfDay time,
-    required VoidCallback onTap,
-  }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppConstants.spacingMd),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(
-                    AppConstants.borderRadiusMd,
-                  ),
-                ),
-                child: Icon(icon, color: iconColor),
+            const SizedBox(height: Space.sm),
+            Panel(
+              onTap: _isLoading ? null : () => _selectTime(context, false),
+              child: AlignedRow(
+                icon: Icons.airplanemode_inactive_outlined,
+                title: 'Turn off',
+                subtitle:
+                    '${_disableTime.format(context)} · ${overnight ? 'Next day' : 'Same day'}',
+                trailing: const Icon(Icons.chevron_right),
               ),
-              const SizedBox(width: AppConstants.spacingMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+            ),
+            const SectionTitle('Start days'),
+            Text(
+              'Choose the days this schedule starts.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingMd,
-                  vertical: AppConstants.spacingSm,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(
-                    AppConstants.borderRadiusMd,
-                  ),
-                ),
-                child: Text(
-                  time.format(context),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onPrimaryContainer,
+            ),
+            const SizedBox(height: Space.sm),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.xs,
+              children: List.generate(
+                7,
+                (index) => Semantics(
+                  label: weekday(context, index, full: true),
+                  child: FilterChip(
+                    label: Text(weekday(context, index)),
+                    selected: _selectedDays[index],
+                    onSelected: _isLoading
+                        ? null
+                        : (value) =>
+                              setState(() => _selectedDays[index] = value),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            Wrap(
+              spacing: Space.sm,
+              children: [
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(
+                          () => _selectedDays = List.filled(7, true),
+                        ),
+                  child: const Text('Select all'),
+                ),
+                TextButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(
+                          () => _selectedDays = List.filled(7, false),
+                        ),
+                  child: const Text('Clear selection'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildInfoCard(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(AppConstants.spacingMd),
-      decoration: BoxDecoration(
-        color: colorScheme.secondaryContainer.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            LucideIcons.info,
-            size: 20,
-            color: colorScheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: AppConstants.spacingSm),
-          Expanded(
-            child: Text(
-              'Overnight schedules end on the following day.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSecondaryContainer,
+      bottomNavigationBar: Material(
+        color: theme.colorScheme.surface,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.all(Space.panel),
+          child: Align(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Space.maxWidth),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _isLoading ? null : _saveSchedule,
+                  child: Text(_isLoading ? 'Saving…' : 'Save schedule'),
+                ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -421,9 +243,11 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
       if (mounted) Navigator.pop(context, id);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t save this schedule. Try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

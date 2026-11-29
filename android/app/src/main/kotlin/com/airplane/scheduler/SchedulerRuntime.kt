@@ -315,6 +315,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "snapshotRevision" to ++snapshotRevision,
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
+            "nextSessionEnd" to plan.nextSessionEnd?.toEpochMilli(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
             "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
                 current.retryCount > 0 && current.command == null)),
@@ -485,14 +486,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
         } else Notification.Builder(context)
         val success = operation.outcome == Outcome.SUCCESS
         val title = when {
-            success && enable -> "Android setting reports airplane mode on"
-            success -> "Android setting reports airplane mode off"
-            enable -> "Airplane mode could not be enabled"
-            else -> "Check connectivity restoration"
+            success && enable -> "Airplane mode is on"
+            success -> "Airplane mode is off"
+            enable -> "Couldn’t turn airplane mode on"
+            else -> "Airplane mode needs attention"
+        }
+        val message = when {
+            success && enable -> "Airplane Mode Scheduler"
+            success -> "Your phone may take a moment to reconnect."
+            else -> "Open the app to check airplane mode and your schedules."
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         notifications.notify(if (success) 1 else 2, builder.setSmallIcon(R.drawable.ic_stat_airplane)
-            .setContentTitle(title).setContentText(operation.reason ?: "Airplane Mode Scheduler")
+            .setContentTitle(title).setContentText(message)
             .setContentIntent(open).setAutoCancel(true).build())
     }
 

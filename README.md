@@ -4,7 +4,7 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 
 ## Setup
 
-1. Open **Settings** in the app. Choose **Authorize** and approve the request in your device’s root manager. The app shows whether it detected a root provider and whether access was authorized.
+1. Open **Settings → Automatic scheduling → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
 2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
 3. Add a schedule. A schedule’s switch records your preference. Its status tells you whether Android registered the alarms or needs your attention.
 4. Enable **Schedule notifications** if you want to see execution results. Android can independently block notifications. The **History** tab keeps the most recent 200 entries and has a clear action.
@@ -15,7 +15,7 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 - Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
 - A manual change pauses automation until the next ON or OFF boundary of the combined schedule, if one exists. On the Schedules tab, **Resume automation** clears the pause and explains when doing so may turn airplane mode on. Turning airplane mode on independently stays under your control. To take over an already scheduled ON session, use **Keep airplane mode on** in Settings. An Android setting change can pause re-enabling while the scheduler retains responsibility for sending OFF.
 - Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
-- **Check airplane-mode control** reads root access and the Android setting. **Copy diagnostic report** copies recent alarm, setting, command and recovery events so you can share them after a failure. Use the [1.2.1 retest checklist](REGRESSION_1_2_1.md#rooted-device-retest) to verify actual radio changes in both directions.
+- **Settings → Advanced** contains **Check airplane-mode control**, which reads root access and the Android setting, and **Copy diagnostic report**, which copies the complete troubleshooting trace. See the [1.3 design notes and device checklist](UX_1_3.md).
 
 ### Background and recovery
 
@@ -82,7 +82,7 @@ To make subsequent test builds updateable, create or select a dedicated developm
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.2.1+4` (ARM64 split version code `2004`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.3.0+5` (ARM64 split version code `2005`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. Signing compatibility with the old distribution is unverified. Uninstalling can delete your schedules, history, and preferences.
 

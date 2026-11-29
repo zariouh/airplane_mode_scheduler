@@ -13,6 +13,7 @@ class SchedulerSnapshot {
       observed = data['observed'] as bool?,
       nextOn = _time(data['nextOn']),
       nextOff = _time(data['nextOff']),
+      nextSessionEnd = _time(data['nextSessionEnd']),
       manualUntil = _time(data['manualUntil']),
       overrideReason = data['overrideReason'] as String?,
       scheduleWantsOn = data['scheduleWantsOn'] == true,
@@ -33,6 +34,7 @@ class SchedulerSnapshot {
   final bool? observed;
   final DateTime? nextOn;
   final DateTime? nextOff;
+  final DateTime? nextSessionEnd;
   final DateTime? manualUntil;
   final String? overrideReason;
   final bool scheduleWantsOn;

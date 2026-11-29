@@ -5,10 +5,25 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.Assert.*
 import org.junit.Test
 
 class SchedulePlannerTest {
+    @Test fun presentationKeepsTheNextSessionEndSeparateFromAnActiveSession() {
+        val now = Instant.parse("2026-11-30T19:00:00Z")
+        val planner = SchedulePlanner(Clock.fixed(now, ZoneOffset.UTC))
+        val monday = setOf(DayOfWeek.MONDAY)
+        val rules = listOf(
+            ScheduleRule("active", "Active", LocalTime.of(18, 0), LocalTime.of(19, 30), monday, "1"),
+            ScheduleRule("next", "Next", LocalTime.of(21, 0), LocalTime.of(23, 0), monday, "1"),
+            ScheduleRule("overlap", "Overlap", LocalTime.of(22, 30), LocalTime.of(1, 0), monday, "1"),
+        )
+        val plan = planner.plan(rules)
+        assertEquals(Instant.parse("2026-11-30T19:30:00Z"), plan.nextOff)
+        assertEquals(Instant.parse("2026-11-30T21:00:00Z"), plan.nextOn)
+        assertEquals(Instant.parse("2026-12-01T01:00:00Z"), plan.nextSessionEnd)
+    }
     @Test fun sameDayUsesSelectedStartDay() {
         val plan = plan("2026-11-30T12:00:00Z", rule("day", "13:00", "17:00", DayOfWeek.MONDAY))
         assertEquals(time("2026-11-30T13:00:00Z"), plan.nextOn)

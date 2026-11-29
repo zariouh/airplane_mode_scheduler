@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/schedule_provider.dart';
 import '../utils/format_transition.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_layout.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -13,6 +15,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   late Future<List<Object?>> _history;
+  bool _clearing = false;
 
   @override
   void initState() {
@@ -26,84 +29,176 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Future<void> _clear() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear execution history?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+    if (_clearing) return;
+    setState(() => _clearing = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Clear history?'),
+          content: const Text(
+            'This removes recent activity. Your schedules stay in place.',
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      setState(() => _history = _load('clearHistory'));
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Clear history'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        final clear = _load('clearHistory');
+        setState(() => _history = clear);
+        await clear;
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('History cleared.')));
+        }
+      }
+    } catch (_) {
+      // The FutureBuilder presents the same error and a retry action.
+    } finally {
+      if (mounted) setState(() => _clearing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(scheduleProvider, (_, _) {
-      setState(() => _history = _load('history'));
+      if (!_clearing) setState(() => _history = _load('history'));
     });
     return FutureBuilder(
       future: _history,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: TextButton(
-              onPressed: () => setState(() => _history = _load('history')),
-              child: const Text('Retry loading history'),
-            ),
+          return PageList(
+            children: [
+              EmptyState(
+                icon: Icons.error_outline,
+                title: 'History couldn’t load',
+                message: 'Try loading your recent activity again.',
+                action: TextButton(
+                  onPressed: () => setState(() => _history = _load('history')),
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
           );
         }
         final history = snapshot.data;
         if (history == null) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading history'),
+          );
         }
         if (history.isEmpty) {
-          return const Center(child: Text('No execution history yet.'));
+          return const PageList(
+            children: [
+              EmptyState(
+                icon: Icons.history,
+                title: 'No activity yet',
+                message: 'Scheduled and manual changes will appear here.',
+              ),
+            ],
+          );
         }
-        return ListView.builder(
-          itemCount: history.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _clear,
-                  child: const Text('Clear history'),
+        return PageList(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: _clearing ? null : _clear,
+                child: const Text('Clear history'),
+              ),
+            ),
+            const SizedBox(height: Space.sm),
+            for (final item in history)
+              if (item is Map)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.sm),
+                  child: _HistoryEntry(
+                    key: ValueKey(item['id'] ?? item),
+                    entry: item,
+                  ),
                 ),
-              );
-            }
-            final entry = history[index - 1]! as Map;
-            final title = entry['enable'] == 1 ? 'Turn ON' : 'Turn OFF';
-            final observed = switch (entry['observed']) {
-              0 => 'OFF',
-              1 => 'ON',
-              _ => 'unknown',
-            };
-            final details = [
-              if (entry['scheduleName'] case final String name) name,
-              '${entry['outcome']} · ${entry['source']} · observed $observed',
-              if (entry['scheduledAt'] case final int timestamp)
-                'Scheduled ${formatTransition(context, DateTime.fromMillisecondsSinceEpoch(timestamp))}',
-              'Executed ${formatTransition(context, DateTime.fromMillisecondsSinceEpoch(entry['executedAt'] as int))}',
-              if (entry['reason'] case final String reason) reason,
-            ];
-            return ListTile(
-              title: Text(title),
-              subtitle: Text(details.join('\n')),
-            );
-          },
+          ],
         );
       },
+    );
+  }
+}
+
+class _HistoryEntry extends StatefulWidget {
+  const _HistoryEntry({super.key, required this.entry});
+
+  final Map entry;
+
+  @override
+  State<_HistoryEntry> createState() => _HistoryEntryState();
+}
+
+class _HistoryEntryState extends State<_HistoryEntry> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final target = entry['enable'] == 1 ? 'on' : 'off';
+    final title = switch (entry['outcome']) {
+      'success' => 'Airplane mode turned $target',
+      'skipped' => 'No change needed',
+      _ => 'Couldn’t confirm airplane mode $target',
+    };
+    final recorded = formatTransition(
+      context,
+      DateTime.fromMillisecondsSinceEpoch(entry['executedAt'] as int),
+      relative: true,
+    );
+    final source = switch (entry['source']) {
+      'alarm' => 'Scheduled change',
+      'manual' => 'Manual change',
+      'restoration alarm' || 'restoration retry' => 'Automatic restoration',
+      _ => 'Schedule check',
+    };
+    final name = entry['scheduleName'] as String?;
+    return Panel(
+      onTap: () => setState(() => _expanded = !_expanded),
+      child: AlignedRow(
+        icon: switch (entry['outcome']) {
+          'success' =>
+            entry['enable'] == 1
+                ? Icons.airplanemode_active
+                : Icons.airplanemode_inactive,
+          'skipped' => Icons.info_outline,
+          _ => Icons.warning_amber_outlined,
+        },
+        title: title,
+        subtitle: name == null ? '$source · $recorded' : '$name · $recorded',
+        trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+        details: [
+          if (_expanded) ...[
+            if (name != null) Text(source),
+            if (entry['scheduledAt'] case final int timestamp)
+              Text(
+                'Scheduled for ${formatTransition(context, DateTime.fromMillisecondsSinceEpoch(timestamp), relative: true)}',
+              ),
+            Text(switch (entry['observed']) {
+              0 => 'Android reported airplane mode off.',
+              1 => 'Android reported airplane mode on.',
+              _ => 'Android did not confirm the setting.',
+            }),
+            if (entry['reason'] case final String reason)
+              Text(reason, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ],
+      ),
     );
   }
 }
