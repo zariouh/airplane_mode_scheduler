@@ -74,7 +74,7 @@ Use a new tag for each draft so GitHub can associate it with the exact target co
 
 ### GitHub Actions fallback for draft APK delivery
 
-When Codex cannot transfer the binary, use [Android draft delivery](.github/workflows/android-draft-delivery.yml). A push that changes the workflow on `fix/scheduler-reliability` starts it without a change to `main`. The workflow checks out the pinned source commit independently of the workflow commit. For a future build, update the source commit, numeric draft release ID, and expected APK version checks together. The draft must target that exact commit.
+When Codex cannot transfer the binary, use [Android draft delivery](.github/workflows/android-draft-delivery.yml). A push that changes the workflow on `fix/scheduler-reliability` starts it without a change to `main`. The workflow checks out the pinned APK source independently of the workflow commit. For a future build, update the source commit and expected APK version, and verify the numeric draft release ID and its existing target. Each asset records its own source commit in the draft notes, so the draft can retain older test builds for comparison.
 
 The hosted runner runs the Flutter, Android, and SQLite checks, then sends the ARM64 APK and its checksum directly to the existing draft. The delivery step verifies both uploaded digests and sizes, records the signing certificate, and lists the draft link in the Actions job summary. Run-specific asset names preserve previous build records.
 
