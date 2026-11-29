@@ -104,10 +104,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 : 'Android airplane-mode setting ${observed ? 'on' : 'off'}',
           ),
           subtitle: Text(
-            'Next ON  ${formatTransition(context, snapshot.nextOn)}\n'
-            'Next OFF  ${formatTransition(context, snapshot.nextOff)}',
+            'Next ON  ${formatTransition(context, snapshot.nextOn, relative: true)}\n'
+            'Next OFF  ${formatTransition(context, snapshot.nextOff, relative: true)}',
           ),
         ),
+        if (snapshot.transitionPending || snapshot.commandPhase == 'uncertain')
+          ListTile(
+            leading: const Icon(Icons.sync),
+            title: Text(switch (snapshot.commandPhase) {
+              'stalled' => 'Airplane-mode command stalled',
+              'settling' => 'Confirming the Android OFF setting',
+              'uncertain' => 'Airplane-mode command did not confirm',
+              'running' =>
+                snapshot.commandTarget == true
+                    ? 'Waiting for the ON command to finish'
+                    : 'Waiting for the OFF command to finish',
+              _ => 'Checking root access',
+            }),
+            subtitle: const Text(
+              'The setting and radio recovery are separate. You can use Android Settings at any time.',
+            ),
+            trailing: TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _control('airplaneSettings', open: true),
+              child: const Text('Android Settings'),
+            ),
+          ),
         if (snapshot.manualUntil case final until?)
           Card(
             child: Padding(
@@ -116,7 +139,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Automation paused',
+                    snapshot.overrideReason == 'recovery'
+                        ? 'Automatic switching paused for recovery'
+                        : 'Automation paused',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Text(switch (snapshot.overrideReason) {

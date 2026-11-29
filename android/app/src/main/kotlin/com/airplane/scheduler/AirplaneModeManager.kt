@@ -1,132 +1,233 @@
 package com.airplane.scheduler
 
 import android.content.Context
+import android.os.SystemClock
 import android.provider.Settings
+import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import java.io.File
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 internal enum class RootAccess { UNAVAILABLE, AVAILABLE, AUTHORIZED, DENIED }
+internal enum class RootControl { AUTHORIZE, PROBE }
 
 internal class AirplaneModeManager(private val context: Context) {
     private val preferences = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
     private val rootWorker = Executors.newSingleThreadExecutor()
-    // Accessed by the scheduler worker. A timed-out caller cannot stop a root
-    // shell job that has already started, so never queue a competing write.
-    private var inFlight: Future<Operation>? = null
-
-    fun busy(): Boolean = inFlight?.isDone == false
+    // Only the scheduler worker accesses these slots. A completion retains its
+    // slot until that worker consumes it, including after the soft deadline.
+    private class CommandRun(val id: String) {
+        @Volatile var shell: Shell? = null
+        @Volatile var expired = false
+        @Volatile var finished = false
+    }
+    private var active: CommandRun? = null
+    private var controlRunning = false
+    private var transportShell: Shell? = null
+    private var transport: Transport? = null
 
     init {
         Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(8))
     }
 
+    fun busy() = active != null || controlRunning
+    fun awaiting(id: String) = active?.id == id
+    fun checkingRoot() = controlRunning
+
+    fun consume(id: String): Boolean {
+        if (!awaiting(id)) return false
+        active = null
+        return true
+    }
+
+    fun expire(id: String): Boolean {
+        val run = active?.takeIf { it.id == id && !it.finished } ?: return false
+        run.expired = true
+        // Each child is already bounded. Close the shell off the scheduler
+        // worker to unblock libsu if its job completion is stuck. The slot is
+        // still fenced until the original worker actually returns.
+        run.shell?.let { shell ->
+            Thread({ runCatching { shell.close() } }, "scheduler-shell-close").start()
+        }
+        return true
+    }
+
+    fun finishControl() { controlRunning = false }
+
     fun observe(): Boolean? = runCatching {
         Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1
     }.getOrNull()
 
+    fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
+
     fun access(): RootAccess {
-        if (Shell.getCachedShell()?.isRoot == true && preferences.getBoolean("rootAllowed", false)) {
-            return RootAccess.AUTHORIZED
-        }
+        if (authorizedBefore()) return RootAccess.AUTHORIZED
+        if (preferences.getBoolean("rootDenied", false)) return RootAccess.DENIED
         val available = System.getenv("PATH").orEmpty().split(File.pathSeparator)
             .filter(String::isNotEmpty).any { File(it, "su").exists() }
-        if (!available && !preferences.getBoolean("rootAllowed", false)) return RootAccess.UNAVAILABLE
-        return if (preferences.getBoolean("rootDenied", false)) RootAccess.DENIED else RootAccess.AVAILABLE
+        return if (available) RootAccess.AVAILABLE else RootAccess.UNAVAILABLE
     }
 
-    fun requestRoot(): Operation = rootOperation(15) {
-        if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
-        if (Shell.getShell().isRoot) {
-            setAuthorization(true)
-            Operation(Outcome.SUCCESS)
-        } else {
-            setAuthorization(false)
-            Operation(Outcome.UNSUPPORTED, "Root was denied or no root manager authorized the request")
-        }
-    }
-
-    fun verifyAuthorization(): Boolean {
-        if (!authorizedBefore()) return false
-        if (Shell.getCachedShell()?.isRoot == true) return true
-        return rootOperation(3) {
-            if (Shell.getShell().isRoot) {
-                Operation(Outcome.SUCCESS)
-            } else {
-                setAuthorization(false)
-                Operation(Outcome.UNSUPPORTED, "Root authorization was revoked")
+    fun control(action: RootControl, callback: (Operation) -> Unit): Boolean {
+        if (busy()) return false
+        controlRunning = true
+        rootWorker.execute {
+            val result = safely {
+                when (action) {
+                    RootControl.AUTHORIZE -> {
+                        if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
+                        val root = Shell.getShell().isRoot
+                        setAuthorization(root)
+                        if (root) Operation(Outcome.SUCCESS)
+                        else Operation(Outcome.UNSUPPORTED, "Root authorization was denied")
+                    }
+                    RootControl.PROBE -> checkControl()
+                }
             }
-        }.outcome == Outcome.SUCCESS
-    }
-
-    private fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
-
-    fun checkControl(): Operation {
-        if (!authorizedBefore()) return Operation(Outcome.UNSUPPORTED, "Root is not authorized", observe())
-        return rootOperation(4) {
-            val shell = Shell.getShell()
-            if (!shell.isRoot) return@rootOperation Operation(Outcome.UNSUPPORTED, "Root is unavailable", observe())
-            val output = mutableListOf<String>()
-            val probe = shell.newJob().add("cmd connectivity airplane-mode").to(output).exec()
-            val reported = output.firstOrNull()?.trim()?.lowercase()
-            val supported = probe.isSuccess && reported in setOf("enabled", "disabled")
-            Operation(Outcome.SUCCESS, "Root and setting checked. Radio connectivity was not tested.", observe(),
-                evidence = "connectivityCommandQuery=$supported code=${probe.code} serviceState=${reported.takeIf { supported }}")
+            callback(result)
         }
+        return true
     }
 
-    fun toggle(enable: Boolean): Operation {
+    fun submit(command: ModeCommand, trace: (String) -> Unit, callback: (Operation) -> Unit): Operation {
         if (!authorizedBefore()) {
             return Operation(Outcome.UNSUPPORTED, "Authorize root in Settings to switch airplane mode", observe())
         }
-        return rootOperation(4) {
-            val started = android.os.SystemClock.elapsedRealtime()
-            val shell = Shell.getShell()
-            if (!shell.isRoot) {
-                setAuthorization(false)
-                return@rootOperation Operation(Outcome.UNSUPPORTED, "Root authorization was denied or revoked", observe())
-            }
-            val radio = if (enable) "1" else "0"
-            val write = shell.newJob().add("settings put global airplane_mode_on $radio").exec()
-            val notify = if (write.isSuccess) shell.newJob()
-                .add("am broadcast -a android.intent.action.AIRPLANE_MODE --ez state $enable")
-                .exec() else null
-            val samples = mutableListOf(observe())
-            while (notify?.isSuccess == true && samples.size < 5 &&
-                !(samples.size >= 2 && samples.takeLast(2).all { it == enable })
-            ) {
-                Thread.sleep(150)
-                samples.add(observe())
-            }
-            val confirmed = samples.size >= 2 && samples.takeLast(2).all { it == enable }
-            val observed = samples.last()
-            verifyToggle(enable, write.isSuccess, notify?.isSuccess == true, observed)
-                .let { operation ->
-                    if (operation.outcome == Outcome.SUCCESS && !confirmed) {
-                        Operation(Outcome.PARTIAL, "The Android setting did not settle", observed)
-                    } else operation
-                }.copy(evidence = "legacy settingExit=${write.code} broadcastExit=${notify?.code} " +
-                    "samples=$samples durationMs=${android.os.SystemClock.elapsedRealtime() - started} radios=unverified")
+        check(!busy()) { "A root operation already owns the executor" }
+        val run = CommandRun(command.id)
+        active = run
+        val submitted = SystemClock.elapsedRealtime()
+        trace("submitted elapsedMs=$submitted")
+        rootWorker.execute {
+            val started = SystemClock.elapsedRealtime()
+            trace("execution start queueMs=${started - submitted}")
+            val result = safely { toggle(command.target, run, trace) }
+            val elapsed = SystemClock.elapsedRealtime() - submitted
+            trace("execution finished elapsedMs=$elapsed late=${elapsed >= 4000} outcome=${result.outcome}")
+            run.finished = true
+            callback(result)
         }
+        return Operation(Outcome.PARTIAL, "Airplane-mode command pending", pending = true)
+    }
+
+    private fun checkControl(): Operation {
+        if (!authorizedBefore()) return Operation(Outcome.UNSUPPORTED, "Root is not authorized", observe())
+        val shell = Shell.getShell()
+        if (!shell.isRoot) {
+            setAuthorization(false)
+            return Operation(Outcome.UNSUPPORTED, "Root is unavailable", observe())
+        }
+        val selected = selectTransport(shell) {}
+        return Operation(Outcome.SUCCESS, "Root and setting checked. Radio connectivity was not tested.", observe(),
+            evidence = "selectedTransport=$selected")
+    }
+
+    private fun toggle(enable: Boolean, run: CommandRun, trace: (String) -> Unit): Operation {
+        val shellStart = SystemClock.elapsedRealtime()
+        trace("shell acquisition start")
+        val shell = try {
+            Shell.getShell()
+        } catch (error: Exception) {
+            trace("shell acquisition failed durationMs=${SystemClock.elapsedRealtime() - shellStart}")
+            throw error
+        }
+        run.shell = shell
+        check(!run.expired)
+        trace("shell acquisition finish durationMs=${SystemClock.elapsedRealtime() - shellStart} root=${shell.isRoot}")
+        if (!shell.isRoot) {
+            setAuthorization(false)
+            return Operation(Outcome.UNSUPPORTED, "Root authorization was denied or revoked", observe())
+        }
+        val selected = selectTransport(shell, trace)
+        trace("transport=$selected target=$enable")
+        val write: Shell.Result
+        val notifyOk: Boolean
+        when (selected) {
+            Transport.CONNECTIVITY -> {
+                write = job(shell, run, "connectivity service", "/system/bin/cmd connectivity airplane-mode ${if (enable) "enable" else "disable"}", trace)
+                notifyOk = write.isSuccess
+            }
+            Transport.LEGACY_ASYNC, Transport.LEGACY_WAIT -> {
+                write = job(shell, run, "global setting write", "/system/bin/settings put global airplane_mode_on ${if (enable) 1 else 0}", trace)
+                val flag = if (selected == Transport.LEGACY_ASYNC) " --async" else ""
+                notifyOk = write.isSuccess && job(shell, run, "broadcast shell command", "/system/bin/am broadcast$flag -a android.intent.action.AIRPLANE_MODE --ez state $enable", trace).isSuccess
+            }
+            null -> return Operation(Outcome.UNSUPPORTED, "This device has no supported bounded root transport", observe())
+        }
+        val readStart = SystemClock.elapsedRealtime()
+        trace("readback start")
+        val samples = mutableListOf(observe())
+        trace("readback sample=${samples.last()}")
+        while (notifyOk && samples.size < 5 && !(samples.size >= 2 && samples.takeLast(2).all { it == enable })) {
+            Thread.sleep(150)
+            samples.add(observe())
+            trace("readback sample=${samples.last()}")
+        }
+        val confirmed = samples.size >= 2 && samples.takeLast(2).all { it == enable }
+        trace("readback finish durationMs=${SystemClock.elapsedRealtime() - readStart} confirmed=$confirmed radios=unverified")
+        val result = verifyToggle(enable, write.isSuccess, notifyOk, samples.last())
+        return if (result.outcome == Outcome.SUCCESS && !confirmed) {
+            Operation(Outcome.PARTIAL, "The Android setting did not settle", samples.last())
+        } else result
+    }
+
+    private fun selectTransport(shell: Shell, trace: (String) -> Unit): Transport? {
+        if (transportShell === shell) return transport
+        trace("transport capability probe start")
+        if (!shell.newJob().add("test -x /system/bin/timeout").exec().isSuccess) {
+            trace("transport capability probe missing Android timeout")
+            return null
+        }
+        val output = mutableListOf<String>()
+        val query = shell.newJob().add("/system/bin/timeout -k 1 3 /system/bin/cmd connectivity airplane-mode")
+            .to(output).exec()
+        val native = query.isSuccess && output.any { it.trim() in setOf("enabled", "disabled") }
+        val selected = if (native) Transport.CONNECTIVITY else {
+            val help = mutableListOf<String>()
+            shell.newJob().add("/system/bin/timeout -k 1 3 /system/bin/am help").to(help).exec()
+            if (help.any { "[--async]" in it }) Transport.LEGACY_ASYNC else Transport.LEGACY_WAIT
+        }
+        trace("transport capability probe finish connectivityQueryExit=${query.code} selected=$selected")
+        transportShell = shell
+        transport = selected
+        return selected
+    }
+
+    private fun job(shell: Shell, run: CommandRun, stage: String, command: String, trace: (String) -> Unit): Shell.Result {
+        check(!run.expired)
+        val start = SystemClock.elapsedRealtime()
+        trace("$stage start")
+        // Emit the child exit before libsu finishes collecting the job. Only
+        // accept the marker produced by our wrapper; never log shell output.
+        val output = object : CallbackList<String>(Executor { it.run() }) {
+            override fun onAddElement(value: String) {
+                if (value.startsWith(EXIT_MARKER)) value.removePrefix(EXIT_MARKER).toIntOrNull()?.let {
+                    trace("$stage child exit=$it durationMs=${SystemClock.elapsedRealtime() - start}")
+                }
+            }
+        }
+        val result = shell.newJob().add(
+            "/system/bin/timeout -k 2 8 $command; scheduler_rc=\$?; " +
+                "printf '$EXIT_MARKER%s\\n' \"\$scheduler_rc\"; (exit \"\$scheduler_rc\")",
+        ).to(output).exec()
+        trace("$stage libsu finish exit=${result.code} durationMs=${SystemClock.elapsedRealtime() - start}")
+        return result
+    }
+
+    private fun safely(action: () -> Operation): Operation = try {
+        action()
+    } catch (_: Exception) {
+        Operation(Outcome.FAILED, "Android could not complete the root operation", observe())
     }
 
     private fun setAuthorization(allowed: Boolean) {
         check(preferences.edit().putBoolean("rootAllowed", allowed).putBoolean("rootDenied", !allowed).commit())
     }
 
-    private fun rootOperation(seconds: Long, action: () -> Operation): Operation {
-        if (busy()) return Operation(Outcome.PARTIAL, "Previous root command is still running", observe(), pending = true)
-        val future = rootWorker.submit<Operation>(action)
-        inFlight = future
-        return try {
-            future.get(seconds, TimeUnit.SECONDS)
-        } catch (_: TimeoutException) {
-            Operation(Outcome.PARTIAL, "Root timed out and may still complete", observe(), pending = true)
-        } catch (_: Exception) {
-            Operation(Outcome.FAILED, "Android could not complete the root operation", observe())
-        }
+    private enum class Transport { CONNECTIVITY, LEGACY_ASYNC, LEGACY_WAIT }
+
+    private companion object {
+        const val EXIT_MARKER = "scheduler_child_exit="
     }
 }

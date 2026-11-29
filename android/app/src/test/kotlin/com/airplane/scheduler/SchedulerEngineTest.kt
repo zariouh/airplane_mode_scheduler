@@ -250,21 +250,92 @@ class SchedulerEngineTest {
         assertFalse(validDelivery("before-edit", "after-edit", event, edited, end))
     }
 
-    @Test fun busyManualRequestNeverSupersedesTimedOutAutomaticOn() {
+    @Test fun api35ReportSequenceConsumesLateOnAndOffWithoutEarlyRecovery() {
         val port = FakePort()
-        port.on = Operation(Outcome.PARTIAL, "still running", false, pending = true)
+        val start = time("2026-11-30T19:32:00Z")
+        val off = start.plusSeconds(240)
+        val planner = SchedulePlanner(Clock.fixed(start, ZoneOffset.UTC))
+        val rule = ScheduleRule("short", "Test", LocalTime.of(19, 32), LocalTime.of(19, 36),
+            setOf(DayOfWeek.MONDAY), "1")
+        fun plan(at: Instant) = planner.plan(listOf(rule), at)
         val engine = SchedulerEngine(port)
-        val inFlight = engine.reconcile(SessionState(), active, now, true)
-        assertTrue(inFlight.owned)
-        assertEquals(CommandPhase.UNCERTAIN, inFlight.command?.phase)
-        port.busy = true
-        assertEquals(inFlight, engine.manual(inFlight, active, now.plusSeconds(1), false).first)
-        port.busy = false
+        port.delayCommands = true
+        var state = engine.reconcile(SessionState(), plan(start), start, true)
+        val onId = state.command!!.id
+        assertEquals(CommandPhase.RUNNING, state.command?.phase)
         port.actual = true
-        val recovering = engine.reconcile(inFlight, active, now.plusSeconds(10), true)
-        val recovered = engine.reconcile(recovering, active, now.plusSeconds(13), true)
-        assertFalse(recovered.owned)
-        assertEquals(OverrideReason.RECOVERY, recovered.overrideReason)
+        // As in the report: broadcast/readback occurs before the shell returns,
+        // the former four-second timeout passes, then the old retry deadline passes.
+        for (seconds in listOf(1L, 4L, 14L)) {
+            val at = start.plusSeconds(seconds)
+            state = engine.reconcile(state, plan(at), at, true)
+            assertEquals(onId, state.command?.id)
+            assertNull(state.retryAt)
+            assertNull(state.overrideReason)
+            assertEquals(off, port.restorationAt)
+        }
+        assertEquals(state, engine.manual(state, plan(start), start.plusSeconds(15), false).first)
+        port.finishPending()
+        val completedOnAt = start.plusSeconds(16)
+        state = engine.complete(state, onId, Operation(Outcome.SUCCESS, observed = true), plan(completedOnAt), completedOnAt)
+        state = engine.reconcile(state, plan(completedOnAt), completedOnAt, true)
+        assertTrue(state.owned)
+        assertFalse(state.pendingOn)
+        assertEquals(off, port.restorationAt)
+        assertEquals(listOf("toggle:true"), port.actions.filter { it.startsWith("toggle") })
+
+        state = engine.reconcile(state, plan(off), off, true) // in-process deadline
+        val offId = state.command!!.id
+        port.actual = false
+        state = engine.reconcile(state, plan(off), off.plusMillis(9), true) // watchdog
+        state = engine.reconcile(state, plan(off), off.plusMillis(19), true) // ordinary OFF
+        state = engine.reconcile(state, plan(off), off.plusSeconds(4), true)
+        assertTrue(state.owned)
+        assertEquals(offId, state.command?.id)
+        assertEquals(state, engine.complete(state, onId, Operation(Outcome.SUCCESS, observed = true), plan(off), off))
+        port.finishPending()
+        val completedOffAt = off.plusSeconds(12)
+        state = engine.complete(state, offId, Operation(Outcome.SUCCESS, observed = false), plan(off), completedOffAt)
+        state = engine.reconcile(state, plan(off), completedOffAt.plusSeconds(3), true)
+        assertFalse(state.owned)
+        assertNull(state.retryAt)
+        assertEquals(listOf("toggle:true", "toggle:false"), port.actions.filter { it.startsWith("toggle") })
+    }
+
+    @Test fun stalledCommandFencesAllWritesUntilCompletionOrProcessRecovery() {
+        val port = FakePort()
+        val engine = SchedulerEngine(port)
+        port.delayCommands = true
+        val running = engine.reconcile(SessionState(), active, now, true)
+        val stalled = running.copy(command = running.command!!.copy(phase = CommandPhase.STALLED))
+        val later = engine.reconcile(stalled, ended, end, true)
+        assertTrue(later.owned)
+        assertEquals(CommandPhase.STALLED, later.command?.phase)
+        assertEquals(listOf("toggle:true"), port.actions.filter { it.startsWith("toggle") })
+
+        val afterDeath = FakePort(actual = true)
+        val restarted = SchedulerEngine(afterDeath)
+        val waiting = restarted.reconcile(running, active, now.plusSeconds(2), true)
+        assertTrue(waiting.owned)
+        assertTrue(afterDeath.actions.isEmpty())
+        restarted.reconcile(waiting, ended, now.plusSeconds(SchedulerEngine.COMMAND_LIMIT_SECONDS), true)
+        assertEquals(listOf("toggle:false"), afterDeath.actions.filter { it.startsWith("toggle") })
+    }
+
+    @Test fun onThatOutlivesItsWindowRestoresOnCompletionRatherThanWaitingForTheRecoveryWakeup() {
+        val port = FakePort().apply { delayCommands = true }
+        val engine = SchedulerEngine(port)
+        val deadline = now.plusSeconds(9)
+        val on = engine.reconcile(SessionState(), active.copy(nextOff = deadline), now, true)
+        val waiting = engine.reconcile(on, ended, deadline, true)
+        assertNotNull(waiting.retryAt)
+        assertEquals(listOf("toggle:true"), port.actions.filter { it.startsWith("toggle") })
+        port.actual = true
+        port.finishPending()
+        val done = deadline.plusSeconds(9)
+        val consumed = engine.complete(waiting, on.command!!.id, Operation(Outcome.SUCCESS, observed = true), ended, done)
+        engine.reconcile(consumed, ended, done, true)
+        assertEquals(listOf("toggle:true", "toggle:false"), port.actions.filter { it.startsWith("toggle") })
     }
 
     @Test fun settingOnlyOffAndReadbackBounceBothRetainOwnership() {
@@ -303,15 +374,22 @@ class SchedulerEngineTest {
         var off = Operation(Outcome.SUCCESS, observed = false)
         var restorationWorks = true
         var restorationAt: Instant? = null
-        var busy = false
+        var delayCommands = false
+        private var pending: ModeCommand? = null
         private var saved: SessionState? = null
         var stateAtToggle: SessionState? = null
 
         override fun save(state: SessionState) { saved = state }
         override fun observe() = actual
-        override fun toggle(enable: Boolean): Operation {
+        override fun execute(command: ModeCommand): Operation {
+            val enable = command.target
             stateAtToggle = saved
             actions.add("toggle:$enable")
+            if (delayCommands) {
+                check(pending == null)
+                pending = command
+                return Operation(Outcome.PARTIAL, pending = true)
+            }
             return (if (enable) on else off).also { actual = it.observed }
         }
         override fun armRestoration(at: Instant?): Boolean {
@@ -319,7 +397,9 @@ class SchedulerEngineTest {
             if (restorationWorks) restorationAt = at
             return restorationWorks
         }
-        override fun busy() = busy
+        override fun busy() = pending != null
+        override fun awaiting(command: ModeCommand) = pending?.id == command.id
+        fun finishPending() { pending = null }
         override fun armRetry(at: Instant?) = true
         override fun record(enable: Boolean, result: Operation) { recorded.add(result) }
     }

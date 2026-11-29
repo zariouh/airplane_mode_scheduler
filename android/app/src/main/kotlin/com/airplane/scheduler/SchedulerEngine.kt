@@ -13,7 +13,9 @@ internal data class Operation(
     val pending: Boolean = false,
     val evidence: String? = null,
 ) {
-    fun wire(): Map<String, Any?> = mapOf("outcome" to outcome.name.lowercase(), "reason" to reason, "observed" to observed)
+    fun wire(): Map<String, Any?> = mapOf(
+        "outcome" to outcome.name.lowercase(), "reason" to reason, "observed" to observed, "pending" to pending,
+    )
 }
 
 internal fun verifyToggle(requested: Boolean, writeOk: Boolean, notifyOk: Boolean, observed: Boolean?): Operation =
@@ -24,13 +26,17 @@ internal fun verifyToggle(requested: Boolean, writeOk: Boolean, notifyOk: Boolea
     }
 
 internal enum class OverrideReason { MANUAL_OFF, MANUAL_ON, ANDROID_OFF, RECOVERY }
-internal enum class CommandPhase { RUNNING, SETTLING, UNCERTAIN }
+internal enum class CommandPhase { RUNNING, STALLED, SETTLING, UNCERTAIN }
+internal enum class CommandPurpose { SCHEDULE_START, RESTORE, MANUAL }
 internal data class ModeCommand(
     val id: String,
     val target: Boolean,
     val startedAt: Instant,
     val phase: CommandPhase = CommandPhase.RUNNING,
-)
+    val purpose: CommandPurpose = CommandPurpose.RESTORE,
+) {
+    val waiting get() = phase == CommandPhase.RUNNING || phase == CommandPhase.STALLED
+}
 
 internal data class SessionState(
     val owned: Boolean = false,
@@ -48,7 +54,8 @@ internal fun SchedulePlan.automationBoundary(): Instant? = if (active.isEmpty())
 internal interface SchedulerPort {
     fun save(state: SessionState)
     fun observe(): Boolean?
-    fun toggle(enable: Boolean): Operation
+    fun execute(command: ModeCommand): Operation
+    fun awaiting(command: ModeCommand): Boolean = false
     fun armRestoration(at: Instant?): Boolean
     fun armRetry(at: Instant?): Boolean
     fun record(enable: Boolean, result: Operation)
@@ -80,12 +87,46 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             manualUntil = if (rebaseOverride && existingPause != null) boundary else existingPause,
             overrideReason = if (existingPause == null) null else previous.overrideReason ?: OverrideReason.MANUAL_OFF,
         )
+        if (command?.waiting == true && port.awaiting(command)) {
+            if (state.owned && command.target && alarmsReady && plan.active.isNotEmpty()) {
+                plan.nextOff?.let(port::armRestoration)
+            } else if (state.owned && state.retryAt?.let { it > now } != true) {
+                // The original OFF alarm may have fired while ON is still
+                // executing. Keep one wakeup if the process dies before the result.
+                val wake = command.startedAt.plusSeconds(COMMAND_LIMIT_SECONDS + 1)
+                if (wake > now) {
+                    port.armRetry(wake)
+                    state = state.copy(retryAt = wake)
+                }
+            }
+            return state.also { persist(previous, it) }
+        }
+        if (port.busy()) {
+            if (state.owned && (plan.active.isEmpty() || !alarmsReady) && state.retryAt?.let { it > now } != true) {
+                val wake = now.plusSeconds(COMMAND_LIMIT_SECONDS)
+                port.armRetry(wake)
+                state = state.copy(retryAt = wake)
+            }
+            return state.also { persist(previous, it) }
+        }
+        if (command?.waiting == true && command.orphanDeadline(now) != null) {
+            // A child of a dead process may still be finishing. Do not
+            // issue an opposite write until the command's bounded lifetime.
+            port.armRetry(command.orphanDeadline(now))
+            return state.also { persist(previous, it) }
+        }
+        if (command?.waiting == true) {
+            port.trace("Completion lost across process recreation id=${command.id}")
+            state = state.copy(command = command.copy(phase = CommandPhase.UNCERTAIN))
+        }
         if (previous.owned && command?.phase == CommandPhase.SETTLING && !command.target) {
             if (settling) return state.also { persist(previous, it) }
             if (observed == false) return relinquish(state, false)
             port.trace("OFF settlement did not confirm setting=$observed; restoration retained")
         }
-        if (previous.pendingOn || previous.owned && command?.phase in setOf(CommandPhase.RUNNING, CommandPhase.UNCERTAIN)) {
+        if (previous.pendingOn || previous.owned &&
+            (command?.waiting == true || command?.phase == CommandPhase.UNCERTAIN)
+        ) {
             // This includes old persisted pendingOn records. The command could have
             // changed services even when the setting still reads OFF.
             state = state.copy(owned = true, pendingOn = false)
@@ -139,7 +180,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
     ): Pair<SessionState, Operation> {
         val before = port.observe()
         val boundary = plan.automationBoundary()
-        if (port.busy()) return state to Operation(
+        if (port.busy() || state.command?.orphanDeadline(now) != null) return state to Operation(
             Outcome.PARTIAL, "The previous root command is still running. Try again when it finishes.", before, pending = true,
         )
         if (takeOver) {
@@ -163,7 +204,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             return state to Operation(Outcome.SKIPPED, "Airplane mode is already ${if (enable) "on" else "off"}", before)
         }
         val requested = pause(state.copy(observed = before), boundary, if (enable) OverrideReason.MANUAL_ON else OverrideReason.MANUAL_OFF)
-        val (after, result) = switch(requested, enable, now)
+        val (after, result) = switch(requested, enable, now, CommandPurpose.MANUAL)
         return if (result.outcome == Outcome.SUCCESS) {
             (if (!enable && after.owned) awaitOffConfirmation(after, now) else relinquish(after, enable)) to result
         } else {
@@ -172,16 +213,11 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
     }
 
     private fun start(state: SessionState, now: Instant, end: Instant): SessionState {
-        val (after, result) = switch(state.copy(owned = true, pendingOn = true), true, now)
+        val (after, result) = switch(state.copy(owned = true, pendingOn = true), true, now, CommandPurpose.SCHEDULE_START)
+        if (result.pending) return after
         val finished = after.copy(pendingOn = false)
         if (result.outcome == Outcome.SUCCESS) return finished.also(port::save)
-        return if (result.pending) {
-            val retryAt = (port.now() ?: now).plusSeconds(10)
-            finished.copy(retryAt = retryAt).also {
-                port.save(it)
-                port.armRetry(retryAt)
-            }
-        } else restore(pause(finished, end, OverrideReason.RECOVERY), port.now() ?: now)
+        return restore(pause(finished, end, OverrideReason.RECOVERY), port.now() ?: now)
     }
 
     private fun restore(state: SessionState, now: Instant, result: (Operation) -> Unit = {}): SessionState {
@@ -189,7 +225,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         val attempt = state.copy(pendingOn = false, retryCount = state.retryCount + 1, retryAt = retryAt)
         port.save(attempt)
         val retryArmed = retryAt != null && port.armRetry(retryAt)
-        val (after, outcome) = switch(attempt, false, now)
+        val (after, outcome) = switch(attempt, false, now, CommandPurpose.RESTORE)
         result(outcome)
         if (outcome.outcome == Outcome.SUCCESS) return awaitOffConfirmation(after, now)
         if (retryAt != null && !retryArmed) {
@@ -207,19 +243,50 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         return confirming
     }
 
-    private fun switch(state: SessionState, enable: Boolean, now: Instant): Pair<SessionState, Operation> {
-        val command = ModeCommand(UUID.randomUUID().toString(), enable, now)
-        port.save(state.copy(command = command))
+    fun complete(state: SessionState, id: String, result: Operation, plan: SchedulePlan, now: Instant): SessionState {
+        val command = state.command
+        if (command?.id != id || !command.waiting || result.pending) {
+            port.trace("Ignored stale completion id=$id current=${command?.id}")
+            return state
+        }
+        val wakingForOn = command.purpose == CommandPurpose.SCHEDULE_START && state.retryCount == 0 && state.retryAt != null
+        val ready = state.copy(pendingOn = false, retryAt = if (wakingForOn) null else state.retryAt)
+        val after = finish(ready, command, result, now)
+        if (wakingForOn) port.armRetry(null)
+        if (result.outcome == Outcome.SUCCESS) {
+            return when {
+                !command.target && after.owned -> awaitOffConfirmation(after, now)
+                command.purpose == CommandPurpose.MANUAL -> relinquish(after, command.target)
+                else -> after
+            }
+        }
+        if (command.purpose == CommandPurpose.SCHEDULE_START) {
+            // Only a terminal result or a lost process can trigger an ON rollback.
+            return restore(pause(after, plan.automationBoundary(), OverrideReason.RECOVERY), now)
+        }
+        return after
+    }
+
+    private fun switch(
+        state: SessionState, enable: Boolean, now: Instant, purpose: CommandPurpose,
+    ): Pair<SessionState, Operation> {
+        val command = ModeCommand(UUID.randomUUID().toString(), enable, now, purpose = purpose)
+        val running = state.copy(command = command)
+        port.save(running)
         port.trace("Command id=${command.id} requested=$enable before=${state.observed} owned=${state.owned}")
-        val result = port.toggle(enable)
+        val result = port.execute(command)
+        return (if (result.pending) running else finish(running, command, result, now)) to result
+    }
+
+    private fun finish(state: SessionState, command: ModeCommand, result: Operation, now: Instant): SessionState {
         val phase = if (result.outcome == Outcome.SUCCESS) CommandPhase.SETTLING else CommandPhase.UNCERTAIN
         val after = state.copy(observed = result.observed, command = command.copy(
             startedAt = port.now() ?: now, phase = phase,
         ))
         port.save(after)
-        port.trace("Command id=${command.id} outcome=${result.outcome} after=${result.observed} pending=${result.pending} ${result.evidence.orEmpty()}")
-        port.record(enable, result)
-        return after to result
+        port.trace("Consumed completion id=${command.id} outcome=${result.outcome} after=${result.observed} ${result.evidence.orEmpty()}")
+        port.record(command.target, result)
+        return after
     }
 
     private fun relinquish(state: SessionState, observed: Boolean): SessionState {
@@ -239,8 +306,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         if (before != after) port.save(after)
     }
 
+    private fun ModeCommand.orphanDeadline(now: Instant): Instant? =
+        startedAt.plusSeconds(COMMAND_LIMIT_SECONDS).takeIf { waiting && now >= startedAt && now < it }
+
     internal companion object {
         const val SETTLING_SECONDS = 3L
+        const val COMMAND_LIMIT_SECONDS = 45L
         val RETRY_DELAYS = listOf(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(15))
     }
 }

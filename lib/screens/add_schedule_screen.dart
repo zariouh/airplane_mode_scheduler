@@ -137,7 +137,11 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                   _buildTimeSelector(
                     context: context,
                     label: 'Disable Airplane Mode',
-                    subtitle: 'Airplane mode will turn OFF at this time',
+                    subtitle:
+                        _disableTime.hour * 60 + _disableTime.minute <
+                            _enableTime.hour * 60 + _enableTime.minute
+                        ? 'Turns OFF the next day (overnight schedule)'
+                        : 'Turns OFF on the same day',
                     icon: LucideIcons.wifi,
                     iconColor: colorScheme.tertiary,
                     time: _disableTime,

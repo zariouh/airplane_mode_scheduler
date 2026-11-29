@@ -15,7 +15,7 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 - Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
 - A manual change pauses automation until the next ON or OFF boundary of the combined schedule, if one exists. On the Schedules tab, **Resume automation** clears the pause and explains when doing so may turn airplane mode on. Turning airplane mode on independently stays under your control. To take over an already scheduled ON session, use **Keep airplane mode on** in Settings. An Android setting change can pause re-enabling while the scheduler retains responsibility for sending OFF.
 - Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
-- **Check airplane-mode control** reads root access and the Android setting. **Copy diagnostic report** copies recent alarm, setting, command and recovery events so you can share them after a failure. Use the [1.2 regression checklist](REGRESSION_1_2.md#rooted-device-checklist) to verify actual radio changes in both directions.
+- **Check airplane-mode control** reads root access and the Android setting. **Copy diagnostic report** copies recent alarm, setting, command and recovery events so you can share them after a failure. Use the [1.2.1 retest checklist](REGRESSION_1_2_1.md#rooted-device-retest) to verify actual radio changes in both directions.
 
 ### Background and recovery
 
@@ -82,7 +82,7 @@ To make subsequent test builds updateable, create or select a dedicated developm
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.2.0+3` (ARM64 split version code `2003`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.2.1+4` (ARM64 split version code `2004`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. Signing compatibility with the old distribution is unverified. Uninstalling can delete your schedules, history, and preferences.
 

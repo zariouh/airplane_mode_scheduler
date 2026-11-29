@@ -102,6 +102,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.requests, contains('recoverConnectivity'));
   });
+
+  testWidgets('pending command and overnight deadline are shown separately', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1, 7, 50);
+    final service = FakeService({
+      ...snapshotData,
+      'root': 'authorized',
+      'exact': true,
+      'observed': true,
+      'nextOff': tomorrow.millisecondsSinceEpoch,
+      'transitionPending': true,
+      'commandPhase': 'running',
+      'commandTarget': true,
+    });
+    await openApp(tester, service);
+    expect(find.textContaining('Next OFF  Tomorrow'), findsOneWidget);
+    expect(find.text('Waiting for the ON command to finish'), findsOneWidget);
+    expect(find.text('Automation paused'), findsNothing);
+    expect(find.text('Connectivity restoration needs attention'), findsNothing);
+    await tester.tap(find.text('Android Settings'));
+    await tester.pumpAndSettle();
+    expect(service.opened, ['airplaneSettings']);
+  });
 }
 
 Future<void> openApp(WidgetTester tester, FakeService service) async {

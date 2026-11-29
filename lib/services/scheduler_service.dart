@@ -18,6 +18,8 @@ class SchedulerSnapshot {
       scheduleWantsOn = data['scheduleWantsOn'] == true,
       restorationOwned = data['restorationOwned'] == true,
       transitionPending = data['transitionPending'] == true,
+      commandPhase = data['commandPhase'] as String?,
+      commandTarget = data['commandTarget'] as bool?,
       revision = data['snapshotRevision'] as int?,
       exact = data['exact'] == true,
       root = data['root'] as String,
@@ -36,6 +38,8 @@ class SchedulerSnapshot {
   final bool scheduleWantsOn;
   final bool restorationOwned;
   final bool transitionPending;
+  final String? commandPhase;
+  final bool? commandTarget;
   final int? revision;
   final bool exact;
   final String root;

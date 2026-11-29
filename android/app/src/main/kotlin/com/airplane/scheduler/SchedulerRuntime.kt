@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserManager
 import android.util.Log
 import java.time.Clock
@@ -36,6 +37,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private val localRecovery = mutableMapOf<String, Pair<Instant, Runnable>>()
     private var settlement: Pair<String, Runnable>? = null
     private var snapshotRevision = 0L
+    private var deferredWhileCheckingRoot = false
 
     // Installed and invoked on Android's main thread.
     var listener: ((Map<String, Any?>) -> Unit)? = null
@@ -61,6 +63,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
     }
 
     fun call(method: String, args: Map<*, *>, result: (Map<String, Any?>) -> Unit) {
+        if (method == "requestRoot" || method == "diagnostic") {
+            control(method, result)
+            return
+        }
         enqueue(method, result) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
@@ -95,23 +101,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     if (existing?.get("isEnabled") == 0L) db.setEnabled(id, true)
                     reconcile("schedule edit") + ("savedId" to id)
                 }
-                "requestRoot" -> {
-                    val operation = mode.requestRoot()
-                    if (operation.outcome == Outcome.SUCCESS) {
-                        val state = loadSession()
-                        saveSession(state.copy(retryCount = 0, retryAt = null))
-                    }
-                    reconcile("root setup") + ("operation" to operation.wire())
-                }
                 "manual" -> manual(args["enabled"] as Boolean)
                 "recoverConnectivity" -> manual(false, recover = true)
                 "keepAirplaneOn" -> manual(true, takeOver = true)
                 "resumeAutomation" -> reconcile("user resumed automation", resume = true)
-                "diagnostic" -> {
-                    val operation = mode.checkControl()
-                    diagnostics.add("Read-only control check: ${operation.outcome} setting=${operation.observed} ${operation.evidence.orEmpty()}")
-                    mapOf("operation" to operation.wire())
-                }
                 "diagnosticReport" -> mapOf("report" to diagnostics.report(loadSession(), mode.observe()))
                 "history" -> mapOf("entries" to db.history())
                 "clearHistory" -> {
@@ -124,6 +117,28 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 }
                 else -> error("Unknown scheduler operation")
             }
+        }
+    }
+
+    private fun control(method: String, result: (Map<String, Any?>) -> Unit) {
+        enqueue(method, { response -> if ("error" in response) result(response) }) {
+            val authorize = method == "requestRoot"
+            val started = mode.control(if (authorize) RootControl.AUTHORIZE else RootControl.PROBE) { operation ->
+                enqueue("$method completion", result) {
+                    mode.finishControl()
+                    if (authorize && operation.outcome == Outcome.SUCCESS) {
+                        val state = loadSession()
+                        saveSession(state.copy(retryCount = 0, retryAt = null))
+                    }
+                    diagnostics.add("Root control action=$method outcome=${operation.outcome} ${operation.evidence.orEmpty()}")
+                    val refresh = deferredWhileCheckingRoot || authorize
+                    deferredWhileCheckingRoot = false
+                    val snapshot = if (refresh) reconcile("root control completion") else emptyMap()
+                    snapshot + ("operation" to operation.wire())
+                }
+            }
+            if (!started) main.post { result(mapOf("error" to "An airplane-mode command is still pending")) }
+            emptyMap()
         }
     }
 
@@ -140,9 +155,18 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     fun onBroadcast(intent: Intent, pending: BroadcastReceiver.PendingResult) {
         val deliveredAt = Instant.now()
+        val entry = SystemClock.elapsedRealtime()
+        val receiverId = UUID.randomUUID().toString().take(8)
+        diagnostics.add("Receiver entry id=$receiverId action=${intent.action} delivered=$deliveredAt")
         val finished = AtomicBoolean()
-        val finish = Runnable { if (finished.compareAndSet(false, true)) pending.finish() }
-        main.postDelayed(finish, 8500)
+        val finish = { deadline: Boolean ->
+            if (finished.compareAndSet(false, true)) {
+                pending.finish()
+                diagnostics.add("Receiver finish id=$receiverId elapsedMs=${SystemClock.elapsedRealtime() - entry} deadline=$deadline")
+            }
+        }
+        val deadline = Runnable { finish(true) }
+        main.postDelayed(deadline, 8500)
         worker.execute {
             try {
                 if (userManager.isUserUnlocked) {
@@ -161,8 +185,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 Log.e(TAG, "Scheduler broadcast failed", error)
                 recoverFromStorageError()
             } finally {
-                main.removeCallbacks(finish)
-                finish.run()
+                main.removeCallbacks(deadline)
+                finish(false)
             }
         }
     }
@@ -171,11 +195,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val uri = intent.data ?: return
         if (uri.scheme != "scheduler" || uri.authority != context.packageName) return
         val path = uri.pathSegments
-        if (path.size == 2 && path[0] == "recovery" &&
+        if (path.size in setOf(2, 4) && path[0] == "recovery" &&
             path[1] in setOf(AlarmScheduler.RESTORE, AlarmScheduler.RETRY, AlarmScheduler.MUTATION)
         ) {
-            diagnostics.add("Recovery delivery type=${path[1]} expected=${alarms.expectedRecovery(path[1])} delivered=$deliveredAt")
-            alarms.deliveredRecovery(path[1], deliveredAt)
+            val type = path[1]
+            val current = alarms.expectedRecovery(type)
+            val occurrence = if (path.size == 4) {
+                val at = path[3].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return
+                RecoveryOccurrence(type, path[2], at)
+            } else null
+            val accepted = occurrence?.let { alarms.deliveredRecovery(it, deliveredAt) } ?: (current == null)
+            diagnostics.add("Recovery delivery type=$type occurrence=${occurrence?.id?.take(8)} " +
+                "expected=${occurrence?.at} delivered=$deliveredAt current=${current?.id?.take(8)} accepted=$accepted")
+            if (!accepted) return
             reconcile(when (path[1]) {
                 AlarmScheduler.RESTORE -> "restoration alarm"
                 AlarmScheduler.RETRY -> "restoration retry"
@@ -183,17 +215,21 @@ internal class SchedulerRuntime private constructor(private val context: Context
             })
             return
         }
-        if (path.size != 3 || path[0] != "schedule") return
-        val generation = intent.getStringExtra(AlarmScheduler.GENERATION)
+        if (path.size !in setOf(3, 5) || path[0] != "schedule") return
+        val generation = path.getOrNull(3) ?: intent.getStringExtra(AlarmScheduler.GENERATION)
+        val occurrenceAt = path.getOrNull(4)?.toLongOrNull()?.let(Instant::ofEpochMilli)
         val event = loadArmed().firstOrNull { it.id == path[1] && it.edge.name == path[2] }
         if (event == null) {
-            diagnostics.add("Schedule alarm rejected: no registration, schedule=${path[1].hashCode()} edge=${path[2]} delivered=$deliveredAt")
+            diagnostics.add("Schedule alarm rejected: no registration, schedule=${path[1].hashCode()} edge=${path[2]} " +
+                "expected=$occurrenceAt generation=${generation?.take(8)} delivered=$deliveredAt")
             return
         }
         val rule = rules(db.schedules()).firstOrNull { it.id == event.id }
-        val accepted = validDelivery(generation, event.generation, event, rule, deliveredAt)
-        diagnostics.add("Schedule delivery schedule=${event.id.hashCode()} edge=${event.edge} expected=${event.at} " +
-            "delivered=$deliveredAt generation=${generation?.take(8)} current=${event.generation?.take(8)} accepted=$accepted")
+        val accepted = (path.size == 3 || occurrenceAt == event.at) &&
+            validDelivery(generation, event.generation, event, rule, deliveredAt)
+        diagnostics.add("Schedule delivery schedule=${event.id.hashCode()} edge=${event.edge} expected=$occurrenceAt " +
+            "delivered=$deliveredAt generation=${generation?.take(8)} current=${event.generation?.take(8)} " +
+            "currentExpected=${event.at} accepted=$accepted")
         if (!accepted) return
         reconcile("alarm", event)
     }
@@ -202,7 +238,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val rows = db.schedules()
         val rules = rules(rows)
         val planner = SchedulePlanner(Clock.systemDefaultZone())
-        val authorized = mode.verifyAuthorization()
+        val authorized = mode.authorizedBefore()
+        if (mode.checkingRoot()) deferredWhileCheckingRoot = true
         val exact = alarms.hasExactAccess()
         val access = authorized to exact
         if (authorization != access) {
@@ -227,8 +264,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
         initializedAlarms = true
         if (armed != previous) saveArmed(armed)
         val keys = armed.mapTo(mutableSetOf()) { it.id to it.edge }
-        registered.keys.filterNot(keys::contains).forEach { (id, edge) ->
-            diagnostics.add("Schedule cancellation schedule=${id.hashCode()} edge=$edge accepted=${alarms.cancel(id, edge)}")
+        val currentAlarms = armed.associateBy { it.id to it.edge }
+        previous.filter { currentAlarms[it.id to it.edge] != it }.forEach { old ->
+            diagnostics.add("Schedule cancellation schedule=${old.id.hashCode()} edge=${old.edge} " +
+                "expected=${old.at} generation=${old.generation?.take(8)} accepted=${alarms.cancel(old)}")
         }
         val ready = exact && authorized && armed.size == plan.nextEdges.size
         val saved = loadSession()
@@ -247,7 +286,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "owned=${current.owned} pause=${current.overrideReason} until=${current.manualUntil} restore=${plan.nextOff}")
         }
         scheduleSettlement(current.command)
-        if (event != null && outcome == null) {
+        if (event != null && outcome == null && !mode.busy() && current.command?.waiting != true) {
             val result = when {
                 !authorized -> Operation(Outcome.UNSUPPORTED, "Root authorization is unavailable", current.observed)
                 !ready -> Operation(Outcome.FAILED, "Required alarms could not be registered", current.observed)
@@ -277,14 +316,17 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
-            "restorationFailed" to (current.owned && (current.command?.phase == CommandPhase.UNCERTAIN ||
-                current.retryCount > 0 && current.command?.phase != CommandPhase.SETTLING)),
+            "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
+                current.retryCount > 0 && current.command == null)),
             "restorationOwned" to current.owned,
             "manualUntil" to current.manualUntil?.toEpochMilli(),
             "overrideReason" to current.overrideReason?.name?.lowercase(),
             "scheduleWantsOn" to plan.active.isNotEmpty(),
             "transitionPending" to (mode.busy() || current.owned &&
-                current.command?.let { !it.target && it.phase == CommandPhase.SETTLING } == true),
+                current.command?.let { !it.target && it.phase == CommandPhase.SETTLING } == true ||
+                current.command?.waiting == true),
+            "commandPhase" to current.command?.phase?.name?.lowercase(),
+            "commandTarget" to current.command?.target,
             "notifications" to prefs.getBoolean("notifications", false),
             "notificationsAllowed" to notificationsAllowed(),
             "reason" to operation?.reason,
@@ -309,10 +351,53 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return reconcile("manual") + ("operation" to operation.wire())
     }
 
-    private fun port(source: String, event: AlarmEvent?, onResult: (Operation) -> Unit = {}) = object : SchedulerPort {
+    private fun port(source: String, event: AlarmEvent?, onResult: (Operation) -> Unit = {}): SchedulerPort = object : SchedulerPort {
         override fun save(state: SessionState) = saveSession(state)
         override fun observe() = mode.observe()
-        override fun toggle(enable: Boolean) = mode.toggle(enable)
+        override fun execute(command: ModeCommand): Operation {
+            val id = command.id
+            val submitted = SystemClock.elapsedRealtime()
+            val soft = Runnable {
+                enqueue("root soft deadline") {
+                    if (mode.awaiting(id)) {
+                        diagnostics.add("Command id=$id slow source=soft-deadline elapsedMs=${SystemClock.elapsedRealtime() - submitted}; still pending")
+                    }
+                    emptyMap()
+                }
+            }
+            val hard = Runnable {
+                enqueue("root hard deadline") {
+                    val session = loadSession()
+                    if (session.command?.id == id && mode.expire(id)) {
+                        diagnostics.add("Command id=$id stalled source=executor-deadline elapsedMs=${SystemClock.elapsedRealtime() - submitted}; writes fenced")
+                        saveSession(session.copy(command = session.command.copy(phase = CommandPhase.STALLED)))
+                        reconcile("root stalled")
+                    }
+                    emptyMap()
+                }
+            }
+            val operation = mode.submit(command, { diagnostics.add("Command id=$id $it") }) { result ->
+                enqueue("root completion") {
+                    main.removeCallbacks(soft)
+                    main.removeCallbacks(hard)
+                    if (!mode.consume(id)) {
+                        diagnostics.add("Rejected root completion id=$id; executor slot changed")
+                        return@enqueue emptyMap()
+                    }
+                    val now = Instant.now()
+                    val rows = runCatching { rules(db.schedules()) }.getOrElse { emptyList() }
+                    val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rows, now)
+                    SchedulerEngine(port(source, event)).complete(loadSession(), id, result, plan, now)
+                    reconcile("root completion")
+                }
+            }
+            if (operation.pending) {
+                main.postDelayed(soft, 4000)
+                main.postDelayed(hard, SchedulerEngine.COMMAND_LIMIT_SECONDS * 1000)
+            }
+            return operation
+        }
+        override fun awaiting(command: ModeCommand) = mode.awaiting(command.id)
         override fun now() = Instant.now()
         override fun busy() = mode.busy()
         override fun trace(message: String) = diagnostics.add(message)
@@ -339,6 +424,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             enqueue("in-process $type") {
                 if (localRecovery[type]?.first != at) return@enqueue emptyMap()
                 localRecovery.remove(type)
+                val occurrence = alarms.expectedRecovery(type)
+                diagnostics.add("In-process wake type=$type deadline=$at occurrence=${occurrence?.id?.take(8)}")
                 reconcile("in-process $type")
             }
         }
@@ -363,7 +450,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun setRecovery(type: String, at: Instant?, allowInexact: Boolean = false): Boolean {
         val before = alarms.expectedRecovery(type)
         val accepted = alarms.setRecovery(type, at, allowInexact)
-        if (before != at || !accepted) diagnostics.add("Recovery alarm type=$type previous=$before expected=$at accepted=$accepted")
+        val after = alarms.expectedRecovery(type)
+        if (before != after || !accepted) diagnostics.add("Recovery alarm type=$type previous=$before occurrence=$after requested=$at accepted=$accepted")
         return accepted
     }
 
@@ -413,7 +501,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val command = prefs.getString("commandId", null)?.let { id ->
             time("commandAt")?.let { at ->
                 ModeCommand(id, prefs.getBoolean("commandTarget", false), at,
-                    CommandPhase.valueOf(prefs.getString("commandPhase", CommandPhase.RUNNING.name)!!))
+                    CommandPhase.valueOf(prefs.getString("commandPhase", CommandPhase.RUNNING.name)!!),
+                    prefs.getString("commandPurpose", null)?.let(CommandPurpose::valueOf)
+                        ?: if (prefs.getBoolean("pendingOn", false)) CommandPurpose.SCHEDULE_START else CommandPurpose.RESTORE)
             }
         }
         return SessionState(
@@ -433,6 +523,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val command = state.command
         edit.putString("commandId", command?.id)
             .putString("commandPhase", command?.phase?.name)
+            .putString("commandPurpose", command?.purpose?.name)
             .putBoolean("commandTarget", command?.target == true)
             .putLong("commandAt", command?.startedAt?.toEpochMilli() ?: 0)
         check(edit.commit()) { "Could not save connectivity ownership" }

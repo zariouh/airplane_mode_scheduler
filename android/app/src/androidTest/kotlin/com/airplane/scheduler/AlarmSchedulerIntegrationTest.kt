@@ -24,25 +24,33 @@ class AlarmSchedulerIntegrationTest {
         val manager = requireNotNull(context.getSystemService(AlarmManager::class.java))
         val scheduler = AlarmScheduler(context)
         val deadline = Instant.now().plusSeconds(120).truncatedTo(ChronoUnit.MILLIS)
-        val intent = Intent(context, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION)
-            .setData(AlarmIdentity.recovery(context, AlarmScheduler.RESTORE))
-        fun pending() = PendingIntent.getBroadcast(
-            context, 0, intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        fun pending(occurrence: RecoveryOccurrence) = PendingIntent.getBroadcast(
+            context, 0, Intent(context, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION)
+                .setData(AlarmIdentity.recovery(context, AlarmScheduler.RESTORE, occurrence)),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
 
         assumeTrue(scheduler.hasExactAccess())
-        assumeTrue("A restoration alarm is already in use", pending() == null)
+        assumeTrue("A restoration alarm is already in use", scheduler.expectedRecovery(AlarmScheduler.RESTORE) == null)
         assumeTrue("Another app has an earlier alarm", manager.nextAlarmClock?.triggerTime
             ?.let { it > deadline.toEpochMilli() } != false)
-        try {
+        val replacement = try {
             assertTrue(scheduler.setRecovery(AlarmScheduler.RESTORE, deadline))
-            assertNotNull(pending())
+            val first = checkNotNull(scheduler.expectedRecovery(AlarmScheduler.RESTORE))
+            assertNotNull(pending(first))
             assertEquals(deadline.toEpochMilli(), manager.nextAlarmClock?.triggerTime)
             assertTrue(scheduler.setRecovery(AlarmScheduler.RESTORE, deadline))
-            assertEquals(deadline.toEpochMilli(), manager.nextAlarmClock?.triggerTime)
+            assertEquals(first, scheduler.expectedRecovery(AlarmScheduler.RESTORE))
+            assertTrue(scheduler.setRecovery(AlarmScheduler.RESTORE, deadline.plusSeconds(1)))
+            val second = checkNotNull(scheduler.expectedRecovery(AlarmScheduler.RESTORE))
+            assertNull(pending(first))
+            assertNotNull(pending(second))
+            assertTrue(!scheduler.deliveredRecovery(first, deadline))
+            assertEquals(second, scheduler.expectedRecovery(AlarmScheduler.RESTORE))
+            second
         } finally {
             assertTrue(scheduler.setRecovery(AlarmScheduler.RESTORE, null))
         }
-        assertNull(pending())
+        assertNull(pending(replacement))
     }
 }

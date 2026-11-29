@@ -7,6 +7,7 @@ import java.time.Instant
 
 /** Bounded, local engine trace. Do not add user content or raw shell output. */
 internal class SchedulerDiagnostics(private val prefs: SharedPreferences, private val context: Context) {
+    @Synchronized
     fun add(message: String) {
         val line = "${Instant.now()} ${message.replace('\n', ' ').take(480)}"
         val previous = prefs.getString(KEY, "").orEmpty()
