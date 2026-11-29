@@ -225,6 +225,20 @@ class SchedulerEngineTest {
         assertTrue(port.actions.isEmpty())
     }
 
+    @Test fun offConfirmationDoesNotRepublishAnExpiredPause() {
+        val port = FakePort(actual = false)
+        val engine = SchedulerEngine(port)
+        val paused = SessionState(
+            owned = true, observed = false, manualUntil = end,
+            overrideReason = OverrideReason.ANDROID_OFF,
+            command = ModeCommand("off", false, end, CommandPhase.SETTLING),
+        )
+        val state = engine.reconcile(paused, ended.copy(nextOn = end.plusSeconds(86400)), end.plusSeconds(3), true)
+        assertFalse(state.owned)
+        assertNull(state.manualUntil)
+        assertNull(state.overrideReason)
+    }
+
     @Test fun unchangedOffKeepsItsAlarmTokenAcrossRefreshAndRejectsOldGenerationAfterAnEdit() {
         val rule = ScheduleRule("r", "Test", LocalTime.of(7, 45), LocalTime.of(7, 47),
             setOf(DayOfWeek.MONDAY), "original")

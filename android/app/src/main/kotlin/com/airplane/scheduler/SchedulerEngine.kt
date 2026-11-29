@@ -75,6 +75,11 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         var state = previous.copy(observed = observed, command = command?.takeUnless {
             it.phase == CommandPhase.SETTLING && !settling
         })
+        val existingPause = previous.manualUntil?.takeIf { it > now && boundary != null && !resume }
+        state = state.copy(
+            manualUntil = if (rebaseOverride && existingPause != null) boundary else existingPause,
+            overrideReason = if (existingPause == null) null else previous.overrideReason ?: OverrideReason.MANUAL_OFF,
+        )
         if (previous.owned && command?.phase == CommandPhase.SETTLING && !command.target) {
             if (settling) return state.also { persist(previous, it) }
             if (observed == false) return relinquish(state, false)
@@ -86,16 +91,11 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             state = state.copy(owned = true, pendingOn = false)
             port.trace("Incomplete command id=${command?.id}; preserving restoration")
             if (state.retryCount == 0) {
-                if (state.retryAt?.let { it > now } == true) return state
+                if (state.retryAt?.let { it > now } == true) return state.also { persist(previous, it) }
                 return restore(pause(state, boundary, OverrideReason.RECOVERY), now)
             }
         }
 
-        val existingPause = previous.manualUntil?.takeIf { it > now && boundary != null && !resume }
-        state = state.copy(
-            manualUntil = if (rebaseOverride && existingPause != null) boundary else existingPause,
-            overrideReason = if (existingPause == null) null else previous.overrideReason ?: OverrideReason.MANUAL_OFF,
-        )
         val unexpectedOff = observed == false && (previous.observed == true || previous.owned)
         if (!resume && !settling && unexpectedOff && plan.active.isNotEmpty() && state.manualUntil == null) {
             state = pause(state, boundary, OverrideReason.ANDROID_OFF)
