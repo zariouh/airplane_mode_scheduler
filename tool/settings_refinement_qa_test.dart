@@ -101,35 +101,46 @@ void main() {
             ...row('quick-sleep', 'Night reading and sleep'),
             'description': 'Keep the evening quiet until breakfast.',
           };
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: boundaryKey,
-              child: ProviderScope(
-                overrides: [
-                  initialAppearance.overrideWithValue((
-                    palette: palette,
-                    mode: brightness == Brightness.dark
-                        ? ThemeMode.dark
-                        : ThemeMode.light,
-                  )),
-                  schedulerServiceProvider.overrideWithValue(
-                    _VisualService({
-                      ...state('one'),
-                      'exact': false,
-                      'nextOn': null,
-                      'schedules': [schedule],
-                      'statuses': {'quick-sleep': 'armed'},
-                      'presetScheduleIds': {'quick-sleep': 'quick-sleep'},
-                    }),
+          final evening = {
+            ...row('evening-wind-down', 'Weekday wind down', overnight: false),
+            'enableTime': '{"hour":19,"minute":30}',
+            'disableTime': '{"hour":21,"minute":30}',
+          };
+          Future<void> mount(Map<Object?, Object?> snapshot) =>
+              tester.pumpWidget(
+                RepaintBoundary(
+                  key: boundaryKey,
+                  child: ProviderScope(
+                    key: UniqueKey(),
+                    overrides: [
+                      initialAppearance.overrideWithValue((
+                        palette: palette,
+                        mode: brightness == Brightness.dark
+                            ? ThemeMode.dark
+                            : ThemeMode.light,
+                      )),
+                      schedulerServiceProvider.overrideWithValue(
+                        _VisualService(snapshot),
+                      ),
+                    ],
+                    child: const AirplaneModeSchedulerApp(),
                   ),
-                ],
-                child: const AirplaneModeSchedulerApp(),
-              ),
-            ),
-          );
+                ),
+              );
+          await mount({
+            ...state('one'),
+            'exact': false,
+            'nextOn': null,
+            'schedules': [schedule, evening],
+            'statuses': {'quick-sleep': 'armed', 'evening-wind-down': 'armed'},
+            'presetScheduleIds': {
+              'quick-sleep': 'quick-sleep',
+              'evening-wind-down': 'evening-wind-down',
+            },
+          });
           await tester.pumpAndSettle();
           await capture('toolbar');
-          await show(find.text('Ends next day'));
+          await show(find.text('Keep the evening quiet until breakfast.'));
           await capture('timing');
           await show(find.text('Quick Sleep'));
           await capture('presets');
@@ -163,6 +174,41 @@ void main() {
           await capture('system-cancelled');
           await show(find.text('Copy diagnostic report'));
           await capture('advanced-end');
+
+          if (!baseline) {
+            for (final (status, label, paused) in [
+              ('active', 'Active now', false),
+              ('active', 'Paused', true),
+              ('armed', 'Upcoming', false),
+              ('inactive', 'Disabled', false),
+              ('pending', 'Alarm access needed', false),
+              ('failed', 'Needs attention', false),
+              ('unsupported', 'Setup needed', false),
+            ]) {
+              await mount({
+                ...state(
+                  paused
+                      ? 'paused'
+                      : status == 'active'
+                      ? 'active'
+                      : 'one',
+                ),
+                'schedules': status == 'inactive'
+                    ? [
+                        {...evening, 'isEnabled': 0},
+                      ]
+                    : [schedule],
+                'statuses': {
+                  status == 'inactive' ? 'evening-wind-down' : 'quick-sleep':
+                      status,
+                },
+                'nextOn': null,
+              });
+              await tester.pumpAndSettle();
+              await show(find.text(label));
+              await capture('status-${paused ? 'paused' : status}');
+            }
+          }
         });
       }
     }

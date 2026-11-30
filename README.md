@@ -62,7 +62,7 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.5.1+10` (ARM64 split version code `2010`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.5.2+11` (ARM64 split version code `2011`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 

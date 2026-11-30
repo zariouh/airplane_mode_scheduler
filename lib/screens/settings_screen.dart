@@ -269,7 +269,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ),
-        const SizedBox(height: Space.section),
+        const SectionTitle('More settings'),
         Panel(
           padding: EdgeInsets.zero,
           child: Column(

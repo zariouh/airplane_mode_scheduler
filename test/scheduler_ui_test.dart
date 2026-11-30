@@ -201,9 +201,10 @@ void main() {
       await openApp(tester, service);
       await reveal(tester, find.text('Quick Sleep'));
       expect(
-        find.text(enabled ? 'Edit saved schedule' : 'Enable saved schedule'),
-        findsOneWidget,
+        find.text('Enable saved schedule'),
+        enabled ? findsNothing : findsOneWidget,
       );
+      expect(find.text('Edit saved schedule'), findsNothing);
       await tester.tap(find.text('Quick Sleep'));
       await tester.pumpAndSettle();
       if (enabled) {
@@ -767,7 +768,7 @@ void main() {
     });
     await openApp(tester, service);
     final title = find.text('A longer overnight schedule title');
-    final time = find.textContaining('next day').first;
+    final time = find.text('A note that also needs room to wrap');
     final disabled = find.text('Disabled');
     expect(tester.getTopLeft(time).dx, tester.getTopLeft(title).dx);
     expect(tester.getTopLeft(disabled).dx, tester.getTopLeft(title).dx);

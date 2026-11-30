@@ -21,6 +21,7 @@ class PresetRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final window = _PresetWindow(preset, saved);
+    final isSavedAndEnabled = saved?.isEnabled == true;
     return Material(
       color: Colors.transparent,
       child: AlignedRow(
@@ -32,17 +33,15 @@ class PresetRow extends StatelessWidget {
         titleStyle: AppTypography.body,
         padding: const EdgeInsets.symmetric(
           horizontal: Space.panel,
-          vertical: Space.xs,
+          vertical: Space.row,
         ),
         title: preset.label,
         subtitle:
-            '${window.times(context)}${window.overnight ? ' next day' : ''}',
+            '${window.times(context)}${window.overnight && !isSavedAndEnabled ? ' next day' : ''}',
         details: [
-          if (saved case final schedule?)
+          if (saved?.isEnabled == false)
             Text(
-              schedule.isEnabled
-                  ? 'Edit saved schedule'
-                  : 'Enable saved schedule',
+              'Enable saved schedule',
               style: AppTypography.meta.copyWith(
                 color: colors.onSurfaceVariant,
               ),

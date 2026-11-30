@@ -54,6 +54,12 @@ class ScheduleCard extends StatelessWidget {
         : colors.onSurfaceVariant;
     const indent = Space.iconLane + Space.row;
     return Panel(
+      padding: const EdgeInsets.fromLTRB(
+        Space.panel,
+        Space.panel,
+        Space.panel,
+        Space.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -84,20 +90,10 @@ class ScheduleCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (overnight)
-                  Text(
-                    'Ends next day',
-                    style: AppTypography.meta.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 if (schedule.description case final description?
                     when description.trim().isNotEmpty)
                   Padding(
-                    padding: EdgeInsets.only(
-                      top: overnight ? Space.sm : Space.xs,
-                    ),
+                    padding: const EdgeInsets.only(top: Space.sm),
                     child: Text(
                       description,
                       maxLines: 2,

@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/widgets/preset_row.dart';
 import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
+import 'package:airplane_mode_scheduler/widgets/schedule_card.dart';
 import 'package:airplane_mode_scheduler/widgets/system_airplane_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -78,10 +79,23 @@ void main() {
       ...snapshotData,
       'root': 'authorized',
       'exact': false,
+      'statuses': {'legacy-id': 'armed', 'evening': 'armed'},
       'schedules': [
         {...legacySchedule, 'isEnabled': 1},
+        {
+          ...legacySchedule,
+          'id': 'evening',
+          'name': 'Custom evening',
+          'description': '',
+          'enableTime': '{"hour":19,"minute":30}',
+          'disableTime': '{"hour":21,"minute":30}',
+          'isEnabled': 1,
+        },
       ],
-      'presetScheduleIds': {'quick-sleep': 'legacy-id'},
+      'presetScheduleIds': {
+        'quick-sleep': 'legacy-id',
+        'evening-wind-down': 'evening',
+      },
     });
     await openApp(tester, service);
 
@@ -95,31 +109,54 @@ void main() {
       );
     }
 
-    final overnight = find.text('Ends next day');
     final description = find.text('Stored on v1');
-    await reveal(tester, overnight);
+    await reveal(tester, description);
+    final card = find.ancestor(
+      of: description,
+      matching: find.byType(ScheduleCard),
+    );
+    final times = find.descendant(of: card, matching: find.byType(Wrap));
+    final menu = find.descendant(
+      of: card,
+      matching: find.byType(PopupMenuButton<String>),
+    );
+    final status = find.descendant(of: card, matching: find.text('Upcoming'));
+    expect(find.text('Ends next day'), findsNothing);
     expect(
-      tester.getTopLeft(description).dy - tester.getBottomLeft(overnight).dy,
+      tester.getTopLeft(description).dy - tester.getBottomLeft(times).dy,
       Space.sm,
     );
-    expect(tester.widget<Text>(overnight).style!.fontWeight, FontWeight.w600);
+    expect(tester.getRect(card).bottom - tester.getRect(menu).bottom, Space.sm);
+    expect(
+      tester.getSize(menu).shortestSide,
+      greaterThanOrEqualTo(Space.touch),
+    );
+    expect(tester.getCenter(status).dy, tester.getCenter(menu).dy);
     expect(tester.widget<Text>(description).style!.fontWeight, FontWeight.w400);
 
-    for (final name in ['Quick Sleep', 'Evening Wind Down']) {
+    for (final (name, timeRange) in [
+      ('Quick Sleep', '10:00 PM – 7:00 AM'),
+      ('Evening Wind Down', '7:30 PM – 9:30 PM'),
+    ]) {
       final label = find.text(name);
       await reveal(tester, label);
-      final preset = find.ancestor(of: label, matching: find.byType(PresetRow));
       final target = inkFor(label);
+      final times = find.descendant(of: target, matching: find.text(timeRange));
       checkArrow(target, Icons.chevron_right);
-      if (name == 'Quick Sleep') {
-        expect(
-          find.descendant(
-            of: preset,
-            matching: find.text('Edit saved schedule'),
-          ),
-          findsOneWidget,
-        );
-      }
+      expect(
+        find.ancestor(of: target, matching: find.byType(PresetRow)),
+        findsOneWidget,
+      );
+      expect(
+        tester.getRect(times).top - tester.getRect(label).bottom,
+        Space.xs,
+      );
+      expect(
+        tester.getRect(target).bottom - tester.getRect(times).bottom,
+        Space.row,
+      );
+      expect(tester.getSize(target).height, greaterThanOrEqualTo(Space.touch));
+      expect(find.text('Edit saved schedule'), findsNothing);
     }
 
     await tester.tap(find.text('Settings'));
@@ -145,6 +182,19 @@ void main() {
 
     final header = find.text('Advanced');
     await reveal(tester, header);
+    final more = find.text('More settings');
+    final notifications = find.ancestor(
+      of: find.text('Schedule notifications').first,
+      matching: find.byType(Panel),
+    );
+    expect(
+      tester.getRect(more).top - tester.getRect(notifications).bottom,
+      Space.section,
+    );
+    expect(
+      tester.getRect(inkFor(header)).top - tester.getRect(more).bottom,
+      Space.row,
+    );
     checkArrow(inkFor(header), Icons.expand_more);
     await tester.tap(header);
     await tester.pumpAndSettle();
