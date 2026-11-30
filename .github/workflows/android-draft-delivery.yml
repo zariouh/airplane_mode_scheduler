@@ -12,11 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: fc93099b8b9dfdba90122c3dcf577548542e4ee5
+  SOURCE_COMMIT: 6aba4421981f51821a77a8e2091be89b2e673710
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.4.0'
-  ARM64_VERSION_CODE: '2006'
+  VERSION_NAME: '1.4.1'
+  ARM64_VERSION_CODE: '2007'
 
 jobs:
   build-and-deliver:
@@ -162,12 +162,12 @@ jobs:
           certificate=$(cat certificate.sha256)
           size=$(stat -c %s "$DELIVERY_NAME")
           {
-            printf '\n\n## %s ARM64 appearance test\n\n' "$VERSION_NAME"
+            printf '\n\n## %s ARM64 UX refinement test\n\n' "$VERSION_NAME"
             printf -- '- Asset: `%s`\n- Source: `%s`\n' "$DELIVERY_NAME" "$SOURCE_COMMIT"
             printf -- '- Package: `com.airplane.scheduler`, version `%s`, ARM64 version code `%s`\n' "$VERSION_NAME" "$ARM64_VERSION_CODE"
             printf -- '- Size: %s bytes\n- APK SHA-256: `%s`\n- Signing certificate SHA-256: `%s`\n' "$size" "$hash" "$certificate"
             printf '\nSigning profile: %s. Verify signer compatibility before an in-place update. Real-device verification is required.\n' "$SIGNING_PROFILE"
-            printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [Appearance and typography notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$SOURCE_COMMIT"
+            printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$SOURCE_COMMIT"
           } > delivery-notes.md
           jq --rawfile notes delivery-notes.md \
             '{name: "Development test builds — real-device verification required", body: ((.body // "") + $notes)}' \
