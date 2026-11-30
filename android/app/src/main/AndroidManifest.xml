@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application
         android:label="Airplane Mode Scheduler"
         android:name="${applicationName}"
@@ -34,6 +37,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <receiver android:name=".SessionActionReceiver" android:exported="false" />
+        <service android:name=".SessionObservationService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled interruption listener for the first 90 minutes of a confirmed airplane-mode schedule" />
+        </service>
 
         <!-- AlarmReceiver: fires when a scheduled alarm triggers -->
         <receiver

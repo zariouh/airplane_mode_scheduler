@@ -30,6 +30,12 @@ class SchedulerSnapshot {
       restorationFailed = data['restorationFailed'] == true,
       notifications = data['notifications'] == true,
       notificationsAllowed = data['notificationsAllowed'] == true,
+      sessionControls =
+          (data['sessionControls'] ?? data['notifications']) == true,
+      sessionNotificationsAllowed =
+          (data['sessionNotificationsAllowed'] ??
+              data['notificationsAllowed']) ==
+          true,
       operationReason = data['reason'] as String?;
 
   final List<Schedule> schedules;
@@ -52,6 +58,8 @@ class SchedulerSnapshot {
   final bool restorationFailed;
   final bool notifications;
   final bool notificationsAllowed;
+  final bool sessionControls;
+  final bool sessionNotificationsAllowed;
   final String? operationReason;
 
   Schedule? savedPreset(SchedulePreset preset) {

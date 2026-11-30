@@ -1,7 +1,7 @@
 name: airplane_mode_scheduler
 description: Schedule airplane mode on authorized rooted Android devices.
 publish_to: 'none'
-version: 1.5.2+11
+version: 1.6.0+12
 
 environment:
   sdk: ^3.11.0

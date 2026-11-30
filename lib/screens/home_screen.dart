@@ -109,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (snapshot.restorationFailed) ...[
           const SizedBox(height: Space.row),
           _recovery(snapshot),
-        ] else if (snapshot.transitionPending ||
+        ] else if (snapshot.overrideReason == 'recovery' ||
             snapshot.commandPhase == 'uncertain' ||
             snapshot.commandPhase == 'stalled') ...[
           const SizedBox(height: Space.sm),

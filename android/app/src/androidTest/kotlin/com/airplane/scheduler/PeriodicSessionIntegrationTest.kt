@@ -1,0 +1,84 @@
+package com.airplane.scheduler
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.time.Clock
+import java.time.ZonedDateTime
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Cold receiver entry on a fresh emulator, already beyond the observation cutoff. */
+@RunWith(AndroidJUnit4::class)
+class PeriodicSessionIntegrationTest {
+    @Test fun delayedMaintenanceDismissalAndExpiredWork() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("periodicFixture") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
+        val db = DatabaseHelper(context)
+        require(db.schedules().isEmpty())
+        require(Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 0)
+        val now = ZonedDateTime.now()
+        fun time(t: ZonedDateTime) = """{"hour":${t.hour},"minute":${t.minute}}"""
+        val id = db.save(SchedulePreset.WIND_DOWN.defaults() + mapOf("enableTime" to time(now.minusHours(5)),
+            "disableTime" to time(now.plusHours(5))), now.toInstant())
+        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(db.schedules().mapNotNull(DatabaseHelper::parseRule))
+        val monitor = SessionMonitor(context, prefs) {}
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        fun notice() = manager.activeNotifications.find { it.id == SessionMonitor.SESSION_NOTICE }?.notification
+        fun trace() = prefs.getString("boundedDiagnosticTrace", "")!!
+        fun until(check: () -> Boolean) {
+            val deadline = SystemClock.elapsedRealtime() + 8000
+            while (!check()) {
+                check(SystemClock.elapsedRealtime() < deadline) { trace() }
+                SystemClock.sleep(80)
+            }
+        }
+        fun send(at: Long) {
+            val uri = Uri.Builder().scheme("scheduler-session").authority(context.packageName)
+                .appendPath("periodic-fixture").appendPath(at.toString()).build()
+            PendingIntent.getBroadcast(context, 0, Intent(context, SessionActionReceiver::class.java)
+                .setAction(SessionMonitor.CHECK).setData(uri), PendingIntent.FLAG_IMMUTABLE).send()
+        }
+        try {
+            monitor.confirmed("periodic-fixture", plan, now.toInstant())
+            val at = SystemClock.elapsedRealtime() - 500
+            val w = JSONObject(prefs.getString("observationWindow", null)!!).put("periodic", true)
+                .put("cutoff", at - PERIOD_MS).put("next", at)
+            check(prefs.edit().putString("observationWindow", w.toString()).putBoolean("owned", true)
+                .putBoolean("rootAllowed", true).putBoolean("observed", true).putBoolean("sessionControls", true)
+                .putString("monitorAlarmId", "periodic-fixture").putLong("monitorAlarmAt", at).commit())
+            send(at)
+            until { notice()?.actions?.size == 1 }
+            assertEquals(at + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
+            val atRead = prefs.getLong("sessionReadAt", 0)
+            assertTrue(atRead >= now.toInstant().toEpochMilli())
+            assertTrue(prefs.getBoolean("owned", false))
+            assertFalse(trace().contains("Observer registered=true"))
+            assertFalse(trace().contains("Observer service entry"))
+            val paused = requireNotNull(notice())
+            paused.deleteIntent.send()
+            until { JSONObject(prefs.getString("observationWindow", null)!!).optBoolean("dismissed") && notice() == null }
+            send(at)
+            assertEquals(requireNotNull(plan.nextOff).toEpochMilli(), prefs.getLong("manualUntil", 0))
+            db.delete(id)
+            send(at + PERIOD_MS)
+            until { !prefs.contains("observationWindow") && !prefs.contains("monitorAlarmId") }
+            assertEquals(atRead, prefs.getLong("sessionReadAt", 0))
+            assertFalse(trace().contains("root completion"))
+            assertNull(notice())
+        } finally {
+            db.delete(id)
+            db.close()
+        }
+    }
+}

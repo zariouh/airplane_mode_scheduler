@@ -42,24 +42,94 @@ internal class SchedulerRuntime private constructor(private val context: Context
     // Installed and invoked on Android's main thread.
     var listener: ((Map<String, Any?>) -> Unit)? = null
 
+    private val monitor = SessionMonitor(context, prefs, diagnostics::add)
+    private var foreground = false
+    private var observerService: SessionObservationService? = null
+    private var listening = false
+    private val observationQueued = AtomicBoolean()
     private val radioObserver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val received = Instant.now()
-            val hint = intent.getBooleanExtra("state", false).takeIf { intent.hasExtra("state") }
-            enqueue("airplane broadcast") {
-                diagnostics.add("Broadcast received=$received hint=$hint readback=${mode.observe()} (hint does not identify sender)")
-                reconcile("airplane broadcast")
-            }
+            if (intent.action != Intent.ACTION_AIRPLANE_MODE_CHANGED || !observationQueued.compareAndSet(false, true)) return
+            // A burst of broadcasts needs one current setting read. The worker checks
+            // eligibility again, including when this short coalescing delay spans cutoff.
+            main.postDelayed({
+                enqueue("airplane event", safetyRecovery = false) {
+                    observationQueued.set(false)
+                    observeSession("airplane event")
+                }
+            }, 120)
         }
     }
 
-    init {
-        val filter = IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED)
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(radioObserver, filter, Context.RECEIVER_EXPORTED)
-        else {
-            @Suppress("DEPRECATION")
-            context.registerReceiver(radioObserver, filter)
+    fun visible(value: Boolean) = enqueue("activity visibility", safetyRecovery = false) {
+        foreground = value
+        configureObserver()
+        emptyMap()
+    }
+
+    fun observerNotice() = monitor.serviceNotice()
+
+    fun serviceDenied() = enqueue("observer promotion", safetyRecovery = false) {
+        monitor.serviceDenied()
+        configureObserver()
+        emptyMap()
+    }
+
+    fun serviceChanged(service: SessionObservationService, entered: Boolean, since: Long) = enqueue("observer service", safetyRecovery = false) {
+        if (entered) {
+            observerService = service
+            diagnostics.add("Observer service entry elapsed=$since")
+            val authorized = monitor.serviceEntered()
+            configureObserver()
+            observeSession("service entry")
+            if (!authorized || !monitor.continuous()) service.stopSelf()
+        } else {
+            if (observerService === service) observerService = null
+            diagnostics.add("Observer service exit durationMs=${SystemClock.elapsedRealtime() - since}")
+            configureObserver()
         }
+        emptyMap()
+    }
+
+    private fun configureObserver() {
+        val needed = foreground || observerService != null && monitor.continuous()
+        if (needed == listening) return
+        if (needed) {
+            val filter = IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+            if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(radioObserver, filter, Context.RECEIVER_EXPORTED)
+            else {
+                @Suppress("DEPRECATION")
+                context.registerReceiver(radioObserver, filter)
+            }
+        } else context.unregisterReceiver(radioObserver)
+        listening = needed
+        diagnostics.add("Observer registered=$needed foreground=$foreground")
+    }
+
+    private fun observeSession(source: String): Map<String, Any?> {
+        val now = Instant.now()
+        val cutoff = monitor.advance(now)
+        val scheduled = source == "maintenance"
+        val due = scheduled && monitor.due()
+        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
+        val established = monitor.window?.continues(plan, now) == true
+        var state = loadSession()
+        val sample = foreground || established && monitor.enabled() &&
+            (cutoff || due || monitor.continuous() && observerService != null)
+        if (sample) {
+            val observed = mode.observe()
+            monitor.sampled(now, observed, source)
+            val paused = state.observeInterruption(observed, plan, established)
+            if (paused != state) saveSession(paused)
+            state = paused
+            monitor.update(state, plan, now, source, observed)
+            configureObserver()
+            if (foreground) return reconcile("observed setting", observation = Operation(Outcome.SUCCESS, observed = observed))
+        } else {
+            monitor.update(state, plan, now, source, state.observed)
+            configureObserver()
+        }
+        return emptyMap()
     }
 
     fun call(method: String, args: Map<*, *>, result: (Map<String, Any?>) -> Unit) {
@@ -93,15 +163,17 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "recoverConnectivity" -> manual(false, recover = true)
                 "keepAirplaneOn" -> manual(true, takeOver = true)
                 "resumeAutomation" -> reconcile("user resumed automation", resume = true)
-                "diagnosticReport" -> mapOf("report" to diagnostics.report(loadSession(), mode.observe()))
+                "diagnosticReport" -> mapOf("report" to (diagnostics.report(loadSession(), mode.observe()) + "\nProcess setting reads=${mode.reads.get()} root switching jobs=${mode.jobs.get()}; observation wake locks=0; last monitor read=${time("sessionReadAt")} setting=${prefs.getString("sessionReadValue", "unknown")}\n${monitor.report()}"))
                 "history" -> mapOf("entries" to db.history())
                 "clearHistory" -> {
                     db.clearHistory()
                     mapOf("entries" to emptyList<Any>())
                 }
-                "notifications" -> {
-                    check(prefs.edit().putBoolean("notifications", args["enabled"] == true).commit())
-                    reconcile("foreground")
+                "notifications", "sessionControls" -> {
+                    val edit = prefs.edit()
+                    if (!prefs.contains("sessionControls")) edit.putBoolean("sessionControls", monitor.controls())
+                    check(edit.putBoolean(method, args["enabled"] == true).commit())
+                    reconcile("notification preferences", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
                 }
                 else -> error("Unknown scheduler operation")
             }
@@ -168,7 +240,24 @@ internal class SchedulerRuntime private constructor(private val context: Context
             try {
                 if (userManager.isUserUnlocked) {
                     val source = intent.action
-                    if (source == AlarmScheduler.ACTION) dispatchAlarm(intent, deliveredAt)
+                    if (source in setOf(SessionMonitor.CHECK, SessionMonitor.RESUME, SessionMonitor.DISMISS)) {
+                        val path = intent.data?.pathSegments.orEmpty()
+                        if (intent.data?.authority != context.packageName || path.size != 2) return@execute
+                        when (source) {
+                            SessionMonitor.CHECK -> if (monitor.validDelivery(path[0], path[1])) {
+                                diagnostics.add("Observation alarm delivered expectedElapsed=${path[1]} actualElapsed=$entry")
+                                observeSession("maintenance")
+                            }
+                            SessionMonitor.DISMISS -> monitor.dismiss(path[0], path[1])
+                            SessionMonitor.RESUME -> {
+                                val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)!!
+                                if (!keyguard.isDeviceLocked && monitor.enabled() && monitor.window?.id == path[0] &&
+                                    monitor.window?.interruption == path[1]) {
+                                    reconcile("notification resume", resume = true, guard = path)
+                                } else diagnostics.add("Resume rejected: stale, disabled or device locked")
+                            }
+                        }
+                    } else if (source == AlarmScheduler.ACTION) dispatchAlarm(intent, deliveredAt)
                     else {
                         initializedAlarms = false
                         alarms.invalidateRecovery()
@@ -180,7 +269,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "Scheduler broadcast failed", error)
-                recoverFromStorageError()
+                if (intent.component?.className != SessionActionReceiver::class.java.name) recoverFromStorageError()
             } finally {
                 main.removeCallbacks(deadline)
                 finish(false)
@@ -231,7 +320,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         reconcile("alarm", event)
     }
 
-    private fun reconcile(source: String, event: AlarmEvent? = null, resume: Boolean = false): Map<String, Any?> {
+    private fun reconcile(source: String, event: AlarmEvent? = null, resume: Boolean = false, guard: List<String>? = null,
+        observation: Operation? = null): Map<String, Any?> {
         val rows = db.schedules()
         val rules = rules(rows)
         val planner = SchedulePlanner(Clock.systemDefaultZone())
@@ -274,7 +364,21 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val rebase = source in setOf("schedule edit", "schedule edit recovery",
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
         var outcome: Operation? = null
-        val current = SchedulerEngine(port(source, event) { result ->
+        if (guard != null) {
+            val sample = mode.observe()
+            val checkAt = Instant.now()
+            val permitted = monitor.window?.accepts(guard[0], guard[1], state, plan, checkAt) == true &&
+                ready && !context.getSystemService(android.app.KeyguardManager::class.java)!!.isDeviceLocked && !mode.busy() && sample != null && plan.nextOff?.isAfter(checkAt) == true
+            if (!permitted || sample == false && !port(source, null).armRestoration(plan.nextOff)) {
+                diagnostics.add("Resume rejected: session, readiness, command fence or restoration deadline")
+                if (monitor.window?.accepts(guard[0], guard[1], state, plan, checkAt) == true) {
+                    monitor.actionUnavailable(state, sample)
+                }
+                return emptyMap()
+            }
+            diagnostics.add("Resume accepted session=${guard[0]}")
+        }
+        val current = if (observation != null) state.copy(observed = observation.observed) else SchedulerEngine(port(source, event) { result ->
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         }).reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resume)
@@ -282,6 +386,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
             diagnostics.add("Reconcile source=$source desired=${plan.active.isNotEmpty()} setting=${current.observed} " +
                 "owned=${current.owned} pause=${current.overrideReason} until=${current.manualUntil} restore=${plan.nextOff}")
         }
+        runCatching {
+            monitor.update(current, plan, now, source, current.observed)
+            configureObserver()
+        }.onFailure { diagnostics.add("Observation configuration failed type=${it.javaClass.simpleName}") }
         scheduleSettlement(current.command)
         if (event != null && outcome == null && !mode.busy() && current.command?.waiting != true) {
             val result = when {
@@ -331,6 +439,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "commandTarget" to current.command?.target,
             "notifications" to prefs.getBoolean("notifications", false),
             "notificationsAllowed" to notificationsAllowed(),
+            "sessionControls" to monitor.controls(),
+            "sessionNotificationsAllowed" to monitor.allowed(),
             "reason" to operation?.reason,
             "outcome" to when {
                 statuses.values.any { it == "failed" } -> if (keys.isEmpty()) "failed" else "partial"
@@ -347,9 +457,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun manual(enable: Boolean, takeOver: Boolean = false, recover: Boolean = false): Map<String, Any?> {
         val now = Instant.now()
         val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
-        val (_, operation) = SchedulerEngine(port("manual", null))
+        val (after, operation) = SchedulerEngine(port("manual", null))
             .manual(loadSession(), plan, now, enable, takeOver, recover)
         diagnostics.add("Manual action target=$enable handover=$takeOver recovery=$recover result=${operation.outcome}")
+        if ((recover || takeOver) && (operation.outcome == Outcome.SUCCESS ||
+                after.command?.purpose == CommandPurpose.RESTORE && operation.pending)) {
+            monitor.end("explicit recovery or handover")
+        }
         return reconcile("manual") + ("operation" to operation.wire())
     }
 
@@ -479,6 +593,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     private fun notify(enable: Boolean, operation: Operation) {
         if (!prefs.getBoolean("notifications", false) || !notificationsAllowed()) return
+        if (monitor.enabled() && monitor.window != null && (monitor.window?.interruption != null || enable && operation.outcome == Outcome.SUCCESS)) return
         val channel = "airplane_execution"
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) {
@@ -487,8 +602,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         } else Notification.Builder(context)
         val success = operation.outcome == Outcome.SUCCESS
         val title = when {
-            success && enable -> "Airplane mode is on"
-            success -> "Airplane mode is off"
+            success && enable -> "Airplane mode switched on"
+            success -> "Airplane mode switched off"
             enable -> "Couldn’t turn airplane mode on"
             else -> "Airplane mode needs attention"
         }
@@ -498,7 +613,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             else -> "Open the app to check airplane mode and your schedules."
         }
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        notifications.notify(if (success) 1 else 2, builder.setSmallIcon(R.drawable.ic_stat_airplane)
+        notifications.cancel(2)
+        notifications.notify(1, builder.setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle(title).setContentText(message)
             .setContentIntent(open).setAutoCancel(true).build())
     }
@@ -521,6 +637,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
     }
 
     private fun saveSession(state: SessionState) {
+        val confirmed = state.command
+        val establish = confirmed?.purpose == CommandPurpose.SCHEDULE_START && confirmed.phase == CommandPhase.SETTLING &&
+            state.observed == true && prefs.getString("commandId", null) == confirmed.id &&
+            prefs.getString("commandPhase", null) in setOf("RUNNING", "STALLED")
         val edit = prefs.edit().putBoolean("owned", state.owned).putBoolean("pendingOn", state.pendingOn)
             .putInt("retryCount", state.retryCount)
         if (state.observed == null) edit.remove("observed") else edit.putBoolean("observed", state.observed)
@@ -534,6 +654,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
             .putBoolean("commandTarget", command?.target == true)
             .putLong("commandAt", command?.startedAt?.toEpochMilli() ?: 0)
         check(edit.commit()) { "Could not save connectivity ownership" }
+        if (establish) runCatching {
+            val at = confirmed.startedAt // finish() sets this to actual confirmed completion.
+            val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), at)
+            monitor.confirmed(confirmed.id, plan, at)
+        }.onFailure { diagnostics.add("Could not persist observation start type=${it.javaClass.simpleName}") }
     }
 
     private fun time(key: String) = prefs.getLong(key, 0).takeIf { it != 0L }?.let(Instant::ofEpochMilli)
@@ -558,7 +683,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun rules(rows: List<Map<String, Any?>>) = rows.filter { it["isEnabled"] == 1L }
         .mapNotNull(DatabaseHelper::parseRule)
 
-    private fun enqueue(source: String, result: ((Map<String, Any?>) -> Unit)? = null, action: () -> Map<String, Any?>) {
+    private fun enqueue(source: String, result: ((Map<String, Any?>) -> Unit)? = null, safetyRecovery: Boolean = true, action: () -> Map<String, Any?>) {
         worker.execute {
             val response = try {
                 if (userManager.isUserUnlocked) action()
@@ -567,7 +692,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 mapOf("outcome" to "failed", "error" to (error.message ?: "Invalid schedule"))
             } catch (error: Exception) {
                 Log.e(TAG, "Scheduler operation failed: $source", error)
-                recoverFromStorageError()
+                if (safetyRecovery) recoverFromStorageError()
                 mapOf("outcome" to "failed", "error" to "Scheduler storage or Android service unavailable")
             }
             if (result != null) main.post { result(response) }

@@ -62,10 +62,22 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.5.2+11` (ARM64 split version code `2011`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.6.0+12` (ARM64 split version code `2012`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
 Debug builds use Android’s debug signing configuration. Release signing uses a local, ignored `android/key.properties` with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Release builds without those settings are unsigned. Use the real distribution key through authorized secret handling. Keep keys and credentials out of Git.
 
 [Quick start](QUICK_START.md) · [Architecture, verification and device checklist](PROJECT_SUMMARY.md) · [MIT license](LICENSE)
+
+### Interruption notifications
+
+In **Settings → Notifications**, enable **Session controls** to receive a native **Resume automation** action for an interrupted, previously confirmed scheduled session. Schedule-result announcements have their own switch. Android notification access and channel settings also apply. Dismissing a pause leaves the schedule paused. Resume from Home remains available.
+
+After successful automatic ON, an opted-in listener watches airplane-mode broadcasts for up to 90 minutes of elapsed time, including device sleep. A visible special-use foreground service supports the receiver while it is needed. An interruption stops the service early. Resuming, reopening the app and overlapping schedules share the original budget. One elapsed-time wakeup handles cutoff and service cleanup. Android may delay delivery while idle. Every callback checks the deadline before observing. A foreground activity can independently observe updates while visible.
+
+After cutoff, a single inexact, non-wakeup alarm checks the local Android setting approximately every two hours. The first check is due two hours after cutoff. A delayed check takes one sample and advances to the next future slot. Reboot or a denied background service start falls back to periodic observation. No monitoring wake lock, network check or root read is needed. An OFF followed by ON between samples can go unseen. A pause records detection time. Scheduled OFF, its restoration alarm, completion and retries keep their own deadlines.
+
+The native action validates the session and pause, checks device unlock, scheduling access and command state, and protects the end alarm before requesting ON. The session-control channel requests a silent acknowledgement. Android controls banner presentation. Backgrounding or removing the UI from Recents leaves eligible native work available. After process death, remaining work uses the persisted session. Android force-stop prevents background execution until the user reopens the app.
+
+For device acceptance, schedule a short session, leave the app, turn airplane mode off in Quick Settings, then use Resume from the shade and verify the original OFF time. Repeat with dismissal, screen lock, and an overnight session crossing the cutoff. **Settings → More settings → Advanced → Copy diagnostic report** includes bounded observer, alarm, service, command and notification evidence. Use a device battery trace for energy comparisons.

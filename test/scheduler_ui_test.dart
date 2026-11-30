@@ -739,11 +739,28 @@ void main() {
     expect(find.text('Turning airplane mode on…'), findsOneWidget);
     expect(find.text('Scheduling paused'), findsNothing);
     expect(find.text('Airplane mode needs attention'), findsNothing);
-    await reveal(tester, find.text(systemAirplaneSettingsLabel));
-    await tester.tap(find.text(systemAirplaneSettingsLabel));
-    await tester.pumpAndSettle();
-    expect(service.opened, ['airplaneSettings']);
+    expect(find.text(systemAirplaneSettingsLabel), findsNothing);
   });
+
+  testWidgets(
+    'ordinary OFF confirmation keeps the troubleshooting shortcut hidden',
+    (tester) async {
+      await openApp(
+        tester,
+        FakeService({
+          ...snapshotData,
+          'root': 'authorized',
+          'exact': true,
+          'observed': false,
+          'transitionPending': true,
+          'commandPhase': 'settling',
+          'commandTarget': false,
+        }),
+      );
+      expect(find.text('Checking airplane mode…'), findsOneWidget);
+      expect(find.text(systemAirplaneSettingsLabel), findsNothing);
+    },
+  );
   testWidgets('narrow, large-text schedules keep wrapped details aligned', (
     tester,
   ) async {

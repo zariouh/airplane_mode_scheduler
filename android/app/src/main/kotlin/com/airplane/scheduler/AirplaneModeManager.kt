@@ -55,7 +55,11 @@ internal class AirplaneModeManager(private val context: Context) {
 
     fun finishControl() { controlRunning = false }
 
+    val reads = java.util.concurrent.atomic.AtomicLong()
+    val jobs = java.util.concurrent.atomic.AtomicLong()
+
     fun observe(): Boolean? = runCatching {
+        reads.incrementAndGet()
         Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1
     }.getOrNull()
 
@@ -196,6 +200,7 @@ internal class AirplaneModeManager(private val context: Context) {
 
     private fun job(shell: Shell, run: CommandRun, stage: String, command: String, trace: (String) -> Unit): Shell.Result {
         check(!run.expired)
+        jobs.incrementAndGet()
         val start = SystemClock.elapsedRealtime()
         trace("$stage start")
         // Emit the child exit before libsu finishes collecting the job. Only

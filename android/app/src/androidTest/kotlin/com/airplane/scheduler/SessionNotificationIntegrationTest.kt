@@ -1,0 +1,118 @@
+package com.airplane.scheduler
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.time.Clock
+import java.time.ZonedDateTime
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Explicitly opt in on a fresh emulator. Seed a confirmed session near cutoff, then use
+ * real Android broadcasts, service, alarms, notification manager and immutable action. */
+@RunWith(AndroidJUnit4::class)
+class SessionNotificationIntegrationTest {
+    @Test fun backgroundInterruptionCutoffAndGuardedAction() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("sessionFixture") == "true")
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
+        val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
+        val db = DatabaseHelper(context)
+        require(db.schedules().isEmpty()) { "Session fixture requires a fresh emulator" }
+        val ui = instrument.uiAutomation
+        fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        fun notice(id: Int) = manager.activeNotifications.firstOrNull { it.id == id }?.notification
+        fun waitFor(label: String, check: () -> Boolean) {
+            val until = SystemClock.elapsedRealtime() + 25_000
+            while (!check()) {
+                if (SystemClock.elapsedRealtime() >= until) error("Timed out: $label; ${prefs.getString("boundedDiagnosticTrace", "")}")
+                SystemClock.sleep(150)
+            }
+        }
+        val now = ZonedDateTime.now()
+        fun time(t: ZonedDateTime) = """{"hour":${t.hour},"minute":${t.minute}}"""
+        val id = db.save(SchedulePreset.WIND_DOWN.defaults() + mapOf("enableTime" to time(now.minusHours(2)),
+            "disableTime" to time(now.plusHours(5))), now.toInstant())
+        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(db.schedules().mapNotNull(DatabaseHelper::parseRule))
+        val until = requireNotNull(plan.nextOff).toEpochMilli()
+        val monitor = SessionMonitor(context, prefs) {}
+        val settingBefore = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0)
+        try {
+            shell("cmd connectivity airplane-mode enable")
+            waitFor("Android ON") { Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1 }
+            monitor.confirmed("fixture", plan, now.toInstant())
+            val cutoff = SystemClock.elapsedRealtime() + 16_000L
+            val window = JSONObject(prefs.getString("observationWindow", null)!!).put("cutoff", cutoff)
+                .put("at", System.currentTimeMillis() - CONTINUOUS_MS + 16_000L).put("next", cutoff + PERIOD_MS)
+            check(prefs.edit().putString("observationWindow", window.toString()).putBoolean("owned", true)
+                .putBoolean("observed", true).putBoolean("rootAllowed", true).putBoolean("sessionControls", true).commit())
+            val runtime = SchedulerRuntime.get(context)
+            fun call(method: String): Map<String, Any?> {
+                val future = CompletableFuture<Map<String, Any?>>()
+                runtime.call(method, emptyMap<String, Any>()) { future.complete(it) }
+                return future.get(8, TimeUnit.SECONDS)
+            }
+            call("snapshot")
+            waitFor("service and background receiver") { notice(SessionMonitor.SERVICE_NOTICE) != null &&
+                prefs.getString("boundedDiagnosticTrace", "")!!.contains("registered=true foreground=false") }
+            shell("cmd connectivity airplane-mode disable")
+            waitFor("native Resume action") { notice(SessionMonitor.SESSION_NOTICE)?.actions?.size == 1 }
+            val paused = requireNotNull(notice(SessionMonitor.SESSION_NOTICE))
+            assertEquals("Scheduling paused", paused.extras.getCharSequence(Notification.EXTRA_TITLE))
+            val action = paused.actions.single()
+            assertEquals("Resume automation", action.title)
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertTrue(action.isAuthenticationRequired)
+                assertTrue(action.actionIntent.isImmutable)
+            }
+            assertEquals(until, prefs.getLong("manualUntil", 0))
+            val alarms = requireNotNull(context.getSystemService(AlarmManager::class.java))
+            assertEquals(until, alarms.nextAlarmClock.triggerTime)
+            shell("cmd statusbar expand-notifications")
+            SystemClock.sleep(1200)
+            val dir = requireNotNull(context.getExternalFilesDir(null))
+            val shot = requireNotNull(ui.takeScreenshot())
+            File(dir, "native-session.png").outputStream().use { assertTrue(shot.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            shot.recycle()
+            shell("cmd statusbar collapse")
+            waitFor("cutoff and service cleanup") {
+                JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
+                    notice(SessionMonitor.SERVICE_NOTICE) == null
+            }
+            assertEquals(cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
+            assertNotNull(notice(SessionMonitor.SESSION_NOTICE))
+            // Already ON at action execution. Resume re-evaluates without another root write.
+            shell("cmd connectivity airplane-mode enable")
+            action.actionIntent.send()
+            waitFor("native resume") { prefs.getLong("manualUntil", 0) == 0L &&
+                notice(SessionMonitor.SESSION_NOTICE)?.extras?.getCharSequence(Notification.EXTRA_TITLE) == "Scheduling resumed" }
+            action.actionIntent.send()
+            waitFor("stale repeat rejected") { prefs.getString("boundedDiagnosticTrace", "")!!.contains("Resume rejected") }
+            assertEquals(until, alarms.nextAlarmClock.triggerTime)
+            assertNull(notice(SessionMonitor.SERVICE_NOTICE))
+            val report = call("diagnosticReport")["report"] as String
+            assertTrue(report.contains("root switching jobs=0"))
+            File(dir, "session-evidence.txt").writeText("API ${Build.VERSION.SDK_INT} disposable emulator, seeded confirmed session.\n$report\n")
+        } finally {
+            shell("cmd statusbar collapse")
+            shell("cmd connectivity airplane-mode " + if (settingBefore == 1) "enable" else "disable")
+            db.delete(id)
+            db.close()
+        }
+    }
+}

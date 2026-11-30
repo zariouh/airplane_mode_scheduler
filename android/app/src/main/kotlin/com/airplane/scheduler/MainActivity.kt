@@ -11,6 +11,16 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onStart() {
+        super.onStart()
+        SchedulerRuntime.get(this).visible(true)
+    }
+
+    override fun onStop() {
+        SchedulerRuntime.get(this).visible(false)
+        super.onStop()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val scheduler = SchedulerRuntime.get(this)
@@ -35,6 +45,14 @@ class MainActivity : FlutterActivity() {
                     "exactAlarmSettings" -> if (Build.VERSION.SDK_INT >= 31) {
                         open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"), result)
                     } else result.success(null)
+                    "notificationSettings" -> {
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            startActivity(intent)
+                            result.success(null)
+                        } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
+                    }
                     "requestNotifications" -> {
                         if (Build.VERSION.SDK_INT >= 33) {
                             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
