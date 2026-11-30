@@ -69,6 +69,35 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the preset warning stays above confirmation at 320 dp and enlarged text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 680);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await openApp(tester, FakeService());
+      final evening = find.text('Evening Wind Down');
+      await reveal(tester, evening);
+      await tester.tap(evening);
+      await tester.pumpAndSettle();
+      final warning = find.textContaining(
+        'Airplane mode may turn on right away',
+      );
+      final confirm = find.widgetWithText(FilledButton, 'Add schedule');
+      expect(warning.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(warning).dy,
+        lessThan(tester.getTopLeft(confirm).dy),
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    },
+  );
+
   for (final palette in Palette.values) {
     for (final brightness in Brightness.values) {
       testWidgets(

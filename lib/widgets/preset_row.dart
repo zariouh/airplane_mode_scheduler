@@ -66,7 +66,30 @@ class PresetPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final window = _PresetWindow(preset, saved);
     final enabling = saved != null;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     return AlertDialog(
+      insetPadding: narrow
+          ? const EdgeInsets.symmetric(
+              horizontal: Space.panel,
+              vertical: Space.section,
+            )
+          : null,
+      titlePadding: narrow
+          ? const EdgeInsets.fromLTRB(
+              Space.panel,
+              Space.section,
+              Space.panel,
+              0,
+            )
+          : null,
+      contentPadding: narrow
+          ? const EdgeInsets.fromLTRB(
+              Space.panel,
+              Space.row,
+              Space.panel,
+              Space.panel,
+            )
+          : null,
       scrollable: true,
       title: Text('${enabling ? 'Enable' : 'Add'} ${preset.label}?'),
       content: Column(
