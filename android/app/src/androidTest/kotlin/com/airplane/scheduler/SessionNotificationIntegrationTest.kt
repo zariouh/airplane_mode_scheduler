@@ -109,7 +109,10 @@ class SessionNotificationIntegrationTest {
                 JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
                     notice(SessionMonitor.SERVICE_NOTICE) == null && !monitoringService()
             }
-            assertEquals(cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
+            // The phase is committed before the final sample and AlarmManager handoff.
+            // Queue behind the receiver on the real worker, then inspect the finished handoff.
+            val handoff = call("diagnosticReport")["report"] as String
+            assertEquals(handoff, cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
             assertNotNull(notice(SessionMonitor.SESSION_NOTICE))
             // Exercise the receiver-side lock guard independently of SystemUI's action flag.
             val pin = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
@@ -137,6 +140,9 @@ class SessionNotificationIntegrationTest {
             waitFor("unlocked test device") { !lock.isDeviceLocked }
             // Already ON at action execution. Resume re-evaluates without another root write.
             shell("cmd connectivity airplane-mode enable")
+            waitFor("already-ON action precondition") {
+                Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1
+            }
             action.actionIntent.send()
             waitFor("native resume") { prefs.getLong("manualUntil", 0) == 0L &&
                 notice(SessionMonitor.SESSION_NOTICE)?.extras?.getCharSequence(Notification.EXTRA_TITLE) == "Scheduling resumed" }

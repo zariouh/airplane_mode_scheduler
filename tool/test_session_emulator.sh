@@ -33,6 +33,9 @@ cleanup() {
     if (( result )); then
         "$adb" devices -l
         grep -Ei 'warning|error|fatal|boot completed|disk space' "$log" | tail -30 || true
+        # Only the bounded diagnostic trace from the disposable fixture, never shell or key material.
+        "$adb" exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml 2>/dev/null | \
+            python3 -c 'import sys, xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext(".//string[@name=\"boundedDiagnosticTrace\"]", ""))' || true
         df -h "$ANDROID_AVD_HOME"
     fi
     kill "$pid" 2>/dev/null || true
