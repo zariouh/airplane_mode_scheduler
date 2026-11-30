@@ -35,7 +35,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var samples = 0
     private var displayed = prefs.getString("sessionNotice", null)
 
-    fun controls() = prefs.getBoolean("sessionControls", prefs.getBoolean("notifications", false))
+    fun controls() = prefs.getBoolean("sessionControls", prefs.getBoolean("notifications", false) &&
+        (Build.VERSION.SDK_INT < 26 || notifications.getNotificationChannel("airplane_execution")?.importance !=
+            NotificationManager.IMPORTANCE_NONE))
     fun allowed() = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
         notifications.getNotificationChannel(PAUSE_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
     fun enabled() = controls() && allowed()
@@ -284,9 +286,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         }
         val key = "${w.id}/${w.interruption}/$ready/$title/$message/${w.end}"
         if (key == displayed) return
+        val newInterruption = w.interruption != null && prefs.getString("lastNoticeInterruption", null) != w.interruption
         val b = builder(PAUSE_CHANNEL, "Session controls", NotificationManager.IMPORTANCE_HIGH)
             .setContentTitle(title).setContentText(message).setStyle(Notification.BigTextStyle().bigText(message))
-            .setShowWhen(false)
+            .setShowWhen(false).setOnlyAlertOnce(!newInterruption)
         w.interruption?.let { b.setDeleteIntent(pending(DISMISS, w.id, it)) }
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((w.end - System.currentTimeMillis()).coerceAtLeast(1))
         if (ready) {
@@ -301,7 +304,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         notifications.notify(SESSION_NOTICE, b.build())
         posts++
         displayed = key
-        prefs.edit().putString("sessionNotice", key).apply()
+        prefs.edit().putString("sessionNotice", key).putString("lastNoticeInterruption", w.interruption).apply()
         log("Session notification posted title=$title action=$ready")
     }
 

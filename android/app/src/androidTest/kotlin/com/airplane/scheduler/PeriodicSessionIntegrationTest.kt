@@ -22,7 +22,11 @@ import org.junit.runner.RunWith
 class PeriodicSessionIntegrationTest {
     @Test fun delayedMaintenanceDismissalAndExpiredWork() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("periodicFixture") == "true")
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        val context = instrument.targetContext
+        require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
+        fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            instrument.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
         val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
         val db = DatabaseHelper(context)
         require(db.schedules().isEmpty())
@@ -57,7 +61,16 @@ class PeriodicSessionIntegrationTest {
             check(prefs.edit().putString("observationWindow", w.toString()).putBoolean("owned", true)
                 .putBoolean("rootAllowed", true).putBoolean("observed", true).putBoolean("sessionControls", true)
                 .putString("monitorAlarmId", "periodic-fixture").putLong("monitorAlarmAt", at).commit())
+            // Delivery can be deferred. Check the policy on either side of actual forced idle.
+            shell("dumpsys battery unplug")
+            shell("input keyevent KEYCODE_SLEEP")
+            shell("cmd deviceidle force-idle")
+            assertEquals("IDLE", shell("cmd deviceidle get deep").trim())
             send(at)
+            SystemClock.sleep(500)
+            shell("cmd deviceidle unforce")
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
             until { notice()?.actions?.size == 1 }
             assertEquals(at + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
             val atRead = prefs.getLong("sessionReadAt", 0)
@@ -77,6 +90,8 @@ class PeriodicSessionIntegrationTest {
             assertFalse(trace().contains("root completion"))
             assertNull(notice())
         } finally {
+            shell("cmd deviceidle unforce")
+            shell("dumpsys battery reset")
             db.delete(id)
             db.close()
         }

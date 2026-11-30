@@ -35,6 +35,9 @@ class SessionNotificationIntegrationTest {
         require(db.schedules().isEmpty()) { "Session fixture requires a fresh emulator" }
         val ui = instrument.uiAutomation
         fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
+        require(Build.HARDWARE in setOf("ranchu", "goldfish")) { "Disposable emulator required" }
+        val lock = requireNotNull(context.getSystemService(android.app.KeyguardManager::class.java))
+        require(!lock.isDeviceSecure) { "Requires an emulator without an existing credential" }
         val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
         fun notice(id: Int) = manager.activeNotifications.firstOrNull { it.id == id }?.notification
         fun waitFor(label: String, check: () -> Boolean) {
@@ -96,13 +99,32 @@ class SessionNotificationIntegrationTest {
             }
             assertEquals(cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
             assertNotNull(notice(SessionMonitor.SESSION_NOTICE))
+            // Exercise the receiver-side lock guard independently of SystemUI's action flag.
+            val pin = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
+            try {
+                shell("locksettings set-pin $pin")
+                shell("settings put secure lock_screen_lock_after_timeout 0")
+                shell("input keyevent KEYCODE_SLEEP")
+                waitFor("secure lock") { lock.isDeviceLocked }
+                action.actionIntent.send()
+                waitFor("locked action rejected") { prefs.getString("boundedDiagnosticTrace", "")!!.contains("Resume rejected") }
+                assertEquals(until, prefs.getLong("manualUntil", 0))
+            } finally {
+                shell("locksettings clear --old $pin")
+                shell("input keyevent KEYCODE_WAKEUP")
+                shell("wm dismiss-keyguard")
+            }
+            waitFor("unlocked test device") { !lock.isDeviceLocked }
             // Already ON at action execution. Resume re-evaluates without another root write.
             shell("cmd connectivity airplane-mode enable")
             action.actionIntent.send()
             waitFor("native resume") { prefs.getLong("manualUntil", 0) == 0L &&
                 notice(SessionMonitor.SESSION_NOTICE)?.extras?.getCharSequence(Notification.EXTRA_TITLE) == "Scheduling resumed" }
+            val beforeRepeat = prefs.getString("boundedDiagnosticTrace", "")!!.lines().count { "Resume rejected" in it }
             action.actionIntent.send()
-            waitFor("stale repeat rejected") { prefs.getString("boundedDiagnosticTrace", "")!!.contains("Resume rejected") }
+            waitFor("stale repeat rejected") {
+                prefs.getString("boundedDiagnosticTrace", "")!!.lines().count { "Resume rejected" in it } > beforeRepeat
+            }
             assertEquals(until, alarms.nextAlarmClock.triggerTime)
             assertNull(notice(SessionMonitor.SERVICE_NOTICE))
             val report = call("diagnosticReport")["report"] as String
