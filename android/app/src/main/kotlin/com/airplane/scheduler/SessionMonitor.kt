@@ -33,6 +33,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var serviceRequested = false
     private var posts = 0
     private var samples = 0
+    private var resumeAlarm: Triple<String, String, Long>? = null
+    private var resumeAlarms = 0
+    private var resumeEvaluations = 0
     private var displayed = prefs.getString("sessionNotice", null)
 
     fun controls() = prefs.getBoolean("sessionControls", prefs.getBoolean("notifications", false) &&
@@ -41,9 +44,68 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun allowed() = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
         notifications.getNotificationChannel(PAUSE_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
     fun enabled() = controls() && allowed()
+    fun policy() = ResumePolicy.read(prefs.getString("interruptionPolicy", null))
+    fun delay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
+    fun monitoring() = enabled() || policy() != ResumePolicy.MANUAL
+    fun changePolicy(next: ResumePolicy, minutes: Int) {
+        if (next == policy() && minutes == delay()) return
+        check(prefs.edit().putString("interruptionPolicy", next.wire).putInt("interruptionDelay", minutes).commit())
+        cancelResume("settings changed")
+    }
+
+    fun cancelResume(reason: String) {
+        val w = window ?: return
+        if (w.resumeRequest != null) {
+            log("Auto-resume cancelled reason=$reason session=${w.id}")
+            save(w.copy(resumeRequest = null))
+        }
+        scheduleResume()
+    }
+
+    fun suppress(reason: String, handover: Boolean = false) {
+        val w = window ?: return
+        log("Auto-resume suppressed for session=${w.id} reason=$reason")
+        save(w.copy(stayPaused = true, resumeRequest = null,
+            interruption = w.interruption.takeUnless { handover }, eligible = w.eligible && !handover))
+        scheduleResume()
+    }
+
+    fun evaluation(periodic: Boolean): ResumeRequest? = window?.resumeRequest?.takeIf {
+        it.boot == boot && it.due(SystemClock.elapsedRealtime(), periodic)
+    }
+
+    fun canEvaluate(state: SessionState, plan: SchedulePlan, now: Instant): Boolean =
+        window?.canEvaluate(policy(), boot, state, plan, now) == true
+
+    fun evaluated(request: ResumeRequest, launched: Boolean, reason: String, finished: Boolean = false) {
+        val w = window?.takeIf { it.resumeRequest == request } ?: return
+        resumeEvaluations++
+        val elapsed = SystemClock.elapsedRealtime()
+        val next = if (launched || finished || request.policy == ResumePolicy.TIMED) null else
+            request.evaluated(elapsed).takeIf {
+                val at = it.next ?: maxOf(w.nextCheck, elapsed)
+                w.end - System.currentTimeMillis() >= MINIMUM_REMAINING + (at - elapsed)
+            }
+        log("Auto-resume evaluated session=${w.id} policy=${request.policy.wire} count=${minOf(3, request.evaluations + 1)} " +
+            "decision=$reason next=${next?.next} off=${Instant.ofEpochMilli(w.end)}")
+        save(w.copy(resumeRequest = next, autoAttempted = w.autoAttempted || launched))
+        scheduleResume()
+    }
+
+    fun resumeSnapshot(): Map<String, Any?> = mapOf(
+        "interruptionPolicy" to policy().wire, "interruptionDelay" to delay(),
+        "pauseSession" to window?.takeIf { it.interruption != null }?.id,
+        "pauseToken" to window?.interruption,
+        "autoResumePolicy" to window?.resumeRequest?.policy?.wire,
+        "autoResumeAt" to resumeTime(),
+    )
+
+    private fun resumeTime(): Long? = window?.resumeRequest?.next?.let {
+        System.currentTimeMillis() + (it - SystemClock.elapsedRealtime())
+    }
     fun continuous() = window?.let { !it.periodic && it.boot == boot && boot >= 0 &&
         SystemClock.elapsedRealtime() < it.cutoff && System.currentTimeMillis() < it.end &&
-        it.interruption == null && enabled() } == true
+        it.interruption == null && it.eligible && monitoring() } == true
 
     private fun save(value: ObservationWindow?) {
         if (value == window) return
@@ -51,7 +113,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             .put("boot", w.boot).put("cutoff", w.cutoff).put("periodic", w.periodic)
             .put("next", w.nextCheck).put("end", w.end).put("members", JSONArray(w.members.toList()))
             .put("pause", w.interruption).put("dismissed", w.dismissed).put("detected", w.detectedAt)
-            .put("sampled", w.sampledPeriodically).put("resumed", w.resumed) }
+            .put("sampled", w.sampledPeriodically).put("resumed", w.resumed)
+            .put("resumeRequest", w.resumeRequest?.encode()).put("autoAttempted", w.autoAttempted)
+            .put("stayPaused", w.stayPaused).put("eligible", w.eligible) }
         check(prefs.edit().putString(KEY, json?.toString()).commit())
         window = value
     }
@@ -61,11 +125,17 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         return ObservationWindow(j.getString("id"), j.getLong("at"), j.getInt("boot"), j.getLong("cutoff"),
             j.getBoolean("periodic"), j.getLong("next"), j.getLong("end"),
             (0 until ids.length()).map { ids.getString(it) }.toSet(), j.optString("pause").ifEmpty { null },
-            j.optBoolean("dismissed"), j.optLong("detected"), j.optBoolean("sampled"), j.optBoolean("resumed"))
+            j.optBoolean("dismissed"), j.optLong("detected"), j.optBoolean("sampled"), j.optBoolean("resumed"),
+            j.optJSONObject("resumeRequest")?.let { runCatching { ResumeRequest.read(it) }.getOrNull() },
+            j.optBoolean("autoAttempted"), j.optBoolean("stayPaused"), j.optBoolean("eligible", true))
     }
 
     fun confirmed(id: String, plan: SchedulePlan, now: Instant) {
-        if (plan.active.isEmpty() || plan.nextOff == null || window?.continues(plan, now) == true) return
+        if (plan.active.isEmpty() || plan.nextOff == null) return
+        window?.takeIf { it.continues(plan, now) }?.let {
+            save(it.copy(eligible = true))
+            return
+        }
         val w = ObservationWindow.start(id, now, SystemClock.elapsedRealtime(), boot, plan)
         save(w)
         if (enabled()) {
@@ -79,6 +149,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val old = window ?: return false
         val next = old.advance(SystemClock.elapsedRealtime(), now.toEpochMilli(), boot)
         save(next)
+        if (old.resumeRequest != null && next.resumeRequest == null) log("Auto-resume discarded after reboot or unknown boot count")
         if (!old.periodic && next.periodic) log("Observation cutoff session=${old.id} elapsed=${SystemClock.elapsedRealtime()} firstPeriodic=${next.nextCheck}")
         return !old.periodic && next.periodic
     }
@@ -98,32 +169,47 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             prefs.edit().remove("sessionNotice").apply()
         }
         val old = window
-        if (old != null && (!old.continues(plan, now, source == "schedule edit") ||
-                !state.owned && !state.interrupted() && !state.pendingOn)) {
+        if (old != null && !old.continues(plan, now, source == "schedule edit")) {
             log("Observation session ended id=${old.id} source=$source")
             save(null)
         }
-        if (advance(now) && enabled() && fresh) {
+        if (advance(now) && monitoring() && fresh) {
             // A normal scheduler entry can reach the cutoff before the cleanup alarm.
             // Its reconciled setting is already a fresh local read.
             sampled(now, setting, "cutoff during $source")
         }
         window?.let { current ->
             var next = current.copy(end = requireNotNull(plan.nextOff).toEpochMilli(), members = plan.active)
-            if (fresh && state.interrupted() && next.interruption == null && setting == false && state.retryCount == 0 &&
+            if (!state.owned && !state.interrupted() && !state.pendingOn) next = next.copy(eligible = false)
+            if (next.resumeRequest != null && (!next.eligible || next.end != current.end ||
+                    state.overrideReason == OverrideReason.RECOVERY || state.retryCount != 0 ||
+                    state.command?.phase in setOf(CommandPhase.STALLED, CommandPhase.UNCERTAIN) ||
+                    !hasResumeTime(plan.nextOff, now) || next.resumeRequest!!.policy != policy() || source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED))) {
+                log("Auto-resume cancelled after session change or recovery source=$source")
+                next = next.copy(resumeRequest = null)
+            }
+            if (next.eligible && fresh && state.interrupted() && next.interruption == null && setting == false && state.retryCount == 0 &&
                 state.command?.purpose != CommandPurpose.RESTORE &&
                 !state.pendingOn && (state.command == null || state.command.phase == CommandPhase.SETTLING)) {
-                next = next.copy(interruption = UUID.randomUUID().toString(), detectedAt = now.toEpochMilli(),
-                    sampledPeriodically = next.periodic, dismissed = false, resumed = false)
+                val token = UUID.randomUUID().toString()
+                val request = if (source != "interruption preferences" && !next.stayPaused && !next.autoAttempted && hasResumeTime(plan.nextOff,
+                        now.plusSeconds(delay().toLong() * 60))) {
+                    ResumeRequest.create(policy(), token, boot, SystemClock.elapsedRealtime(), delay())
+                } else null
+                next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
+                    sampledPeriodically = next.periodic, dismissed = false, resumed = false, resumeRequest = request)
+                if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff}")
                 log("Interruption detected at=$now source=$source periodic=${next.periodic}")
-            } else if (!state.interrupted() && !state.pendingOn && state.overrideReason != OverrideReason.RECOVERY) {
+            } else if (!state.interrupted() && !state.pendingOn && state.command?.phase != CommandPhase.SETTLING &&
+                state.overrideReason != OverrideReason.RECOVERY) {
                 val resumed = next.resumed || next.interruption != null && setting == true
-                next = next.copy(interruption = null, dismissed = false, resumed = resumed)
+                next = next.copy(interruption = null, dismissed = false, resumed = resumed, resumeRequest = null)
             }
             save(next)
         }
         configureService(continuous() && !state.pendingOn && state.overrideReason != OverrideReason.RECOVERY && state.retryCount == 0)
         schedule()
+        scheduleResume()
         render(state, setting)
     }
 
@@ -144,20 +230,14 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         }
     }
 
-    fun end(reason: String) {
-        if (window == null) return
-        log("Observation ended reason=$reason")
-        save(null)
-        configureService(false)
-        schedule()
-        clearNotice()
-    }
-
     fun report(): String {
         val w = window
         return "Observation session=${w?.id} confirmedWall=${w?.confirmedAt} cutoffElapsed=${w?.cutoff} " +
             "periodic=${w?.periodic} nextCheckElapsed=${w?.nextCheck} detectedWall=${w?.detectedAt} " +
-            "processSamples=$samples processSessionPosts=$posts"
+            "processSamples=$samples processSessionPosts=$posts\n" +
+            "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempted=${w?.autoAttempted} " +
+            "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
+            "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms"
     }
 
     fun serviceDenied() {
@@ -192,7 +272,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private fun schedule() {
         val w = window
         val elapsed = SystemClock.elapsedRealtime()
-        val at = w?.takeIf { enabled() }?.let {
+        val at = w?.takeIf { it.eligible && monitoring() }?.let {
             val remaining = it.end - System.currentTimeMillis()
             when {
                 !it.periodic -> it.cutoff
@@ -216,6 +296,34 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         prefs.edit().putString("monitorAlarmId", next?.first).putLong("monitorAlarmAt", at ?: 0).apply()
         log("Observation alarm session=${next?.first} elapsed=$at periodic=${w?.periodic}; wakeup=${next != null && w?.periodic == false}")
     }
+
+    private fun scheduleResume() {
+        val w = window
+        val request = w?.resumeRequest?.takeIf { it.boot == boot }
+        val next = request?.next?.takeIf {
+            w.end - System.currentTimeMillis() >= MINIMUM_REMAINING +
+                (it - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        }?.let { Triple(w.id, "${request.pause}:$it", it) }
+        val oldId = prefs.getString("resumeAlarmId", null)
+        val oldToken = prefs.getString("resumeAlarmToken", null)
+        if (next == resumeAlarm && (next != null || oldId == null)) return
+        if (oldId != null && oldToken != null) alarms.cancel(pending(AUTO_RESUME, oldId, oldToken))
+        if (next != null) {
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, next.third,
+                pending(AUTO_RESUME, next.first, next.second))
+            resumeAlarms++
+            log("Auto-resume wakeup registered elapsed=${next.third} session=${next.first}")
+        }
+        resumeAlarm = next
+        prefs.edit().putString("resumeAlarmId", next?.first).putString("resumeAlarmToken", next?.second).apply()
+    }
+
+    fun validResumeAlarm(id: String, token: String) = window?.let { w ->
+        val r = w.resumeRequest
+        w.id == id && r != null && r.boot == boot && r.next != null &&
+            token == "${r.pause}:${r.next}" && token == prefs.getString("resumeAlarmToken", null) &&
+            r.due(SystemClock.elapsedRealtime(), periodicObservation = false)
+    } == true
 
     fun validDelivery(id: String?, token: String?) = window?.id == id && id != null &&
         prefs.getString("monitorAlarmId", null) == id && prefs.getLong("monitorAlarmAt", 0).toString() == token
@@ -259,7 +367,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     private fun render(state: SessionState, setting: Boolean?, unavailable: Boolean = false) {
         val w = window
-        if (w == null || !enabled() || w.dismissed || w.interruption == null && !(w.resumed && w.periodic)) {
+        if (w == null || !enabled() || w.dismissed || w.interruption == null && !(w.resumed && (w.periodic || w.autoAttempted))) {
             clearNotice()
             return
         }
@@ -280,6 +388,14 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             w.resumed && w.interruption == null -> "The scheduled session ends at $time."
             unavailable || !access || setting == null -> "Open the app to check scheduling and resume."
             !ready -> "Checking airplane mode."
+            w.resumeRequest != null -> {
+                val at = resumeTime()
+                val timing = if (at != null && at > System.currentTimeMillis())
+                    "Auto-resume after ${DateFormat.getTimeFormat(context).format(Date(at))}"
+                    else "Waiting for a background check"
+                val condition = if (w.resumeRequest.policy == ResumePolicy.SMART) " when your phone is locked and resting" else ""
+                "$timing$condition."
+            }
             setting == false && !w.periodic && !w.sampledPeriodically -> "Airplane mode was switched off. Resume turns it on until $time."
             setting == false -> "Airplane mode was off at the last check. Resume the session until $time."
             else -> "Resume the scheduled session until $time."
@@ -293,9 +409,12 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         w.interruption?.let { b.setDeleteIntent(pending(DISMISS, w.id, it)) }
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((w.end - System.currentTimeMillis()).coerceAtLeast(1))
         if (ready) {
-            val action = Notification.Action.Builder(null, "Resume automation", pending(RESUME, w.id, requireNotNull(w.interruption)))
+            val action = Notification.Action.Builder(null, "Resume now", pending(RESUME, w.id, requireNotNull(w.interruption)))
             if (Build.VERSION.SDK_INT >= 31) action.setAuthenticationRequired(true)
             b.addAction(action.build())
+        }
+        if (w.resumeRequest != null && w.interruption != null) {
+            b.addAction(Notification.Action.Builder(null, "Stay paused", pending(STAY_PAUSED, w.id, w.interruption)).build())
         }
         notifications.cancel(1)
         notifications.cancel(2)
@@ -311,6 +430,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     companion object {
         const val CHECK = "com.airplane.scheduler.OBSERVE"
         const val RESUME = "com.airplane.scheduler.RESUME"
+        const val AUTO_RESUME = "com.airplane.scheduler.AUTO_RESUME"
+        const val STAY_PAUSED = "com.airplane.scheduler.STAY_PAUSED"
         const val DISMISS = "com.airplane.scheduler.DISMISS"
         const val SERVICE_NOTICE = 31
         const val SESSION_NOTICE = 32

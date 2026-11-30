@@ -2,6 +2,7 @@ package com.airplane.scheduler
 
 import android.content.Context
 import android.os.SystemClock
+import android.os.PowerManager
 import android.provider.Settings
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
@@ -94,7 +95,7 @@ internal class AirplaneModeManager(private val context: Context) {
         return true
     }
 
-    fun submit(command: ModeCommand, trace: (String) -> Unit, callback: (Operation) -> Unit): Operation {
+    fun submit(command: ModeCommand, trace: (String) -> Unit, beforeWrite: (() -> Operation?)? = null, callback: (Operation) -> Unit): Operation {
         if (!authorizedBefore()) {
             return Operation(Outcome.UNSUPPORTED, "Authorize root in Settings to switch airplane mode", observe())
         }
@@ -106,7 +107,22 @@ internal class AirplaneModeManager(private val context: Context) {
         rootWorker.execute {
             val started = SystemClock.elapsedRealtime()
             trace("execution start queueMs=${started - submitted}")
-            val result = safely { toggle(command.target, run, trace) }
+            val result = safely {
+                // The wakeup permits the receiver to run. This bounded lock covers only
+                // the accepted asynchronous command if the broadcast finishes first.
+                val wake = beforeWrite?.let {
+                    context.getSystemService(PowerManager::class.java)
+                        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirplaneScheduler:automaticResume")
+                        ?.apply { acquire((SchedulerEngine.COMMAND_LIMIT_SECONDS + 2) * 1000) }
+                }
+                if (wake != null) trace("bounded automatic command wake lock acquired")
+                try {
+                    toggle(command.target, run, trace, beforeWrite)
+                } finally {
+                    if (wake?.isHeld == true) wake.release()
+                    if (wake != null) trace("bounded automatic command wake lock finished")
+                }
+            }
             val elapsed = SystemClock.elapsedRealtime() - submitted
             trace("execution finished elapsedMs=$elapsed late=${elapsed >= 4000} outcome=${result.outcome}")
             run.finished = true
@@ -127,7 +143,7 @@ internal class AirplaneModeManager(private val context: Context) {
             evidence = "selectedTransport=$selected")
     }
 
-    private fun toggle(enable: Boolean, run: CommandRun, trace: (String) -> Unit): Operation {
+    private fun toggle(enable: Boolean, run: CommandRun, trace: (String) -> Unit, beforeWrite: (() -> Operation?)?): Operation {
         val shellStart = SystemClock.elapsedRealtime()
         trace("shell acquisition start")
         val shell = try {
@@ -145,6 +161,7 @@ internal class AirplaneModeManager(private val context: Context) {
         }
         val selected = selectTransport(shell, trace)
         trace("transport=$selected target=$enable")
+        beforeWrite?.invoke()?.let { return it }
         val write: Shell.Result
         val notifyOk: Boolean
         when (selected) {

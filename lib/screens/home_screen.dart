@@ -231,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       'stalled' => 'Switching needs attention',
       'uncertain' => 'Switching could not be confirmed',
       'settling' when snapshot.transitionPending => 'Checking airplane mode…',
+      'running' when snapshot.autoResumePending => 'Resuming…',
       'running' when snapshot.commandTarget == true =>
         'Turning airplane mode on…',
       'running' => 'Turning airplane mode off…',
@@ -323,6 +324,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               status == 'active' || status == 'armed' || status == 'inactive',
         );
     final time = TimeOfDay.fromDateTime(until).format(context);
+    final automatic = snapshot.autoResumePolicy;
+    final earliest = snapshot.autoResumeAt;
+    final condition = automatic == InterruptionPolicy.smart
+        ? ' when your phone is locked and resting'
+        : '';
+    final autoStatus = earliest != null && earliest.isAfter(now)
+        ? 'Auto-resume after ${formatTransition(context, earliest, relative: true)}$condition.'
+        : 'Waiting for a background check$condition.';
     return [
       Wrap(
         spacing: Space.sm,
@@ -336,17 +345,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
-      if (resumesWindow) ...[
+      if (automatic != null) ...[
+        const SizedBox(height: Space.xs),
+        Text(autoStatus, style: AppTypography.body.copyWith(color: muted)),
+      ],
+      if (resumesWindow && automatic == null) ...[
         const SizedBox(height: Space.xs),
         Text(
           'Resuming now turns airplane mode back on.',
           style: AppTypography.body.copyWith(color: muted),
         ),
       ],
-      TextButton(
-        style: inlineActionStyle,
-        onPressed: _busy ? null : () => _control('resumeAutomation'),
-        child: const Text('Resume automation'),
+      Wrap(
+        spacing: Space.row,
+        children: [
+          TextButton(
+            style: inlineActionStyle,
+            onPressed: _busy ? null : () => _control('resumeAutomation'),
+            child: const Text('Resume now'),
+          ),
+          if (automatic != null)
+            TextButton(
+              style: inlineActionStyle,
+              onPressed: _busy
+                  ? null
+                  : () => _control('stayPaused', {
+                      'session': snapshot.pauseSession,
+                      'pause': snapshot.pauseToken,
+                    }),
+              child: const Text('Stay paused'),
+            ),
+        ],
       ),
     ];
   }
@@ -390,14 +419,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _openSystemSettings() =>
       openSystemAirplaneSettings(context, ref.read(schedulerServiceProvider));
 
-  Future<void> _control(String method) async {
+  Future<void> _control(String method, [Map<String, Object?>? args]) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(scheduleProvider.notifier).update(method);
+      final result = await ref
+          .read(scheduleProvider.notifier)
+          .update(method, args);
       if (!mounted) return;
       final operation = result['operation'] as Map?;
       final message = switch ((method, operation?['outcome'])) {
+        ('stayPaused', _) => 'Automatic resumption cancelled.',
         ('recoverConnectivity', _) when operation?['pending'] == true =>
           'Turning airplane mode off…',
         ('recoverConnectivity', 'success') =>
@@ -421,9 +453,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       if (mounted) {
-        final message = method == 'resumeAutomation'
-            ? 'Couldn’t resume scheduling. Try again.'
-            : 'Couldn’t start recovery. Try Android Settings.';
+        final message = switch (method) {
+          'stayPaused' =>
+            'Couldn’t update this pause. Check the current session.',
+          'resumeAutomation' => 'Couldn’t resume scheduling. Try again.',
+          _ => 'Couldn’t start recovery. Try Android Settings.',
+        };
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(message)));

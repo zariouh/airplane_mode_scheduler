@@ -36,7 +36,7 @@ internal fun capturePausedShade(ui: UiAutomation, output: File) {
     while (SystemClock.elapsedRealtime() < until) {
         val visible = systemNodes().toList()
         val title = visible.firstOrNull { matches(it, "Scheduling paused") }
-        if (title != null && visible.any { matches(it, "Resume automation") }) {
+        if (title != null && visible.any { matches(it, "Resume now") }) {
             SystemClock.sleep(400)
             ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("screencap -p")).use { input ->
                 output.outputStream().use { input.copyTo(it) }

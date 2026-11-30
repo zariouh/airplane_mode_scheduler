@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
+import 'package:airplane_mode_scheduler/design/theme.dart' show Palette;
 import 'package:airplane_mode_scheduler/widgets/airplane_mode_pill.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
@@ -16,6 +17,86 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
+  testWidgets('automatic resumption requires a separate explicit choice', (
+    tester,
+  ) async {
+    final service = FakeService({...snapshotData, 'notifications': true});
+    await openApp(tester, service);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Manual resume'));
+    await tester.tap(find.text('Manual resume'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Smart resume'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('can interrupt calls or background activity'),
+      findsOneWidget,
+    );
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+    await tester.tap(find.text('Manual resume'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timed resume'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Enable'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['interruptionPreferences'], {
+      'policy': 'timed',
+      'minutes': 15,
+    });
+  });
+
+  for (final palette in Palette.values) {
+    for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+      testWidgets(
+        'pause controls fit at 320 dp and large text in ${palette.name}/${mode.name}',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 770);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+          tester.platformDispatcher.alwaysUse24HourFormatTestValue =
+              mode == ThemeMode.dark;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          final now = DateTime.now();
+          final service = FakeService({
+            ...snapshotData,
+            'observed': false,
+            'manualUntil': now
+                .add(const Duration(hours: 2))
+                .millisecondsSinceEpoch,
+            'overrideReason': 'android_off',
+            'autoResumePolicy': 'smart',
+            'autoResumeAt': now
+                .add(const Duration(minutes: 15))
+                .millisecondsSinceEpoch,
+            'pauseSession': 'window',
+            'pauseToken': 'off',
+            'sessionNotificationsAllowed': false,
+          });
+          await openApp(
+            tester,
+            service,
+            appearance: (palette: palette, mode: mode),
+          );
+          expect(find.textContaining('locked and resting'), findsOneWidget);
+          await reveal(tester, find.text('Stay paused'));
+          await tester.tap(find.text('Stay paused'));
+          await tester.pumpAndSettle();
+          expect(service.requestArguments['stayPaused'], {
+            'session': 'window',
+            'pause': 'off',
+          });
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets(
     'schedules refresh after Android Settings and from native events',
     (tester) async {
@@ -390,7 +471,7 @@ void main() {
     expect(find.text(resumeOnMessage), findsOneWidget);
     expect(find.textContaining('switch-off'), findsNothing);
     expect(find.text('Paused'), findsOneWidget);
-    await tester.tap(find.text('Resume automation'));
+    await tester.tap(find.text('Resume now'));
     await tester.pumpAndSettle();
     expect(service.requests, contains('resumeAutomation'));
     expect(find.text('Scheduling paused'), findsNothing);
@@ -568,11 +649,9 @@ void main() {
         tester.getTopLeft(find.text(resumeOnMessage)).dx,
         tester.getTopLeft(title).dx,
       );
-      await reveal(tester, find.text('Resume automation'));
+      await reveal(tester, find.text('Resume now'));
       expect(
-        tester
-            .getSize(find.widgetWithText(TextButton, 'Resume automation'))
-            .height,
+        tester.getSize(find.widgetWithText(TextButton, 'Resume now')).height,
         greaterThanOrEqualTo(Space.touch),
       );
       expect(tester.takeException(), isNull);
@@ -609,7 +688,7 @@ void main() {
       expect(find.text('Until 9:05 AM'), findsOneWidget);
       expect(find.textContaining('Tomorrow, 10:00 PM'), findsOneWidget);
       expect(find.textContaining('switch-off'), findsNothing);
-      await tester.tap(find.text('Resume automation'));
+      await tester.tap(find.text('Resume now'));
       await tester.pumpAndSettle();
       expect(find.text('Automatic scheduling resumed.'), findsNothing);
       expect(

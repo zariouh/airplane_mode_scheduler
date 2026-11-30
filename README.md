@@ -62,7 +62,7 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.6.0+12` (ARM64 split version code `2012`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.7.0+13` (ARM64 split version code `2013`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
@@ -81,3 +81,11 @@ After cutoff, a single inexact, non-wakeup alarm checks the local Android settin
 The native action validates the session and pause, checks device unlock, scheduling access and command state, and protects the end alarm before requesting ON. The session-control channel requests a silent acknowledgement. Android controls banner presentation. Backgrounding or removing the UI from Recents leaves eligible native work available. After process death, remaining work uses the persisted session. Android force-stop prevents background execution until the user reopens the app.
 
 For device acceptance, schedule a short session, leave the app, turn airplane mode off in Quick Settings, then use Resume from the shade and verify the original OFF time. Repeat with dismissal, screen lock, and an overnight session crossing the cutoff. **Settings → More settings → Advanced → Copy diagnostic report** includes bounded observer, alarm, service, command and notification evidence. Use a device battery trace for energy comparisons.
+
+### Automatic resumption after an interruption
+
+Open **Settings → Interruptions** to choose a policy. **Manual resume** is the default, including after upgrade. **Timed resume** can restore airplane mode after the selected minimum delay while the phone is in use. **Smart resume** additionally requires Android's keyguard to be engaged and the phone to be noninteractive. Both automatic modes can interrupt calls or background activity. Delays are 5, 10, 15, 30, or 60 minutes from detection, with 15 minutes selected initially. Android may deliver the evaluation later.
+
+Timed Resume requests one evaluation. Smart Resume may also check 15 minutes after its first actual evaluation and 30 minutes after its second. It then relies on the existing two-hour observations for any additional evaluation. The session can submit at most one automatic ON attempt. **Stay paused** cancels the request for the rest of the session. **Resume now** still works manually. Notification dismissal leaves the policy intact. Changing the mode or delay leaves the current interruption manually resumable. Pending deadlines are discarded on reboot because elapsed time belongs to a specific boot. The session's attempt and suppression flags persist.
+
+Automatic ON requires at least five minutes remaining and a protected OFF alarm. Optional evaluations use a single inexact elapsed-time wakeup at a time. The existing 90-minute observation budget and schedule end are independent. An accepted asynchronous ON can hold a partial CPU wake lock for up to 47 seconds, released when the command finishes. Diagnostics show evaluation decisions, alarm registrations, and the protected OFF deadline.

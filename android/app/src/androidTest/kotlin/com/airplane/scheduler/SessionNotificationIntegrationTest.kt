@@ -89,7 +89,7 @@ class SessionNotificationIntegrationTest {
             val paused = requireNotNull(notice(SessionMonitor.SESSION_NOTICE))
             assertEquals("Scheduling paused", paused.extras.getCharSequence(Notification.EXTRA_TITLE))
             val action = paused.actions.single()
-            assertEquals("Resume automation", action.title)
+            assertEquals("Resume now", action.title)
             if (Build.VERSION.SDK_INT >= 31) {
                 assertTrue(action.isAuthenticationRequired)
                 assertTrue(action.actionIntent.isImmutable)

@@ -149,6 +149,90 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
   );
 
+  Future<void> _chooseInterruptionPolicy(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<InterruptionPolicy>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('After an interruption'),
+        children: [
+          for (final policy in InterruptionPolicy.values)
+            AlignedRow(
+              icon: policy == snapshot.interruptionPolicy
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: policy.label,
+              subtitle: policy.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, policy),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.interruptionPolicy) {
+      return;
+    }
+    if (selected != InterruptionPolicy.manual) {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text('Enable ${selected.label.toLowerCase()}?'),
+          content: Text(
+            '${selected.description} Automatic resumption can interrupt calls or background activity. '
+            'The delay is the earliest it can resume. Android may check later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Enable'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || consent != true) return;
+    }
+    await _setInterruptionPreference(selected, snapshot.interruptionDelay);
+  }
+
+  Future<void> _chooseInterruptionDelay(SchedulerSnapshot snapshot) async {
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Earliest resumption'),
+        children: [
+          for (final delay in [5, 10, 15, 30, 60])
+            AlignedRow(
+              icon: delay == snapshot.interruptionDelay
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: '$delay minutes',
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, delay),
+            ),
+        ],
+      ),
+    );
+    if (mounted && minutes != null && minutes != snapshot.interruptionDelay) {
+      await _setInterruptionPreference(snapshot.interruptionPolicy, minutes);
+    }
+  }
+
+  Future<void> _setInterruptionPreference(
+    InterruptionPolicy policy,
+    int minutes,
+  ) => _run(() async {
+    await ref.read(scheduleProvider.notifier).update(
+      'interruptionPreferences',
+      {'policy': policy.name, 'minutes': minutes},
+    );
+  });
+
   bool _advanced = false;
 
   @override
@@ -268,6 +352,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SectionTitle('Appearance'),
         const AppearancePanel(),
+        const SectionTitle('Interruptions'),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AlignedRow(
+                icon: Icons.pause_circle_outline,
+                title:
+                    snapshot?.interruptionPolicy.label ??
+                    'After an interruption',
+                subtitle: snapshot?.interruptionPolicy.description,
+                trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                onTap: _busy || snapshot == null
+                    ? null
+                    : () => _chooseInterruptionPolicy(snapshot),
+              ),
+              if (snapshot != null &&
+                  snapshot.interruptionPolicy != InterruptionPolicy.manual) ...[
+                _groupDivider,
+                AlignedRow(
+                  icon: Icons.timer_outlined,
+                  title: '${snapshot.interruptionDelay} minute minimum delay',
+                  subtitle: 'Android may check later.',
+                  trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _busy
+                      ? null
+                      : () => _chooseInterruptionDelay(snapshot),
+                ),
+              ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  Space.panel,
+                  Space.xs,
+                  Space.panel,
+                  Space.panel,
+                ),
+                child: Text(
+                  'Changes apply to future interruptions. Resume an existing pause manually.',
+                ),
+              ),
+            ],
+          ),
+        ),
         const SectionTitle('Notifications'),
         Panel(
           child: Column(

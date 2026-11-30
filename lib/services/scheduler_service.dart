@@ -4,6 +4,25 @@ import '../models/schedule_model.dart';
 
 enum ScheduleStatus { active, armed, inactive, pending, failed, unsupported }
 
+enum InterruptionPolicy {
+  manual('Manual resume', 'Stay paused until you resume or the session ends.'),
+  timed(
+    'Timed resume',
+    'Resume after the delay, even while the phone is in use.',
+  ),
+  smart(
+    'Smart resume',
+    'Resume after the delay when the lock screen is engaged and the phone is noninteractive.',
+  );
+
+  const InterruptionPolicy(this.label, this.description);
+  final String label;
+  final String description;
+
+  static InterruptionPolicy? read(Object? raw) =>
+      values.where((policy) => policy.name == raw).firstOrNull;
+}
+
 class SchedulerSnapshot {
   SchedulerSnapshot(Map<Object?, Object?> data)
     : schedules = (data['schedules'] as List<Object?>)
@@ -36,6 +55,15 @@ class SchedulerSnapshot {
           (data['sessionNotificationsAllowed'] ??
               data['notificationsAllowed']) ==
           true,
+      interruptionPolicy =
+          InterruptionPolicy.read(data['interruptionPolicy']) ??
+          InterruptionPolicy.manual,
+      interruptionDelay = data['interruptionDelay'] as int? ?? 15,
+      autoResumePolicy = InterruptionPolicy.read(data['autoResumePolicy']),
+      autoResumeAt = _time(data['autoResumeAt']),
+      autoResumePending = data['autoResumePending'] == true,
+      pauseSession = data['pauseSession'] as String?,
+      pauseToken = data['pauseToken'] as String?,
       operationReason = data['reason'] as String?;
 
   final List<Schedule> schedules;
@@ -60,6 +88,13 @@ class SchedulerSnapshot {
   final bool notificationsAllowed;
   final bool sessionControls;
   final bool sessionNotificationsAllowed;
+  final InterruptionPolicy interruptionPolicy;
+  final int interruptionDelay;
+  final InterruptionPolicy? autoResumePolicy;
+  final DateTime? autoResumeAt;
+  final bool autoResumePending;
+  final String? pauseSession;
+  final String? pauseToken;
   final String? operationReason;
 
   Schedule? savedPreset(SchedulePreset preset) {

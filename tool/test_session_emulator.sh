@@ -83,7 +83,7 @@ prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$G
 tesseract "$output/$prefix.png" stdout -l eng --psm 11 > "$RUNNER_TEMP/shade-ocr.txt"
 tr '\n' ' ' < "$RUNNER_TEMP/shade-ocr.txt" | tr -s ' ' > "$RUNNER_TEMP/shade-labels.txt"
 grep -Fiq 'Scheduling paused' "$RUNNER_TEMP/shade-labels.txt"
-grep -Fiq 'Resume automation' "$RUNNER_TEMP/shade-labels.txt"
+grep -Fiq 'Resume now' "$RUNNER_TEMP/shade-labels.txt"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
 cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
 # Run the cold-periodic fixture in a separate process with clean application storage.
@@ -96,4 +96,10 @@ run_tests periodic-tests.txt -e periodicFixture true -e class com.airplane.sched
 "$adb" shell pm revoke com.airplane.scheduler android.permission.POST_NOTIFICATIONS
 run_tests denied-tests.txt -e deniedFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#notificationDenialLeavesInAppPauseAvailable
 cat "$RUNNER_TEMP/periodic-tests.txt" "$RUNNER_TEMP/denied-tests.txt" >> "$output/$prefix.txt"
+# A fresh stock emulator exercises the real swipe keyguard and failed-root path.
+"$adb" shell pm clear com.airplane.scheduler
+fixture_process
+run_tests smart-tests.txt -e smartFixture true -e class com.airplane.scheduler.AutomaticResumeIntegrationTest
+"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/smart-evidence.txt "$RUNNER_TEMP/smart-evidence.txt"
+cat "$RUNNER_TEMP/smart-tests.txt" "$RUNNER_TEMP/smart-evidence.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"

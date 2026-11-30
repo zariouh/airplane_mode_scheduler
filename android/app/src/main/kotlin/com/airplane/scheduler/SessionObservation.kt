@@ -20,6 +20,10 @@ internal data class ObservationWindow(
     val detectedAt: Long = 0,
     val sampledPeriodically: Boolean = false,
     val resumed: Boolean = false,
+    val resumeRequest: ResumeRequest? = null,
+    val autoAttempted: Boolean = false,
+    val stayPaused: Boolean = false,
+    val eligible: Boolean = true,
 ) {
     fun advance(elapsed: Long, wall: Long, currentBoot: Int): ObservationWindow {
         if (boot != currentBoot || currentBoot < 0 && !periodic) {
@@ -27,7 +31,8 @@ internal data class ObservationWindow(
             val wallAnchor = confirmedAt + CONTINUOUS_MS
             val delay = if (wall < wallAnchor) PERIOD_MS + (wallAnchor - wall).coerceAtMost(CONTINUOUS_MS)
                 else PERIOD_MS - (wall - wallAnchor) % PERIOD_MS
-            return copy(boot = currentBoot, cutoff = elapsed, periodic = true, nextCheck = elapsed + delay)
+            return copy(boot = currentBoot, cutoff = elapsed, periodic = true, nextCheck = elapsed + delay,
+                resumeRequest = null)
         }
         if (!periodic && elapsed >= cutoff) return copy(periodic = true)
         return this
@@ -64,7 +69,16 @@ internal fun SessionState.observeInterruption(value: Boolean?, plan: SchedulePla
 }
 
 internal fun ObservationWindow.accepts(session: String?, token: String?, state: SessionState,
-    plan: SchedulePlan, now: Instant): Boolean =
-    session == id && token != null && token == interruption && !dismissed && continues(plan, now) &&
+    plan: SchedulePlan, now: Instant, fromNotice: Boolean = true): Boolean =
+    session == id && token != null && token == interruption && (!fromNotice || !dismissed) && continues(plan, now) &&
         state.interrupted() && state.manualUntil == plan.nextOff && !state.pendingOn && state.retryCount == 0 &&
         state.command == null
+
+
+internal fun ObservationWindow.canEvaluate(policy: ResumePolicy, bootCount: Int, state: SessionState,
+    plan: SchedulePlan, now: Instant): Boolean {
+    val request = resumeRequest ?: return false
+    return policy == request.policy && bootCount >= 0 && request.boot == bootCount &&
+        eligible && !autoAttempted && !stayPaused && hasResumeTime(plan.nextOff, now) &&
+        accepts(id, request.pause, state, plan, now, fromNotice = false)
+}
