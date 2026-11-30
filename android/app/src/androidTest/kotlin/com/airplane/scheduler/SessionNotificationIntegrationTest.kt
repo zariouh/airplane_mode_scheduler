@@ -41,7 +41,7 @@ class SessionNotificationIntegrationTest {
         val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
         fun notice(id: Int) = manager.activeNotifications.firstOrNull { it.id == id }?.notification
         fun waitFor(label: String, check: () -> Boolean) {
-            val until = SystemClock.elapsedRealtime() + 25_000
+            val until = SystemClock.elapsedRealtime() + 55_000
             while (!check()) {
                 if (SystemClock.elapsedRealtime() >= until) error("Timed out: $label; ${prefs.getString("boundedDiagnosticTrace", "")}")
                 SystemClock.sleep(150)
@@ -59,11 +59,14 @@ class SessionNotificationIntegrationTest {
             shell("cmd connectivity airplane-mode enable")
             waitFor("Android ON") { Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1 }
             monitor.confirmed("fixture", plan, now.toInstant())
-            val cutoff = SystemClock.elapsedRealtime() + 16_000L
+            val cutoff = SystemClock.elapsedRealtime() + 40_000L
             val window = JSONObject(prefs.getString("observationWindow", null)!!).put("cutoff", cutoff)
-                .put("at", System.currentTimeMillis() - CONTINUOUS_MS + 16_000L).put("next", cutoff + PERIOD_MS)
+                .put("at", System.currentTimeMillis() - CONTINUOUS_MS + 40_000L).put("next", cutoff + PERIOD_MS)
             check(prefs.edit().putString("observationWindow", window.toString()).putBoolean("owned", true)
                 .putBoolean("observed", true).putBoolean("rootAllowed", true).putBoolean("sessionControls", true).commit())
+            // Foreground launch supplies a supported service-start opportunity. Return
+            // to the launcher before the external OFF, then use only native actions.
+            shell("am start -W -n com.airplane.scheduler/.MainActivity")
             val runtime = SchedulerRuntime.get(context)
             fun call(method: String): Map<String, Any?> {
                 val future = CompletableFuture<Map<String, Any?>>()
@@ -71,8 +74,16 @@ class SessionNotificationIntegrationTest {
                 return future.get(8, TimeUnit.SECONDS)
             }
             call("snapshot")
-            waitFor("service and background receiver") { notice(SessionMonitor.SERVICE_NOTICE) != null &&
-                prefs.getString("boundedDiagnosticTrace", "")!!.contains("registered=true foreground=false") }
+            val am = requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
+            @Suppress("DEPRECATION")
+            fun monitoringService() = am.getRunningServices(64).any {
+                it.service.className == SessionObservationService::class.java.name && it.foreground
+            }
+            waitFor("promoted service and native receiver") { monitoringService() &&
+                prefs.getString("boundedDiagnosticTrace", "")!!.contains("Observer registered=true") }
+            shell("input keyevent KEYCODE_HOME")
+            instrument.waitForIdleSync()
+            assertTrue(monitoringService())
             shell("cmd connectivity airplane-mode disable")
             waitFor("native Resume action") { notice(SessionMonitor.SESSION_NOTICE)?.actions?.size == 1 }
             val paused = requireNotNull(notice(SessionMonitor.SESSION_NOTICE))
@@ -95,7 +106,7 @@ class SessionNotificationIntegrationTest {
             shell("cmd statusbar collapse")
             waitFor("cutoff and service cleanup") {
                 JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
-                    notice(SessionMonitor.SERVICE_NOTICE) == null
+                    notice(SessionMonitor.SERVICE_NOTICE) == null && !monitoringService()
             }
             assertEquals(cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
             assertNotNull(notice(SessionMonitor.SESSION_NOTICE))

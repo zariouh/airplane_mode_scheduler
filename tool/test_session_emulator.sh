@@ -32,7 +32,7 @@ cleanup() {
     result=$?
     if (( result )); then
         "$adb" devices -l
-        tail -100 "$log"
+        grep -Ei 'warning|error|fatal|boot completed|disk space' "$log" | tail -30 || true
         df -h "$ANDROID_AVD_HOME"
     fi
     kill "$pid" 2>/dev/null || true
@@ -48,22 +48,37 @@ test "$("$adb" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" 
 "$adb" shell input keyevent KEYCODE_WAKEUP
 "$adb" install -r -g build/app/outputs/apk/debug/app-debug.apk
 "$adb" install -r -g build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-"$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
-# Give this fixture the background-start opportunity normally supplied by the user alarm.
-"$adb" shell cmd deviceidle tempwhitelist -d 120000 com.airplane.scheduler
+# Exercise the existing integration suite with the normal manifest first.
+runner=com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner
 output="$RUNNER_TEMP/draft-assets"
 mkdir -p "$output"
-"$adb" shell am instrument -w -e sessionFixture true com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/session-tests.txt"
-grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/session-tests.txt"
+"$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+run_tests() {
+    local report=$1
+    shift
+    "$adb" shell am instrument -w "$@" "$runner" | tee "$RUNNER_TEMP/$report"
+    grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/$report"
+}
+run_tests android-tests.txt
+fixture_process() {
+    # A newly installed API 35 app can receive deferred BOOT_COMPLETED at first launch.
+    # These two seeded tests specifically exercise cold service/maintenance entry.
+    # Isolate their entry point on this disposable emulator before seeding its storage.
+    run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
+    "$adb" shell am force-stop com.airplane.scheduler
+}
+fixture_process
+"$adb" shell cmd deviceidle tempwhitelist -d 120000 com.airplane.scheduler
+run_tests session-tests.txt -e sessionFixture true -e class com.airplane.scheduler.SessionNotificationIntegrationTest
 prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/native-session.png "$output/$prefix.png"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
-cat "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
+cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
 # Run the cold-periodic fixture in a separate process with clean application storage.
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
 "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
-"$adb" shell am instrument -w -e periodicFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/periodic-tests.txt"
-grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/periodic-tests.txt" || grep -Fq 'OK (1 tests)' "$RUNNER_TEMP/periodic-tests.txt"
+fixture_process
+run_tests periodic-tests.txt -e periodicFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#delayedMaintenanceDismissalAndExpiredWork
 cat "$RUNNER_TEMP/periodic-tests.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"

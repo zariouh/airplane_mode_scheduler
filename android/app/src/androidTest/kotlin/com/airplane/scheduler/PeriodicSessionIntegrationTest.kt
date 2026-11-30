@@ -20,6 +20,17 @@ import org.junit.runner.RunWith
 /** Cold receiver entry on a fresh emulator, already beyond the observation cutoff. */
 @RunWith(AndroidJUnit4::class)
 class PeriodicSessionIntegrationTest {
+    @Test fun prepareDisposableFixtureProcess() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("prepareFixture") == "true")
+        require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.packageManager.setComponentEnabledSetting(
+            android.content.ComponentName(context, BootReceiver::class.java),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP,
+        )
+    }
+
     @Test fun delayedMaintenanceDismissalAndExpiredWork() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("periodicFixture") == "true")
         val instrument = InstrumentationRegistry.getInstrumentation()
