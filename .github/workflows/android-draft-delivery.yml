@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: f302fa1ae0cf20945ff7e6a6ee3c6c7c45e27272
+  SOURCE_COMMIT: 723d6597d9f0e7af1dba64ccc3b5dbd011897b13
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   VERSION_NAME: '1.6.0'
@@ -113,6 +113,14 @@ jobs:
           }
           GRADLE
 
+      - name: Exercise session monitoring on a disposable API 35 emulator
+        run: |
+          # The build uses the pinned SDK installed above. Free the unused base-image
+          # SDK on this ephemeral runner for the emulator's system and userdata images.
+          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+          bash tool/test_session_emulator.sh
+
       - name: Sign, build and test the ARM64 release variant
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
@@ -152,14 +160,6 @@ jobs:
           sha256sum "$name" > "$name.sha256"
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
-
-      - name: Exercise session monitoring on a disposable API 35 emulator
-        run: |
-          # The build uses the pinned SDK installed above. Free the unused base-image
-          # SDK on this ephemeral runner for the emulator's system and userdata images.
-          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
-          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
-          bash tool/test_session_emulator.sh
 
       - name: Attach and verify draft release assets
         env:
