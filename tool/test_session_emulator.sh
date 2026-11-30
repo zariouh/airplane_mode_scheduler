@@ -12,7 +12,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$tools/avdmanager" create avd -f -n scheduler35 -k "$image" --device 'pixel_6'
 sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/scheduler35.avd/config.ini"
 echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/scheduler35.avd/config.ini"
-sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0
+sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0 tesseract-ocr
 sudo chmod a+rw /dev/kvm
 "$sdk/emulator/emulator" -accel-check
 "$adb" start-server
@@ -47,6 +47,9 @@ for _ in {1..120}; do
     sleep 2
 done
 test "$("$adb" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+"$adb" shell settings put global device_provisioned 1
+"$adb" shell settings put secure user_setup_complete 1
+"$adb" shell cmd statusbar disable-for-setup false
 "$adb" shell wm dismiss-keyguard
 "$adb" shell input keyevent KEYCODE_WAKEUP
 "$adb" install -r -g build/app/outputs/apk/debug/app-debug.apk
@@ -76,6 +79,11 @@ fixture_process
 run_tests session-tests.txt -e sessionFixture true -e class com.airplane.scheduler.SessionNotificationIntegrationTest
 prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/native-session.png "$output/$prefix.png"
+# Independently verify that the screenshot pixels show the action before delivery.
+tesseract "$output/$prefix.png" stdout -l eng --psm 11 > "$RUNNER_TEMP/shade-ocr.txt"
+tr '\n' ' ' < "$RUNNER_TEMP/shade-ocr.txt" | tr -s ' ' > "$RUNNER_TEMP/shade-labels.txt"
+grep -Fiq 'Scheduling paused' "$RUNNER_TEMP/shade-labels.txt"
+grep -Fiq 'Resume automation' "$RUNNER_TEMP/shade-labels.txt"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
 cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
 # Run the cold-periodic fixture in a separate process with clean application storage.

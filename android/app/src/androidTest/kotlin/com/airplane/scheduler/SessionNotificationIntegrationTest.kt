@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
-import android.graphics.Bitmap
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -98,12 +97,8 @@ class SessionNotificationIntegrationTest {
             assertEquals(until, prefs.getLong("manualUntil", 0))
             val alarms = requireNotNull(context.getSystemService(AlarmManager::class.java))
             assertEquals(until, alarms.nextAlarmClock.triggerTime)
-            shell("cmd statusbar expand-notifications")
-            SystemClock.sleep(1200)
             val dir = requireNotNull(context.getExternalFilesDir(null))
-            val shot = requireNotNull(ui.takeScreenshot())
-            File(dir, "native-session.png").outputStream().use { assertTrue(shot.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-            shot.recycle()
+            capturePausedShade(ui, File(dir, "native-session.png"))
             shell("cmd statusbar collapse")
             waitFor("cutoff and service cleanup") {
                 JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&

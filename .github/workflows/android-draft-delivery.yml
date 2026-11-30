@@ -34,9 +34,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ env.SOURCE_COMMIT }}
+          fetch-depth: 0
           persist-credentials: false
 
+      - name: Check whether this exact APK has already been delivered
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/session-release.json"
+          jq -e --arg target "$RELEASE_TARGET_COMMIT" '.draft and .target_commitish == $target' "$RUNNER_TEMP/session-release.json" >/dev/null
+          prefix="Airplane-Mode-Scheduler-$VERSION_NAME-${SOURCE_COMMIT:0:7}-arm64-v8a-"
+          if jq -e --arg commit "$SOURCE_COMMIT" --arg prefix "$prefix" '
+            (.body | contains($commit)) and
+            any(.assets[]; .state == "uploaded" and (.name | startswith($prefix) and endswith(".apk")))
+          ' "$RUNNER_TEMP/session-release.json" >/dev/null; then
+            echo 'EVIDENCE_ONLY=true' >> "$GITHUB_ENV"
+            # Keep all application sources and dependencies at the delivered commit.
+            git restore --source="$GITHUB_SHA" -- android/app/src/androidTest tool/test_session_emulator.sh
+          fi
+
       - name: Require permanent signing configuration
+        if: env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
@@ -122,6 +140,7 @@ jobs:
           bash tool/test_session_emulator.sh
 
       - name: Sign, build and test the ARM64 release variant
+        if: env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
@@ -137,6 +156,7 @@ jobs:
           (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
 
       - name: Verify the signed APK
+        if: env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: |
@@ -173,9 +193,13 @@ jobs:
           }
           gh api "$endpoint" > release.json
           validate_draft < release.json
-          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
+          files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          if [[ "${EVIDENCE_ONLY:-false}" != true ]]; then
+            python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
+            files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")
+          fi
           upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
-          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256" "$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt"; do
+          for file in "${files[@]}"; do
             type=text/plain
             [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
             [[ "$file" != *.png ]] || type=image/png
@@ -185,13 +209,18 @@ jobs:
           done
           gh api "$endpoint" > release.json
           validate_draft < release.json
-          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256" "$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt"; do
+          for file in "${files[@]}"; do
             size=$(stat -c %s "$file")
             hash=$(sha256sum "$file" | cut -d ' ' -f 1)
             jq -e --arg name "$file" --argjson size "$size" --arg digest "sha256:$hash" \
               'any(.assets[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' release.json >/dev/null
             printf '%s: %s bytes, SHA-256 %s\n' "$file" "$size" "$hash"
           done
+
+          if [[ "${EVIDENCE_ONLY:-false}" == true ]]; then
+            jq -r '.html_url' release.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
 
           hash=$(cut -d ' ' -f 1 "$DELIVERY_NAME.sha256")
           certificate=$(cat certificate.sha256)
