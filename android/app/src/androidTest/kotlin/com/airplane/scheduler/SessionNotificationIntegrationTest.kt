@@ -30,6 +30,7 @@ class SessionNotificationIntegrationTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("sessionFixture") == "true")
         val instrument = InstrumentationRegistry.getInstrumentation()
         val context = instrument.targetContext
+        requireFixturePermissions(context)
         val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
         val db = DatabaseHelper(context)
         require(db.schedules().isEmpty()) { "Session fixture requires a fresh emulator" }
@@ -121,6 +122,14 @@ class SessionNotificationIntegrationTest {
                 waitFor("locked action rejected") { prefs.getString("boundedDiagnosticTrace", "")!!.contains("Resume rejected") }
                 assertEquals(until, prefs.getLong("manualUntil", 0))
             } finally {
+                shell("input keyevent KEYCODE_WAKEUP")
+                if (lock.isDeviceLocked && lock.isDeviceSecure) {
+                    shell("wm dismiss-keyguard")
+                    shell("input keyevent 82")
+                    SystemClock.sleep(400)
+                    shell("input text $pin")
+                    shell("input keyevent KEYCODE_ENTER")
+                }
                 shell("locksettings clear --old $pin")
                 shell("input keyevent KEYCODE_WAKEUP")
                 shell("wm dismiss-keyguard")

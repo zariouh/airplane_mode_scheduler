@@ -31,6 +31,29 @@ class PeriodicSessionIntegrationTest {
         )
     }
 
+    @Test fun notificationDenialLeavesInAppPauseAvailable() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("deniedFixture") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        assertFalse(manager.areNotificationsEnabled())
+        val prefs = context.getSharedPreferences("denied-session-fixture", Context.MODE_PRIVATE)
+        check(prefs.edit().putBoolean("sessionControls", true).commit())
+        val monitor = SessionMonitor(context, prefs) {}
+        val now = java.time.Instant.now()
+        val end = now.plusSeconds(3600)
+        val plan = SchedulePlan(setOf("night"), emptyList(), null, end)
+        monitor.confirmed("denied", plan, now)
+        val paused = SessionState(owned = true, observed = true).observeInterruption(false, plan, true)
+        monitor.update(paused, plan, now, "foreground", false)
+        assertEquals(end, paused.manualUntil)
+        assertTrue(paused.owned)
+        assertFalse(monitor.enabled())
+        assertFalse(monitor.continuous())
+        assertFalse(prefs.contains("monitorAlarmId"))
+        assertFalse(manager.activeNotifications.any { it.id == SessionMonitor.SESSION_NOTICE })
+    }
+
     @Test fun delayedMaintenanceDismissalAndExpiredWork() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("periodicFixture") == "true")
         val instrument = InstrumentationRegistry.getInstrumentation()
@@ -38,6 +61,7 @@ class PeriodicSessionIntegrationTest {
         require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
         fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
             instrument.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
+        requireFixturePermissions(context)
         val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
         val db = DatabaseHelper(context)
         require(db.schedules().isEmpty())

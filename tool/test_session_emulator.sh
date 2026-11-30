@@ -52,6 +52,7 @@ test "$("$adb" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" 
 runner=com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner
 output="$RUNNER_TEMP/draft-assets"
 mkdir -p "$output"
+"$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 run_tests() {
     local report=$1
@@ -77,8 +78,11 @@ cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$outpu
 # Run the cold-periodic fixture in a separate process with clean application storage.
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+"$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 fixture_process
 run_tests periodic-tests.txt -e periodicFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#delayedMaintenanceDismissalAndExpiredWork
-cat "$RUNNER_TEMP/periodic-tests.txt" >> "$output/$prefix.txt"
+"$adb" shell pm revoke com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+run_tests denied-tests.txt -e deniedFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#notificationDenialLeavesInAppPauseAvailable
+cat "$RUNNER_TEMP/periodic-tests.txt" "$RUNNER_TEMP/denied-tests.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"
