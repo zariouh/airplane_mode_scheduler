@@ -9,6 +9,17 @@ import '../widgets/product_layout.dart';
 import '../widgets/system_airplane_settings.dart';
 import '../widgets/appearance_panel.dart';
 
+const _actionPadding = EdgeInsets.symmetric(
+  horizontal: Space.panel,
+  vertical: Space.row,
+);
+// Full-width ink is clipped by the enclosing panel at its outer corners.
+const _groupDivider = Divider(
+  height: 1,
+  indent: Space.panel,
+  endIndent: Space.panel,
+);
+
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -177,12 +188,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SectionTitle('Permissions'),
         Panel(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               AlignedRow(
                 icon: Icons.security_outlined,
                 title: 'Root access',
                 subtitle: rootExplanation,
+                padding: const EdgeInsets.fromLTRB(
+                  Space.panel,
+                  Space.panel,
+                  Space.panel,
+                  Space.row,
+                ),
                 details: [
                   if (rootUnavailable) ...[
                     TextButton(
@@ -202,9 +220,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ],
               ),
-              const SizedBox(height: Space.sm),
-              const Divider(),
-              const SizedBox(height: Space.sm),
+              _groupDivider,
               AlignedRow(
                 icon: Icons.alarm_outlined,
                 title: 'Alarms & reminders',
@@ -212,6 +228,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ? 'Access granted'
                     : 'Allow alarms to run schedules on time.',
                 trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
                 onTap: _busy ? null : () => _open('exactAlarmSettings'),
               ),
             ],
@@ -253,6 +271,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: Space.section),
         Panel(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               AlignedRow(
@@ -262,28 +281,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 trailing: Icon(
                   _advanced ? Icons.expand_less : Icons.expand_more,
                 ),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                expanded: _advanced,
                 onTap: () => setState(() => _advanced = !_advanced),
               ),
               if (_advanced) ...[
-                const SizedBox(height: Space.sm),
-                const Divider(),
+                _groupDivider,
                 AlignedRow(
                   icon: Icons.open_in_new,
                   title: systemAirplaneSettingsLabel,
                   trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
                   onTap: _openSystemSettings,
                 ),
                 if (root == 'authorized')
                   AlignedRow(
                     icon: Icons.security_outlined,
                     title: 'Check root access',
+                    padding: _actionPadding,
+                    feedbackRadius: 0,
                     onTap: locked ? null : () => _toggle('requestRoot'),
                   ),
                 AlignedRow(
                   icon: Icons.fact_check_outlined,
                   title: 'Check airplane-mode control',
                   subtitle: 'Read the current setting and root access.',
-                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
                   onTap: locked || root != 'authorized'
                       ? null
                       : () => _toggle('diagnostic'),
@@ -292,13 +318,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.copy_outlined,
                   title: 'Copy diagnostic report',
                   subtitle: 'Copy the full report for troubleshooting.',
-                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
                   onTap: _busy ? null : _copyDiagnostics,
                 ),
                 AlignedRow(
                   icon: Icons.article_outlined,
                   title: 'Open-source licenses',
-                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: AppConstants.appName,

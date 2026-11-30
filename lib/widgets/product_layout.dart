@@ -65,52 +65,58 @@ class TonalInkWell extends StatelessWidget {
     required this.onTap,
     this.radius = Corners.control,
     this.color,
+    this.showTouchFeedback = true,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final double radius;
   final Color? color;
+  final bool showTouchFeedback;
 
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     // The animated shape fill gives wide rows even coverage while held.
     splashFactory: NoSplash.splashFactory,
+    highlightColor: showTouchFeedback ? null : Colors.transparent,
     customBorder: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     ),
-    overlayColor: interactionOverlay(
-      color ?? Theme.of(context).colorScheme.primary,
-    ),
+    overlayColor: showTouchFeedback
+        ? interactionOverlay(color ?? Theme.of(context).colorScheme.primary)
+        : null,
     child: child,
   );
 }
 
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.color, this.onTap});
+  const Panel({
+    super.key,
+    required this.child,
+    this.color,
+    this.onTap,
+    this.padding = const EdgeInsets.all(Space.panel),
+  });
 
   final Widget child;
   final Color? color;
   final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final content = Padding(padding: padding, child: child);
     return Material(
       color: color ?? colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Corners.panel),
       ),
       clipBehavior: Clip.antiAlias,
-      child: TonalInkWell(
-        radius: Corners.panel,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(Space.panel),
-          child: child,
-        ),
-      ),
+      child: onTap == null
+          ? content
+          : TonalInkWell(radius: Corners.panel, onTap: onTap, child: content),
     );
   }
 }
@@ -130,6 +136,8 @@ class AlignedRow extends StatelessWidget {
     this.foreground,
     this.iconColor,
     this.padding = EdgeInsets.zero,
+    this.feedbackRadius = Corners.control,
+    this.expanded,
   });
 
   final IconData icon;
@@ -143,6 +151,8 @@ class AlignedRow extends StatelessWidget {
   final Color? foreground;
   final Color? iconColor;
   final EdgeInsetsGeometry padding;
+  final double feedbackRadius;
+  final bool? expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -155,91 +165,94 @@ class AlignedRow extends StatelessWidget {
     final iconTrailing = trailing is Icon;
     final firstLine = math.max(line, iconTrailing ? Space.iconLane : iconSize);
     final labelStyle = style.copyWith(color: foreground);
+    final leading = Padding(
+      padding: EdgeInsets.only(top: (firstLine - iconSize) / 2),
+      child: SizedBox(
+        width: Space.iconLane,
+        child: Icon(
+          icon,
+          size: iconSize,
+          color: iconColor ?? foreground ?? theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+    final label = titlePill == null
+        ? Text(title, style: labelStyle)
+        : MergeSemantics(
+            child: Text.rich(
+              TextSpan(
+                text: title,
+                children: [
+                  const TextSpan(text: '\u2002'),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    // WidgetSpan scales its inline child with the surrounding text.
+                    child: MediaQuery.withNoTextScaling(child: titlePill!),
+                  ),
+                ],
+              ),
+              style: labelStyle,
+            ),
+          );
+    final labels = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: (firstLine - line) / 2),
+          child: label,
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: Space.xs),
+          Text(
+            subtitle!,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: foreground ?? theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: Space.sm),
+          ...details,
+        ],
+      ],
+    );
     final row = Padding(
       padding: padding,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: iconTrailing
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.only(top: (firstLine - iconSize) / 2),
-            child: SizedBox(
-              width: Space.iconLane,
-              child: Icon(
-                icon,
-                size: iconSize,
-                color:
-                    iconColor ??
-                    foreground ??
-                    theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: Space.row),
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: EdgeInsets.only(top: (firstLine - line) / 2),
-                  child: titlePill == null
-                      ? Text(title, style: labelStyle)
-                      : MergeSemantics(
-                          child: Text.rich(
-                            TextSpan(
-                              text: title,
-                              children: [
-                                const TextSpan(text: '\u2002'),
-                                WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  // WidgetSpan applies the surrounding text scaler to the inline child.
-                                  child: MediaQuery.withNoTextScaling(
-                                    child: titlePill!,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            style: labelStyle,
-                          ),
-                        ),
-                ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: Space.xs),
-                  Text(
-                    subtitle!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foreground ?? theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                if (details.isNotEmpty) ...[
-                  const SizedBox(height: Space.sm),
-                  ...details,
-                ],
+                leading,
+                const SizedBox(width: Space.row),
+                Expanded(child: labels),
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: Space.sm),
-            if (iconTrailing)
-              Padding(
-                padding: EdgeInsets.only(top: (firstLine - Space.iconLane) / 2),
-                child: trailing!,
-              )
-            else
-              trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: Space.sm), trailing!],
         ],
       ),
     );
     if (onTap == null) return row;
-    return TonalInkWell(
+    final action = TonalInkWell(
       onTap: onTap,
+      radius: feedbackRadius,
+      showTouchFeedback: expanded == null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Space.touch),
         child: Center(heightFactor: 1, child: row),
       ),
     );
+    return expanded == null
+        ? action
+        : MergeSemantics(
+            child: Semantics(button: true, expanded: expanded, child: action),
+          );
   }
 }
 

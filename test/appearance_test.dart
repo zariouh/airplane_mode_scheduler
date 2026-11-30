@@ -62,18 +62,19 @@ void main() {
             });
           }
           final add = find.widgetWithIcon(IconButton, Icons.add);
-          final refresh = find.widgetWithIcon(
-            IconButton,
-            Icons.refresh_outlined,
+          final title = find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Schedules'),
           );
           final style = tester.widget<IconButton>(add).style!;
           final c = productTheme(palette, b).colorScheme;
           expect(style.backgroundColor!.resolve(states), c.primaryContainer);
           expect(style.foregroundColor!.resolve(states), c.primary);
           expect(tester.getSize(add).shortestSide, greaterThanOrEqualTo(48));
+          expect(find.byTooltip('Refresh schedules'), findsNothing);
           expect(
             tester.getCenter(add).dy,
-            closeTo(tester.getCenter(refresh).dy, 1),
+            closeTo(tester.getCenter(title).dy, 1),
           );
         },
       );

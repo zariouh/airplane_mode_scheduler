@@ -88,19 +88,23 @@ class ScheduleCard extends StatelessWidget {
                   Text(
                     'Ends next day',
                     style: AppTypography.meta.copyWith(
-                      color: colors.onSurfaceVariant,
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 if (schedule.description case final description?
                     when description.trim().isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: Space.xs),
+                    padding: EdgeInsets.only(
+                      top: overnight ? Space.sm : Space.xs,
+                    ),
                     child: Text(
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.meta.copyWith(
                         color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ),

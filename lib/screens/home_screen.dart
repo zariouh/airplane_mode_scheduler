@@ -57,12 +57,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         actions: [
           if (_tab == 0)
             IconButton(
-              tooltip: 'Refresh schedules',
-              onPressed: _busy ? null : _refresh,
-              icon: const Icon(Icons.refresh_outlined),
-            ),
-          if (_tab == 0)
-            IconButton(
               tooltip: 'Add schedule',
               onPressed: _busy ? null : () => _edit(),
               style: IconButton.styleFrom(

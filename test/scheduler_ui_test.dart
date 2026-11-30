@@ -17,6 +17,62 @@ import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
   testWidgets(
+    'schedules refresh after Android Settings and from native events',
+    (tester) async {
+      final service = _UpdatingService();
+      addTearDown(service.events.close);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await openApp(tester, service);
+      expect(service.requests, ['snapshot']);
+      expect(find.byTooltip('Refresh schedules'), findsNothing);
+      expect(find.byTooltip('Add schedule'), findsOneWidget);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('Alarms & reminders'));
+      await tester.tap(find.text('Alarms & reminders'));
+      await tester.pumpAndSettle();
+      expect(service.opened, ['exactAlarmSettings']);
+      service.current = {...service.current, 'exact': true};
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(service.requests, ['snapshot', 'snapshot']);
+      expect(find.text('Access granted'), findsNWidgets(2));
+
+      await tester.tap(find.text('Schedules'));
+      await tester.pumpAndSettle();
+      expect(find.text('OFF'), findsOneWidget);
+      service.events.add(
+        SchedulerSnapshot({
+          ...service.current,
+          'observed': true,
+          'schedules': [legacySchedule],
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('ON'), findsOneWidget);
+      await reveal(tester, find.text('Old schedule'));
+      expect(find.text('Old schedule'), findsOneWidget);
+      expect(service.requests, ['snapshot', 'snapshot']);
+    },
+  );
+
+  testWidgets('a failed initial snapshot still offers Try again', (
+    tester,
+  ) async {
+    final service = _UpdatingService()..failSnapshot = true;
+    addTearDown(service.events.close);
+    await openApp(tester, service);
+    expect(find.text('Schedules couldn’t load'), findsOneWidget);
+    service.failSnapshot = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('OFF'), findsOneWidget);
+    expect(service.requests, ['snapshot', 'snapshot']);
+  });
+
+  testWidgets(
     'The system shortcut under Advanced stays aligned and usable at large text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 680);
@@ -938,5 +994,25 @@ class FakeService extends SchedulerService {
       };
     }
     return method == 'snapshot' ? initial : snapshotData;
+  }
+}
+
+class _UpdatingService extends FakeService {
+  final events = StreamController<SchedulerSnapshot>();
+  Map<Object?, Object?> current = {...snapshotData, 'root': 'authorized'};
+  bool failSnapshot = false;
+
+  @override
+  Stream<SchedulerSnapshot> get updates => events.stream;
+
+  @override
+  Future<Map<Object?, Object?>> call(
+    String method, [
+    Map<String, Object?>? arguments,
+  ]) async {
+    if (method != 'snapshot') return super.call(method, arguments);
+    requests.add(method);
+    if (failSnapshot) throw StateError('Snapshot unavailable');
+    return current;
   }
 }
