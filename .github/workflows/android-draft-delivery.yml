@@ -87,6 +87,32 @@ jobs:
           python3 tool/test_migration.py
           python3 tool/test_android_delivery.py
 
+      - name: Configure the CI Maven Central mirror
+        run: |
+          # Hosted runner egress has hit Central's download rate limit during Android lint.
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/android-draft-central.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2')
+          def useCentralMirror = { repositories ->
+              repositories.withType(MavenArtifactRepository).all { repository ->
+                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repository.url = centralMirror
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              useCentralMirror(settings.pluginManagement.repositories)
+              useCentralMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              useCentralMirror(project.buildscript.repositories)
+              useCentralMirror(project.repositories)
+          }
+          GRADLE
+
       - name: Sign, build and test the ARM64 release variant
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
