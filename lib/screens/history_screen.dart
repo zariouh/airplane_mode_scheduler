@@ -48,6 +48,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
+              style: destructiveButtonStyle(
+                Theme.of(context).colorScheme,
+                filled: true,
+              ),
               child: const Text('Clear history'),
             ),
           ],
@@ -116,6 +120,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 onPressed: _clearing ? null : _clear,
+                style: destructiveButtonStyle(Theme.of(context).colorScheme),
                 child: const Text('Clear history'),
               ),
             ),

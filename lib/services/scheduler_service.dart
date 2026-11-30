@@ -10,6 +10,9 @@ class SchedulerSnapshot {
           .map((row) => Schedule.fromMap(Map<String, dynamic>.from(row as Map)))
           .toList(growable: false),
       statuses = Map<String, String>.from(data['statuses'] as Map),
+      _presetScheduleIds = Map<String, String>.from(
+        data['presetScheduleIds'] as Map? ?? const {},
+      ),
       observed = data['observed'] as bool?,
       nextOn = _time(data['nextOn']),
       nextOff = _time(data['nextOff']),
@@ -31,6 +34,7 @@ class SchedulerSnapshot {
 
   final List<Schedule> schedules;
   final Map<String, String> statuses;
+  final Map<String, String> _presetScheduleIds;
   final bool? observed;
   final DateTime? nextOn;
   final DateTime? nextOff;
@@ -49,6 +53,11 @@ class SchedulerSnapshot {
   final bool notifications;
   final bool notificationsAllowed;
   final String? operationReason;
+
+  Schedule? savedPreset(SchedulePreset preset) {
+    final id = _presetScheduleIds[preset.id] ?? preset.id;
+    return schedules.where((schedule) => schedule.id == id).firstOrNull;
+  }
 
   ScheduleStatus statusOf(String id) =>
       ScheduleStatus.values.byName(statuses[id] ?? 'failed');

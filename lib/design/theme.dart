@@ -95,6 +95,7 @@ enum Palette {
       outline: Color(muted),
       outlineVariant: Color.lerp(Color(surface), Color(muted), .28),
       error: dark ? const Color(0xffffb4a7) : const Color(0xffa03024),
+      onError: dark ? const Color(0xff40231f) : Colors.white,
       errorContainer: dark ? const Color(0xff40231f) : const Color(0xffffe8e1),
       onErrorContainer: dark
           ? const Color(0xffffcec5)
@@ -149,6 +150,33 @@ abstract final class AppTypography {
   static final nav = style(12, 600, 1.3, .05);
 }
 
+WidgetStateProperty<Color?> interactionOverlay(
+  Color color,
+) => WidgetStateProperty.resolveWith((states) {
+  if (states.contains(WidgetState.disabled)) return null;
+  if (states.contains(WidgetState.pressed)) return color.withValues(alpha: .09);
+  if (states.contains(WidgetState.focused)) return color.withValues(alpha: .20);
+  if (states.contains(WidgetState.hovered)) return color.withValues(alpha: .06);
+  return null;
+});
+
+ButtonStyle destructiveButtonStyle(ColorScheme colors, {bool filled = false}) =>
+    ButtonStyle(
+      backgroundColor: filled ? WidgetStatePropertyAll(colors.error) : null,
+      foregroundColor: WidgetStatePropertyAll(
+        filled ? colors.onError : colors.error,
+      ),
+      overlayColor: interactionOverlay(filled ? colors.onError : colors.error),
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(
+                color: filled ? colors.onError : colors.error,
+                width: 2,
+              )
+            : BorderSide.none,
+      ),
+    );
+
 ThemeData productTheme(Palette palette, Brightness brightness) {
   final c = palette.scheme(brightness);
   final dark = brightness == Brightness.dark;
@@ -194,6 +222,11 @@ ThemeData productTheme(Palette palette, Brightness brightness) {
             : BorderSide.none,
       );
   return base.copyWith(
+    splashFactory: InkRipple.splashFactory,
+    splashColor: c.primary.withValues(alpha: .09),
+    highlightColor: c.primary.withValues(alpha: .09),
+    focusColor: c.primary.withValues(alpha: .20),
+    hoverColor: c.primary.withValues(alpha: .06),
     textTheme: text,
     scaffoldBackgroundColor: c.surface,
     appBarTheme: AppBarTheme(
@@ -213,10 +246,19 @@ ThemeData productTheme(Palette palette, Brightness brightness) {
               ),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: button.copyWith(side: focusOutline(c.onPrimary)),
+      style: button.copyWith(
+        side: focusOutline(c.onPrimary),
+        overlayColor: interactionOverlay(c.onPrimary),
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: button.copyWith(side: focusOutline(c.primary)),
+      style: button.copyWith(
+        side: focusOutline(c.primary),
+        overlayColor: interactionOverlay(c.primary),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(overlayColor: interactionOverlay(c.primary)),
     ),
     dividerTheme: DividerThemeData(
       thickness: 1,
@@ -239,6 +281,7 @@ ThemeData productTheme(Palette palette, Brightness brightness) {
       shape: shape,
     ),
     switchTheme: SwitchThemeData(
+      overlayColor: interactionOverlay(c.primary),
       trackOutlineWidth: const WidgetStatePropertyAll(1),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.disabled)
@@ -259,6 +302,7 @@ ThemeData productTheme(Palette palette, Brightness brightness) {
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
+      overlayColor: interactionOverlay(c.primary),
       elevation: 0,
       backgroundColor: c.surfaceContainerLow,
       indicatorColor: c.primaryContainer,

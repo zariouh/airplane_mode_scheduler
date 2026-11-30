@@ -115,6 +115,7 @@ class ScheduleCard extends StatelessWidget {
                     PopupMenuButton<String>(
                       tooltip: 'Options for ${schedule.name}',
                       enabled: onEdit != null,
+                      clipBehavior: Clip.antiAlias,
                       onSelected: (choice) {
                         if (choice == 'edit') {
                           onEdit?.call();
@@ -123,13 +124,16 @@ class ScheduleCard extends StatelessWidget {
                         }
                       },
                       itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit schedule'),
+                        _ScheduleMenuItem(
+                          'edit',
+                          'Edit schedule',
+                          Icons.edit_outlined,
                         ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete schedule'),
+                        _ScheduleMenuItem(
+                          'delete',
+                          'Delete schedule',
+                          Icons.delete_outline,
+                          destructive: true,
                         ),
                       ],
                     ),
@@ -139,6 +143,65 @@ class ScheduleCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ScheduleMenuItem extends PopupMenuItem<String> {
+  const _ScheduleMenuItem(
+    String value,
+    this.label,
+    this.icon, {
+    this.destructive = false,
+  }) : super(value: value, height: Space.touch, child: null);
+
+  final String label;
+  final IconData icon;
+  final bool destructive;
+
+  @override
+  PopupMenuItemState<String, _ScheduleMenuItem> createState() =>
+      _ScheduleMenuItemState();
+}
+
+class _ScheduleMenuItemState
+    extends PopupMenuItemState<String, _ScheduleMenuItem> {
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = widget.destructive ? colors.error : colors.onSurface;
+    return MergeSemantics(
+      child: buildSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+          child: TonalInkWell(
+            radius: Corners.tile,
+            color: widget.destructive ? colors.error : colors.primary,
+            onTap: handleTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: widget.height),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.row,
+                  vertical: Space.sm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(widget.icon, color: ink, size: Space.panel),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        style: AppTypography.body.copyWith(color: ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

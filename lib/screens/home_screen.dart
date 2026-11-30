@@ -13,7 +13,7 @@ import '../utils/format_transition.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/product_layout.dart';
-import '../widgets/quick_sleep_card.dart';
+import '../widgets/preset_row.dart';
 import '../widgets/schedule_card.dart';
 import '../widgets/system_airplane_settings.dart';
 import 'add_schedule_screen.dart';
@@ -109,9 +109,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _schedules(SchedulerSnapshot snapshot) {
     final next = snapshot.nextOn;
     final isPaused = snapshot.manualUntil != null;
-    final savedSleep = snapshot.schedules
-        .where((schedule) => schedule.isQuickSleep)
-        .firstOrNull;
     return PageList(
       children: [
         _status(snapshot),
@@ -195,11 +192,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
         const SizedBox(height: Space.panel),
         const Divider(),
-        const SectionTitle('Quick tools', compact: true),
-        QuickSleepCard(
-          saved: savedSleep,
-          onTap: _busy ? null : () => unawaited(_quickSleep(savedSleep)),
-        ),
+        const SectionTitle('Presets', compact: true),
+        for (final preset in SchedulePreset.values)
+          PresetRow(
+            preset: preset,
+            saved: snapshot.savedPreset(preset),
+            onTap: _busy
+                ? null
+                : () => unawaited(
+                    _openPreset(preset, snapshot.savedPreset(preset)),
+                  ),
+          ),
       ],
     );
   }
@@ -436,7 +439,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Future<void> _quickSleep(Schedule? saved) async {
+  Future<void> _openPreset(SchedulePreset preset, Schedule? saved) async {
     if (_busy) return;
     if (saved?.isEnabled == true) {
       await _edit(saved);
@@ -447,13 +450,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (_) => QuickSleepPreview(saved: saved),
+        builder: (_) => PresetPreview(preset: preset, saved: saved),
       );
       if (!mounted || confirmed != true) return;
       if (saved == null) {
-        await _updateSchedule('quickSleep');
+        await _updateSchedule('enablePreset', {'presetId': preset.id});
       } else {
-        await _updateSchedule('setEnabled', saved.id, true);
+        await _updateSchedule('setEnabled', {'id': saved.id, 'enabled': true});
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -490,6 +493,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: destructiveButtonStyle(
+              Theme.of(context).colorScheme,
+              filled: true,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -504,22 +511,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _updateSchedule(method, id, enabled);
+      await _updateSchedule(method, {'id': id, 'enabled': enabled});
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _updateSchedule(
-    String method, [
-    String? id,
-    bool? enabled,
-  ]) async {
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     try {
-      final result = await ref.read(scheduleProvider.notifier).update(method, {
-        'id': id,
-        'enabled': enabled,
-      });
+      final result = await ref
+          .read(scheduleProvider.notifier)
+          .update(method, arguments);
       if (mounted) {
         if (method == 'deleteSchedule') {
           final message = result['outcome'] == 'success'
@@ -529,7 +534,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             context,
           ).showSnackBar(SnackBar(content: Text(message)));
         } else {
-          _showStatus((result['savedId'] as String?) ?? id!);
+          _showStatus(
+            (result['savedId'] as String?) ?? arguments['id'] as String,
+          );
         }
       }
     } catch (_) {

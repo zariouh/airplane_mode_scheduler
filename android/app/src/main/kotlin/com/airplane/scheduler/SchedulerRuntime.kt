@@ -71,6 +71,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             when (method) {
                 "snapshot" -> reconcile("foreground")
                 "saveSchedule" -> edit {
+                    rememberLegacyPresetBeforeEdit(args["id"] as? String)
                     val id = db.save(args, Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
                 }
@@ -82,23 +83,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     db.delete(args["id"] as String)
                     reconcile("schedule edit")
                 }
-                "quickSleep" -> edit {
-                    val existing = db.schedules().firstOrNull {
-                        it["id"] == DatabaseHelper.QUICK_SLEEP ||
-                            it["name"] == "Quick Sleep Mode" &&
-                            (it["id"] as String).all(Char::isDigit) &&
-                            it["description"] == LEGACY_QUICK_SLEEP_DESCRIPTION
-                    }
-                    val id = existing?.get("id") as? String ?: db.save(
-                        mapOf(
-                            "id" to DatabaseHelper.QUICK_SLEEP, "name" to "Quick Sleep Mode",
-                            "description" to LEGACY_QUICK_SLEEP_DESCRIPTION,
-                            "enableTime" to """{"hour":22,"minute":0}""",
-                            "disableTime" to """{"hour":7,"minute":0}""",
-                            "daysOfWeek" to """[true,true,true,true,true,true,true]""",
-                        ), Instant.now(),
-                    )
-                    if (existing?.get("isEnabled") == 0L) db.setEnabled(id, true)
+                "quickSleep", "enablePreset" -> edit {
+                    val preset = if (method == "quickSleep") SchedulePreset.QUICK_SLEEP
+                        else SchedulePreset.fromId(args["presetId"])
+                    val id = db.enablePreset(preset, prefs.getString(LEGACY_QUICK_SLEEP_ID, null), Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
                 }
                 "manual" -> manual(args["enabled"] as Boolean)
@@ -139,6 +127,15 @@ internal class SchedulerRuntime private constructor(private val context: Context
             }
             if (!started) main.post { result(mapOf("error" to "An airplane-mode command is still pending")) }
             emptyMap()
+        }
+    }
+
+    private fun rememberLegacyPresetBeforeEdit(id: String?) {
+        val preset = SchedulePreset.QUICK_SLEEP
+        if (id.isNullOrBlank() || id == preset.id || !id.all(Char::isDigit)) return
+        val remembered = prefs.getString(LEGACY_QUICK_SLEEP_ID, null)
+        if (remembered != id && preset.find(db.schedules(), remembered)?.get("id") == id) {
+            check(prefs.edit().putString(LEGACY_QUICK_SLEEP_ID, id).commit())
         }
     }
 
@@ -311,8 +308,12 @@ internal class SchedulerRuntime private constructor(private val context: Context
             }
             id to status
         }
+        val legacyQuickSleepId = prefs.getString(LEGACY_QUICK_SLEEP_ID, null)
         val snapshot = mapOf(
             "snapshotRevision" to ++snapshotRevision,
+            "presetScheduleIds" to SchedulePreset.entries.mapNotNull { preset ->
+                (preset.find(rows, legacyQuickSleepId)?.get("id") as? String)?.let { preset.id to it }
+            }.toMap(),
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "nextSessionEnd" to plan.nextSessionEnd?.toEpochMilli(),
@@ -575,7 +576,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     companion object {
         private const val TAG = "SchedulerRuntime"
-        private const val LEGACY_QUICK_SLEEP_DESCRIPTION = "Automatically enable airplane mode at bedtime and disable at wake time"
+        private const val LEGACY_QUICK_SLEEP_ID = "legacy_quick_sleep_schedule_id"
 
         @Volatile private var instance: SchedulerRuntime? = null
 

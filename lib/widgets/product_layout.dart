@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../design/dimensions.dart';
+import '../design/theme.dart';
 export '../design/dimensions.dart';
 
 class PageList extends StatelessWidget {
@@ -57,6 +58,35 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
+class TonalInkWell extends StatelessWidget {
+  const TonalInkWell({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.radius = Corners.control,
+    this.color,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final double radius;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    // The animated shape fill gives wide rows even coverage while held.
+    splashFactory: NoSplash.splashFactory,
+    customBorder: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+    ),
+    overlayColor: interactionOverlay(
+      color ?? Theme.of(context).colorScheme.primary,
+    ),
+    child: child,
+  );
+}
+
 class Panel extends StatelessWidget {
   const Panel({super.key, required this.child, this.color, this.onTap});
 
@@ -73,7 +103,8 @@ class Panel extends StatelessWidget {
         borderRadius: BorderRadius.circular(Corners.panel),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: TonalInkWell(
+        radius: Corners.panel,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(Space.panel),
@@ -202,7 +233,7 @@ class AlignedRow extends StatelessWidget {
       ),
     );
     if (onTap == null) return row;
-    return InkWell(
+    return TonalInkWell(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Space.touch),

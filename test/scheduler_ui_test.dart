@@ -85,7 +85,7 @@ void main() {
       await reveal(tester, quickSleep);
       expect(
         tester.getTopLeft(quickSleep).dy,
-        greaterThan(tester.getTopLeft(find.text('Quick tools')).dy),
+        greaterThan(tester.getTopLeft(find.text('Presets')).dy),
       );
       await tester.tap(quickSleep);
       await tester.tap(quickSleep, warnIfMissed: false);
@@ -93,18 +93,21 @@ void main() {
       expect(find.text('Add Quick Sleep?'), findsOneWidget);
       expect(find.textContaining('Airplane mode may turn on'), findsOneWidget);
       expect(find.text('10:00 PM – 7:00 AM'), findsOneWidget);
-      expect(service.quickSleepCalls, 0);
+      expect(service.presetCalls, 0);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(service.quickSleepCalls, 0);
+      expect(service.presetCalls, 0);
 
       await tester.tap(quickSleep);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add schedule'));
       await tester.pumpAndSettle();
       await tester.tap(quickSleep, warnIfMissed: false);
-      expect(service.quickSleepCalls, 1);
-      service.quickSleep.complete({
+      expect(service.presetCalls, 1);
+      expect(service.requestArguments['enablePreset'], {
+        'presetId': 'quick-sleep',
+      });
+      service.presetRequest.complete({
         ...snapshotData,
         'savedId': 'quick-sleep',
         'statuses': {'quick-sleep': 'unsupported'},
@@ -126,11 +129,12 @@ void main() {
         'root': 'authorized',
         'exact': true,
         'statuses': {'12': enabled ? 'armed' : 'inactive'},
+        'presetScheduleIds': {'quick-sleep': '12'},
         'schedules': [
           {
             ...legacySchedule,
             'id': '12',
-            'name': 'Quick Sleep Mode',
+            'name': 'My evening quiet time',
             'description':
                 'Automatically enable airplane mode at bedtime and disable at wake time',
             'enableTime': '{"hour":21,"minute":15}',
@@ -168,8 +172,101 @@ void main() {
           'enabled': true,
         });
       }
-      expect(service.quickSleepCalls, 0);
+      expect(service.presetCalls, 0);
     });
+  }
+
+  testWidgets(
+    'Evening Wind Down previews a daily same-day interval and creates only after confirmation',
+    (tester) async {
+      final service = FakeService();
+      await openApp(tester, service);
+      final evening = find.text('Evening Wind Down');
+      await reveal(tester, evening);
+      expect(find.text('Quick Sleep'), findsOneWidget);
+      expect(find.text('7:00 PM – 9:00 PM'), findsOneWidget);
+      await tester.tap(evening);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(AlertDialog);
+      expect(find.text('Add Evening Wind Down?'), findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.text('7:00 PM – 9:00 PM')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Every day')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Ends next day')),
+        findsNothing,
+      );
+      expect(
+        find.textContaining('Airplane mode may turn on right away'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(service.presetCalls, 0);
+      await tester.tap(evening);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add schedule'));
+      await tester.pumpAndSettle();
+      await tester.tap(evening, warnIfMissed: false);
+      expect(service.presetCalls, 1);
+      expect(service.requestArguments['enablePreset'], {
+        'presetId': 'evening-wind-down',
+      });
+      service.presetRequest.complete({
+        ...snapshotData,
+        'savedId': 'evening-wind-down',
+      });
+      await tester.pumpAndSettle();
+    },
+  );
+
+  for (final enabled in [true, false]) {
+    testWidgets(
+      'Customized Evening Wind Down opens its own saved schedule with enabled=$enabled',
+      (tester) async {
+        final service = FakeService({
+          ...snapshotData,
+          'schedules': [
+            {
+              ...legacySchedule,
+              'id': 'evening-wind-down',
+              'name': 'After dinner reading',
+              'enableTime': '{"hour":18,"minute":15}',
+              'disableTime': '{"hour":20,"minute":45}',
+              'isEnabled': enabled ? 1 : 0,
+            },
+          ],
+          'statuses': {'evening-wind-down': enabled ? 'armed' : 'inactive'},
+        });
+        await openApp(tester, service);
+        final evening = find.text('Evening Wind Down');
+        await reveal(tester, evening);
+        expect(find.text('6:15 PM – 8:45 PM'), findsOneWidget);
+        await tester.tap(evening);
+        await tester.pumpAndSettle();
+        if (enabled) {
+          expect(find.text('Edit schedule'), findsOneWidget);
+          expect(find.text('After dinner reading'), findsOneWidget);
+          expect(find.text('6:15 PM'), findsOneWidget);
+          expect(service.requests, ['snapshot']);
+        } else {
+          expect(find.text('Enable Evening Wind Down?'), findsOneWidget);
+          expect(find.text('6:15 PM – 8:45 PM'), findsNWidgets(2));
+          await tester.tap(find.text('Enable schedule'));
+          await tester.pumpAndSettle();
+          expect(service.requestArguments['setEnabled'], {
+            'id': 'evening-wind-down',
+            'enabled': true,
+          });
+        }
+        expect(service.presetCalls, 0);
+      },
+    );
   }
 
   testWidgets(
@@ -784,13 +881,13 @@ class FakeService extends SchedulerService {
     : initial = initial ?? snapshotData;
 
   final Map<Object?, Object?> initial;
-  final quickSleep = Completer<Map<Object?, Object?>>();
+  final presetRequest = Completer<Map<Object?, Object?>>();
   final opened = <String>[];
   final requestArguments = <String, Map<String, Object?>?>{};
   Map<Object?, Object?>? resumeResult;
   Future<Map<Object?, Object?>>? recoveryResult;
   final requests = <String>[];
-  int quickSleepCalls = 0;
+  int presetCalls = 0;
   Map<String, Object?>? saved;
 
   @override
@@ -815,9 +912,9 @@ class FakeService extends SchedulerService {
       return recoveryResult!;
     }
     if (method == 'setEnabled') return initial;
-    if (method == 'quickSleep') {
-      quickSleepCalls++;
-      return quickSleep.future;
+    if (method == 'enablePreset') {
+      presetCalls++;
+      return presetRequest.future;
     }
     if (method == 'saveSchedule') {
       saved = arguments;

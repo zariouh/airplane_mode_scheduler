@@ -50,7 +50,8 @@ class Weekdays extends StatelessWidget {
                         : c.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(Corners.tile),
                     clipBehavior: Clip.antiAlias,
-                    child: InkWell(
+                    child: TonalInkWell(
+                      radius: Corners.tile,
                       onTap: onChanged == null ? null : () => onChanged!(index),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(

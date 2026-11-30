@@ -23,14 +23,6 @@ class Schedule {
     this.lastExecuted,
   });
 
-  // Match the native preset and its numeric IDs from legacy installations.
-  bool get isQuickSleep =>
-      id == 'quick-sleep' ||
-      (name == QuickSleepPreset.defaultPreset.name &&
-          RegExp(r'^\d+$').hasMatch(id) &&
-          description ==
-              'Automatically enable airplane mode at bedtime and disable at wake time');
-
   // Create a copy with modified fields
   Schedule copyWith({
     String? id,
@@ -156,24 +148,17 @@ extension DayOfWeekExtension on int {
   }
 }
 
-// Quick Sleep Mode Preset
-class QuickSleepPreset {
-  final String name;
-  final TimeOfDayInfo bedtime;
-  final TimeOfDayInfo wakeTime;
-  final List<bool> daysOfWeek;
+enum SchedulePreset {
+  quickSleep('quick-sleep', 'Quick Sleep', 22, 7),
+  eveningWindDown('evening-wind-down', 'Evening Wind Down', 19, 21);
 
-  const QuickSleepPreset({
-    required this.name,
-    required this.bedtime,
-    required this.wakeTime,
-    required this.daysOfWeek,
-  });
+  const SchedulePreset(this.id, this.label, this._startHour, this._endHour);
 
-  static const defaultPreset = QuickSleepPreset(
-    name: 'Quick Sleep Mode',
-    bedtime: TimeOfDayInfo(hour: 22, minute: 0), // 10:00 PM
-    wakeTime: TimeOfDayInfo(hour: 7, minute: 0), // 7:00 AM
-    daysOfWeek: [true, true, true, true, true, true, true], // All days
-  );
+  final String id;
+  final String label;
+  final int _startHour;
+  final int _endHour;
+
+  TimeOfDayInfo get start => TimeOfDayInfo(hour: _startHour, minute: 0);
+  TimeOfDayInfo get end => TimeOfDayInfo(hour: _endHour, minute: 0);
 }

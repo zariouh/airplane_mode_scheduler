@@ -155,7 +155,8 @@ class _PaletteTile extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: TonalInkWell(
+          radius: Corners.tile,
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: Space.touch),

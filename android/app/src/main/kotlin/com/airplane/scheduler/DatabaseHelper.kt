@@ -12,8 +12,8 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class DatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "airplane_scheduler.db", null, VERSION) {
+internal class DatabaseHelper(context: Context, databaseName: String = "airplane_scheduler.db") :
+    SQLiteOpenHelper(context, databaseName, null, VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -71,6 +71,20 @@ internal class DatabaseHelper(context: Context) :
             db.insertOrThrow("schedules", null, record)
         }
         return id
+    }
+
+    fun enablePreset(preset: SchedulePreset, legacyId: String?, now: Instant): String {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val existing = preset.find(schedules(), legacyId)
+            val id = existing?.get("id") as? String ?: save(preset.defaults(), now)
+            if (existing?.get("isEnabled") == 0L) setEnabled(id, true)
+            db.setTransactionSuccessful()
+            return id
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
