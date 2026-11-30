@@ -611,8 +611,9 @@ class FakeService extends SchedulerService {
     if (method == 'resumeAutomation') {
       return resumeResult ?? {...snapshotData, 'outcome': 'success'};
     }
-    if (method == 'recoverConnectivity' && recoveryResult != null)
+    if (method == 'recoverConnectivity' && recoveryResult != null) {
       return recoveryResult!;
+    }
     if (method == 'setEnabled') return initial;
     if (method == 'quickSleep') {
       quickSleepCalls++;
