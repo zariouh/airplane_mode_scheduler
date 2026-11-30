@@ -72,6 +72,9 @@ void main() {
   testWidgets(
     'the preset warning stays above confirmation at 320 dp and enlarged text',
     (tester) async {
+      final font = FontLoader(AppTypography.family)
+        ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+      await font.load();
       tester.view.physicalSize = const Size(320, 680);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 1.65;
