@@ -323,6 +323,25 @@ void main() {
     },
   );
 
+  testWidgets('An unknown setting does not advertise readiness', (
+    tester,
+  ) async {
+    await openApp(
+      tester,
+      FakeService({
+        ...readyWindow,
+        'observed': null,
+        'scheduleWantsOn': false,
+        'nextOn': DateTime.now()
+            .add(const Duration(hours: 1))
+            .millisecondsSinceEpoch,
+      }),
+    );
+    expect(find.text('Unknown'), findsOneWidget);
+    expect(find.text('Next scheduled session'), findsOneWidget);
+    expect(find.text('Ready for the next session'), findsNothing);
+  });
+
   for (final observed in [null, false, true]) {
     testWidgets(
       'A pending command displays only the observed setting ($observed)',

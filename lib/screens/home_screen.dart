@@ -248,6 +248,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ when until != null => 'Scheduling paused',
       _ when snapshot.statuses.containsValue('failed') =>
         'A schedule needs attention',
+      _ when observed == null => null,
       _
           when snapshot.scheduleWantsOn &&
               snapshot.restorationOwned &&

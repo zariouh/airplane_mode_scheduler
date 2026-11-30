@@ -158,16 +158,12 @@ class AlignedRow extends StatelessWidget {
                             TextSpan(
                               text: title,
                               children: [
+                                const TextSpan(text: '\u2002'),
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.middle,
-                                  child: Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      start: Space.row,
-                                    ),
-                                    // WidgetSpan applies the surrounding text scaler to the inline child.
-                                    child: MediaQuery.withNoTextScaling(
-                                      child: titlePill!,
-                                    ),
+                                  // WidgetSpan applies the surrounding text scaler to the inline child.
+                                  child: MediaQuery.withNoTextScaling(
+                                    child: titlePill!,
                                   ),
                                 ),
                               ],
