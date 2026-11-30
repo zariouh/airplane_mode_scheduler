@@ -12,19 +12,19 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: feb4876dfa8547342cf347b4a3ec5de4b0b347de
+  SOURCE_COMMIT: bcb2a3b4f7f9c5a6ee528f4c385639b4ef1e9b28
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.5.2'
-  ARM64_VERSION_CODE: '2011'
-  # Public certificate fingerprint verified from the delivered 1.5.1 APK.
+  VERSION_NAME: '1.6.0'
+  ARM64_VERSION_CODE: '2012'
+  # Public certificate fingerprint verified from the delivered 1.5.2 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   build-and-deliver:
     if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/scheduler-reliability'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: write
     defaults:
@@ -153,6 +153,14 @@ jobs:
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
 
+      - name: Exercise session monitoring on a disposable API 35 emulator
+        run: |
+          # The build uses the pinned SDK installed above. Free the unused base-image
+          # SDK on this ephemeral runner for the emulator's system and userdata images.
+          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+          bash tool/test_session_emulator.sh
+
       - name: Attach and verify draft release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -167,16 +175,17 @@ jobs:
           validate_draft < release.json
           python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
           upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
-          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256"; do
+          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256" "$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt"; do
             type=text/plain
             [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
+            [[ "$file" != *.png ]] || type=image/png
             name=$(jq -rn --arg name "$file" '$name | @uri')
             gh api --method POST -H "Content-Type: $type" --input "$file" "$upload?name=$name" \
               --jq '{name,state,size,digest}'
           done
           gh api "$endpoint" > release.json
           validate_draft < release.json
-          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256"; do
+          for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256" "$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt"; do
             size=$(stat -c %s "$file")
             hash=$(sha256sum "$file" | cut -d ' ' -f 1)
             jq -e --arg name "$file" --argjson size "$size" --arg digest "sha256:$hash" \
