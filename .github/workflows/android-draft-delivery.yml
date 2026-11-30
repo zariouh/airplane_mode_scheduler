@@ -12,12 +12,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: 21cde5a98c455d6be4c0571a52fe7f58151a9081
+  SOURCE_COMMIT: feb4876dfa8547342cf347b4a3ec5de4b0b347de
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.5.1'
-  ARM64_VERSION_CODE: '2010'
-  # Public certificate fingerprint verified from the delivered 1.5.0 APK.
+  VERSION_NAME: '1.5.2'
+  ARM64_VERSION_CODE: '2011'
+  # Public certificate fingerprint verified from the delivered 1.5.1 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
