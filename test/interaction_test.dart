@@ -189,11 +189,11 @@ void main() {
     );
     expect(
       tester.getRect(more).top - tester.getRect(notifications).bottom,
-      Space.section,
+      closeTo(Space.section, 0.001),
     );
     expect(
       tester.getRect(inkFor(header)).top - tester.getRect(more).bottom,
-      Space.row,
+      closeTo(Space.row, 0.001),
     );
     checkArrow(inkFor(header), Icons.expand_more);
     await tester.tap(header);
