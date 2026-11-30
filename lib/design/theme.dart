@@ -137,6 +137,8 @@ abstract final class AppTypography {
   );
   static final screen = style(24, 700, 1.25, -.8);
   static final status = style(26, 600, 1.19, -.8);
+  static final statusPill = style(12, 700, 1.2, .4);
+  static final pauseDeadline = style(20, 600, 1.25, -.35, numeric: true);
   static final deadline = style(36, 600, 1.12, -1.3, numeric: true);
   static final time = style(23, 600, 1.25, -.65, numeric: true);
   static final section = style(18, 700, 1.3, -.4);

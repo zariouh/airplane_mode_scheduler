@@ -91,6 +91,7 @@ class AlignedRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.titlePill,
     this.details = const [],
     this.trailing,
     this.onTap,
@@ -103,6 +104,7 @@ class AlignedRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Widget? titlePill;
   final List<Widget> details;
   final Widget? trailing;
   final VoidCallback? onTap;
@@ -121,6 +123,7 @@ class AlignedRow extends StatelessWidget {
     const iconSize = 20.0;
     final iconTrailing = trailing is Icon;
     final firstLine = math.max(line, iconTrailing ? Space.iconLane : iconSize);
+    final labelStyle = style.copyWith(color: foreground);
     final row = Padding(
       padding: padding,
       child: Row(
@@ -148,7 +151,30 @@ class AlignedRow extends StatelessWidget {
               children: [
                 Padding(
                   padding: EdgeInsets.only(top: (firstLine - line) / 2),
-                  child: Text(title, style: style.copyWith(color: foreground)),
+                  child: titlePill == null
+                      ? Text(title, style: labelStyle)
+                      : MergeSemantics(
+                          child: Text.rich(
+                            TextSpan(
+                              text: title,
+                              children: [
+                                WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: Space.row,
+                                    ),
+                                    // WidgetSpan applies the surrounding text scaler to the inline child.
+                                    child: MediaQuery.withNoTextScaling(
+                                      child: titlePill!,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            style: labelStyle,
+                          ),
+                        ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: Space.xs),

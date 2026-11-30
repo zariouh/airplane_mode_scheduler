@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:airplane_mode_scheduler/design/appearance.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/widgets/weekdays.dart';
+import 'package:airplane_mode_scheduler/widgets/airplane_mode_pill.dart';
 import 'package:airplane_mode_scheduler/widgets/appearance_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,57 @@ void main() {
   tearDown(() => SharedPreferencesAsyncPlatform.instance = null);
   for (final palette in Palette.values) {
     for (final b in Brightness.values) {
+      testWidgets(
+        '${palette.label} ${b.name} renders status contrast and the circular add action',
+        (tester) async {
+          const states = <WidgetState>{};
+          final appearance = (
+            palette: palette,
+            mode: b == Brightness.light ? ThemeMode.light : ThemeMode.dark,
+          );
+          for (final observed in [true, false, null]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await openApp(
+              tester,
+              FakeService({...snapshotData, 'observed': observed}),
+              appearance: appearance,
+            );
+            final pill = find.byType(AirplaneModePill);
+            final box = tester.widget<DecoratedBox>(
+              find.descendant(of: pill, matching: find.byType(DecoratedBox)),
+            );
+            final fill = box.decoration as ShapeDecoration;
+            final label = tester.widget<Text>(
+              find.descendant(of: pill, matching: find.byType(Text)),
+            );
+            expect(fill.shape, isA<StadiumBorder>());
+            expect(
+              contrast(label.style!.color!, fill.color!),
+              greaterThanOrEqualTo(4.5),
+            );
+            expect(label.data, switch (observed) {
+              true => 'ON',
+              false => 'OFF',
+              null => 'Unknown',
+            });
+          }
+          final add = find.widgetWithIcon(IconButton, Icons.add);
+          final refresh = find.widgetWithIcon(
+            IconButton,
+            Icons.refresh_outlined,
+          );
+          final style = tester.widget<IconButton>(add).style!;
+          final c = productTheme(palette, b).colorScheme;
+          expect(style.backgroundColor!.resolve(states), c.primaryContainer);
+          expect(style.foregroundColor!.resolve(states), c.primary);
+          expect(tester.getSize(add).shortestSide, greaterThanOrEqualTo(48));
+          expect(
+            tester.getCenter(add).dy,
+            closeTo(tester.getCenter(refresh).dy, 1),
+          );
+        },
+      );
+
       test('${palette.label} ${b.name} text, control and picker contrast', () {
         final theme = productTheme(palette, b), c = theme.colorScheme;
         for (final surface in [

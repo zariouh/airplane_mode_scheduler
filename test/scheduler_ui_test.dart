@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:airplane_mode_scheduler/app.dart';
+import 'package:airplane_mode_scheduler/design/appearance.dart';
+import 'package:airplane_mode_scheduler/widgets/airplane_mode_pill.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
 import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
@@ -30,6 +33,8 @@ void main() {
       await openApp(tester, service);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.text('Automatic scheduling'), findsNothing);
       final fallback = find.text(systemAirplaneSettingsLabel);
       expect(fallback, findsNothing);
       await reveal(tester, find.text('Advanced'));
@@ -218,32 +223,188 @@ void main() {
   testWidgets('pause explains resuming can turn on and exposes resume', (
     tester,
   ) async {
+    final until = DateTime.now().add(const Duration(hours: 1));
     final service = FakeService({
-      ...snapshotData,
-      'root': 'authorized',
-      'exact': true,
-      'observed': false,
-      'manualUntil': 1796079600000,
-      'nextOff': 1796079600000,
+      ...readyWindow,
+      'manualUntil': until.millisecondsSinceEpoch,
+      'nextOff': until.millisecondsSinceEpoch,
       'overrideReason': 'android_off',
-      'scheduleWantsOn': true,
       'restorationOwned': true,
     });
     await openApp(tester, service);
     expect(find.text('Scheduling paused'), findsOneWidget);
-    expect(find.textContaining('may turn airplane mode on'), findsOneWidget);
-    expect(
-      find.text(
-        'Scheduled switch-off still applies if airplane mode turns back on.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(resumeOnMessage), findsOneWidget);
+    expect(find.textContaining('switch-off'), findsNothing);
+    expect(find.text('Paused'), findsOneWidget);
     await tester.tap(find.text('Resume automation'));
     await tester.pumpAndSettle();
     expect(service.requests, contains('resumeAutomation'));
     expect(find.text('Scheduling paused'), findsNothing);
     expect(find.text('Automatic scheduling resumed.'), findsOneWidget);
   });
+
+  final blockedResume = <String, Map<Object?, Object?>>{
+    'outside the schedule': {'scheduleWantsOn': false},
+    'Android already reports ON': {'observed': true},
+    'the setting is unknown': {'observed': null},
+    'root access is denied': {'root': 'denied'},
+    'alarm access is unavailable': {'exact': false},
+    'the window has no safe end': {'nextOff': null},
+    'there is no ready active schedule': {
+      'statuses': {'legacy-id': 'armed'},
+    },
+    'a schedule alarm failed': {
+      'statuses': {'legacy-id': 'active', 'another-id': 'failed'},
+    },
+    'recovery is paused': {'overrideReason': 'recovery'},
+    'a transition is in progress': {
+      'transitionPending': true,
+      'commandPhase': 'running',
+      'commandTarget': true,
+    },
+    'restoration needs attention': {'restorationFailed': true},
+  };
+  for (final entry in blockedResume.entries) {
+    testWidgets('Resume omits the immediate ON claim when ${entry.key}', (
+      tester,
+    ) async {
+      final until = DateTime.now()
+          .add(const Duration(hours: 1))
+          .millisecondsSinceEpoch;
+      await openApp(
+        tester,
+        FakeService({
+          ...readyWindow,
+          'manualUntil': until,
+          'nextOff': until,
+          ...entry.value,
+        }),
+      );
+      expect(find.text(resumeOnMessage), findsNothing);
+    });
+  }
+
+  testWidgets(
+    'The setting pill is read-only, aligned and independent of the schedule',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await openApp(tester, FakeService(readyWindow));
+        final title = find
+            .ancestor(
+              of: find.byType(AirplaneModePill),
+              matching: find.byType(Text),
+            )
+            .first;
+        final off = find.text('OFF');
+        final icon = find.byIcon(Icons.airplanemode_inactive);
+        expect(off, findsOneWidget);
+        expect(find.text('ON'), findsNothing);
+        expect(find.text('Active now'), findsOneWidget);
+        expect(
+          tester.getCenter(off).dy,
+          closeTo(tester.getCenter(title).dy, 1.5),
+        );
+        expect(
+          tester.getCenter(icon).dy,
+          closeTo(tester.getCenter(title).dy, 1.5),
+        );
+        final heading = find.ancestor(
+          of: find.byType(AirplaneModePill),
+          matching: find.byType(MergeSemantics),
+        );
+        final data = tester.getSemantics(heading.first).getSemanticsData();
+        expect(data.label, contains('Airplane mode'));
+        expect(data.label, contains('Off'));
+        expect(data.hasAction(SemanticsAction.tap), isFalse);
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  for (final observed in [null, false, true]) {
+    testWidgets(
+      'A pending command displays only the observed setting ($observed)',
+      (tester) async {
+        final onRequest = observed != true;
+        await openApp(
+          tester,
+          FakeService({
+            ...readyWindow,
+            'observed': observed,
+            'transitionPending': true,
+            'commandPhase': 'running',
+            'commandTarget': onRequest,
+          }),
+        );
+        final label = switch (observed) {
+          true => 'ON',
+          false => 'OFF',
+          null => 'Unknown',
+        };
+        for (final choice in ['ON', 'OFF', 'Unknown']) {
+          expect(
+            find.text(choice),
+            choice == label ? findsOneWidget : findsNothing,
+          );
+        }
+        expect(
+          find.text(
+            onRequest
+                ? 'Turning airplane mode on…'
+                : 'Turning airplane mode off…',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'Pause deadline and controls fit at 320 dp with 2x text and a 24-hour clock',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 680);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = true;
+      tester.platformDispatcher.localesTestValue = const [Locale('en', 'GB')];
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final now = DateTime.now();
+      final end = DateTime(now.year, now.month, now.day + 1, 7, 5);
+      await openApp(
+        tester,
+        FakeService({
+          ...readyWindow,
+          'manualUntil': end.millisecondsSinceEpoch,
+          'nextOff': end.millisecondsSinceEpoch,
+        }),
+      );
+      final title = find
+          .ancestor(
+            of: find.byType(AirplaneModePill),
+            matching: find.byType(Text),
+          )
+          .first;
+      final deadline = find.text('Until 07:05');
+      expect(find.text('OFF'), findsOneWidget);
+      expect(tester.getTopLeft(deadline).dx, tester.getTopLeft(title).dx);
+      expect(
+        tester.getTopLeft(find.text(resumeOnMessage)).dx,
+        tester.getTopLeft(title).dx,
+      );
+      await reveal(tester, find.text('Resume automation'));
+      expect(
+        tester
+            .getSize(find.widgetWithText(TextButton, 'Resume automation'))
+            .height,
+        greaterThanOrEqualTo(Space.touch),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final result in ['failed', 'pending', 'paused']) {
     testWidgets('Resume reports the actual engine response for $result', (
@@ -272,9 +433,9 @@ void main() {
       };
       await openApp(tester, service);
       expect(find.text('You paused scheduling'), findsOneWidget);
-      expect(find.text('Until 9:05 AM · Tomorrow'), findsOneWidget);
+      expect(find.text('Until 9:05 AM'), findsOneWidget);
       expect(find.textContaining('Tomorrow, 10:00 PM'), findsOneWidget);
-      expect(find.textContaining('Scheduled switch-off'), findsNothing);
+      expect(find.textContaining('switch-off'), findsNothing);
       await tester.tap(find.text('Resume automation'));
       await tester.pumpAndSettle();
       expect(find.text('Automatic scheduling resumed.'), findsNothing);
@@ -361,7 +522,7 @@ void main() {
     await openApp(tester, service);
     expect(find.text('Scheduling paused for recovery'), findsOneWidget);
     expect(find.text('Airplane mode needs attention'), findsNothing);
-    expect(find.textContaining('Resuming now may'), findsNothing);
+    expect(find.textContaining('Resuming now'), findsNothing);
   });
 
   testWidgets('failed restoration exposes an explicit OFF action', (
@@ -545,7 +706,7 @@ void main() {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
         await openApp(tester, FakeService());
         final colors = Theme.of(
-          tester.element(find.text('Airplane mode is off')),
+          tester.element(find.byType(AirplaneModePill)),
         ).colorScheme;
         expect(
           contrast(colors.onPrimaryContainer, colors.primaryContainer),
@@ -564,10 +725,30 @@ void main() {
   );
 }
 
-Future<void> openApp(WidgetTester tester, FakeService service) async {
+const resumeOnMessage = 'Resuming now turns airplane mode back on.';
+final readyWindow = <Object?, Object?>{
+  ...snapshotData,
+  'root': 'authorized',
+  'exact': true,
+  'observed': false,
+  'scheduleWantsOn': true,
+  'schedules': [
+    {...legacySchedule, 'isEnabled': 1},
+  ],
+  'statuses': {'legacy-id': 'active'},
+};
+
+Future<void> openApp(
+  WidgetTester tester,
+  FakeService service, {
+  Appearance? appearance,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [schedulerServiceProvider.overrideWithValue(service)],
+      overrides: [
+        schedulerServiceProvider.overrideWithValue(service),
+        if (appearance != null) initialAppearance.overrideWithValue(appearance),
+      ],
       child: const AirplaneModeSchedulerApp(),
     ),
   );

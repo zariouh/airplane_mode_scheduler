@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/theme.dart';
+import '../widgets/airplane_mode_pill.dart';
 import '../widgets/session_deadline.dart';
 import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
@@ -65,6 +66,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               tooltip: 'Add schedule',
               onPressed: _busy ? null : () => _edit(),
               style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 foregroundColor: Theme.of(context).colorScheme.primary,
               ),
               icon: const Icon(Icons.add),
@@ -265,14 +267,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Panel(
         color: background,
         child: AlignedRow(
-          icon: observed == true
-              ? Icons.airplanemode_active
-              : Icons.airplanemode_inactive,
-          title: switch (observed) {
-            true => 'Airplane mode is on',
-            false => 'Airplane mode is off',
-            null => 'Airplane mode status unknown',
+          icon: switch (observed) {
+            true => Icons.airplanemode_active,
+            false => Icons.airplanemode_inactive,
+            null => Icons.flight_outlined,
           },
+          title: 'Airplane mode',
+          titlePill: AirplaneModePill(observed: observed),
           titleStyle: AppTypography.status.copyWith(color: colors.onSurface),
           iconColor: tint,
           subtitle: state,
@@ -305,49 +306,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final recovering = snapshot.overrideReason == 'recovery';
-    final canSwitchOn =
+    final end = snapshot.nextOff;
+    final now = DateTime.now();
+    // Native Resume still checks alarms and the live setting before requesting ON.
+    final resumesWindow =
+        !recovering &&
         snapshot.scheduleWantsOn &&
         snapshot.observed == false &&
+        snapshot.commandPhase == null &&
         snapshot.root == 'authorized' &&
         snapshot.exact &&
-        snapshot.nextOff != null;
+        end != null &&
+        end.isAfter(now) &&
+        until.isAfter(now) &&
+        snapshot.statuses.containsValue('active') &&
+        snapshot.statuses.values.every(
+          (status) =>
+              status == 'active' || status == 'armed' || status == 'inactive',
+        );
+    final time = TimeOfDay.fromDateTime(until).format(context);
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      Wrap(
+        spacing: Space.sm,
+        runSpacing: Space.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: Space.xs),
-            child: Icon(
-              recovering
-                  ? Icons.sync_problem_outlined
-                  : Icons.pause_circle_outline,
-              size: Space.panel,
-              color: recovering ? Signal.pause.ink(theme.brightness) : muted,
-            ),
-          ),
-          const SizedBox(width: Space.xs),
-          Expanded(
-            child: Text(
-              'Until ${TimeOfDay.fromDateTime(until).format(context)} · ${formatDay(context, until)}',
-              style: AppTypography.title,
-            ),
+          Text('Until $time', style: AppTypography.pauseDeadline),
+          Text(
+            formatDay(context, until),
+            style: AppTypography.meta.copyWith(color: muted),
           ),
         ],
       ),
-      if (snapshot.restorationOwned && snapshot.nextOff != null) ...[
+      if (resumesWindow) ...[
         const SizedBox(height: Space.xs),
         Text(
-          snapshot.observed == false
-              ? 'Scheduled switch-off still applies if airplane mode turns back on.'
-              : 'The scheduled switch-off still applies.',
-          style: AppTypography.meta.copyWith(color: muted),
-        ),
-      ],
-      if (canSwitchOn) ...[
-        const SizedBox(height: Space.xs),
-        Text(
-          'Resuming now may turn airplane mode on.',
-          style: AppTypography.meta.copyWith(color: muted),
+          'Resuming now turns airplane mode back on.',
+          style: AppTypography.body.copyWith(color: muted),
         ),
       ],
       TextButton(

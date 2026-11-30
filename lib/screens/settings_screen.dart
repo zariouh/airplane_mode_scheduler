@@ -175,7 +175,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
-        const SectionTitle('Automatic scheduling'),
+        const SectionTitle('Permissions'),
         Panel(
           child: Column(
             children: [

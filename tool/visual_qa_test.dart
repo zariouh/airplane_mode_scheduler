@@ -52,6 +52,7 @@ Map<Object?, Object?> state(String scenario) {
     'recovery-pause',
     'paused-24h',
     'pending',
+    'pending-unknown',
     'stalled',
     'recovery',
     'overlap',
@@ -104,12 +105,11 @@ Map<Object?, Object?> state(String scenario) {
         ? 'unavailable'
         : 'authorized',
     'exact': !empty,
-    'observed':
-        scenario == 'active' ||
-        scenario == 'overlap' ||
-        scenario == 'recovery' ||
-        scenario == 'stalled' ||
-        scenario == 'independent',
+    'observed': switch (scenario) {
+      'unknown' || 'pending-unknown' => null,
+      'active' || 'overlap' || 'recovery' || 'stalled' || 'independent' => true,
+      _ => false,
+    },
     'scheduleWantsOn': active,
     'activeScheduleIds': active ? ['sleep'] : [],
     'nextOn': empty ? null : next.millisecondsSinceEpoch,
@@ -130,13 +130,17 @@ Map<Object?, Object?> state(String scenario) {
       'paused' || 'paused-24h' => 'android_off',
       _ => null,
     },
-    'transitionPending': scenario == 'pending' || scenario == 'stalled',
+    'transitionPending': const {
+      'pending',
+      'pending-unknown',
+      'stalled',
+    }.contains(scenario),
     'commandPhase': switch (scenario) {
-      'pending' => 'running',
+      'pending' || 'pending-unknown' => 'running',
       'stalled' => 'stalled',
       _ => null,
     },
-    'commandTarget': scenario == 'pending',
+    'commandTarget': scenario.startsWith('pending'),
     'restorationFailed': scenario == 'recovery' || scenario == 'stalled',
     'notifications': true,
     'notificationsAllowed': true,
@@ -231,6 +235,11 @@ void main() {
     'quick-tools',
     'quick-preview',
     'pending',
+    'unknown',
+    'pending-unknown',
+    'small-active',
+    'small-unknown',
+    'small-24h',
     'recovery',
     'overlap',
     'settings',
@@ -259,7 +268,13 @@ void main() {
     'settings-appearance',
     for (final palette in Palette.values)
       for (final brightness in ['light', 'dark'])
-        for (final screen in ['active', 'paused', 'picker', 'appearance'])
+        for (final screen in [
+          'active',
+          'off',
+          'paused',
+          'picker',
+          'appearance',
+        ])
           '${palette.name}-$brightness-$screen',
   ];
   final selection = Platform.environment['VISUAL_QA_SCENES']?.split(',');
@@ -304,6 +319,8 @@ void main() {
         'small-editor' => 'multiple',
         'settings-stock' || 'small-settings' => 'empty',
         'small-large-text' => 'paused',
+        'small-unknown' => 'unknown',
+        'small-24h' => 'paused-24h',
         'large' || 'menu' || 'keyboard' || 'small-days' => 'multiple',
         'handover' || 'small-root' => 'active',
         'settings-denied' => 'denied',

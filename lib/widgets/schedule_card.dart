@@ -146,7 +146,7 @@ class ScheduleCard extends StatelessWidget {
 
 String scheduleLabel(ScheduleStatus status, {bool paused = false}) =>
     switch (status) {
-      ScheduleStatus.active => paused ? 'Paused' : 'Active window',
+      ScheduleStatus.active => paused ? 'Paused' : 'Active now',
       ScheduleStatus.armed => 'Upcoming',
       ScheduleStatus.inactive => 'Disabled',
       ScheduleStatus.pending => 'Alarm access needed',
