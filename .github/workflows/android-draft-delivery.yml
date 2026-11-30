@@ -12,11 +12,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: 9b017b6972c3c772ac6c32ff234eec14f842d41e
+  SOURCE_COMMIT: 0c7d70de307454479f549c78169e82a6667398d0
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.4.2'
-  ARM64_VERSION_CODE: '2008'
+  VERSION_NAME: '1.5.0'
+  ARM64_VERSION_CODE: '2009'
 
 jobs:
   build-and-deliver:
@@ -33,6 +33,13 @@ jobs:
         with:
           ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
+
+      - name: Require permanent signing configuration
+        env:
+          TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
+        run: python3 tool/android_delivery.py preflight
 
       - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
@@ -76,39 +83,26 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub --reporter expanded
           python3 tool/test_migration.py
+          python3 tool/test_android_delivery.py
 
       - name: Sign, build and test the ARM64 release variant
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: |
           umask 077
           test ! -e android/key.properties
           key="$RUNNER_TEMP/development-test.jks"
           trap 'rm -f -- android/key.properties "$key"' EXIT
-          if [[ -n "$TEST_SIGNING_KEYSTORE_BASE64" && -n "$TEST_SIGNING_PASSWORD" ]]; then
-            printf '%s' "$TEST_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$key"
-            export password="$TEST_SIGNING_PASSWORD"
-            echo "SIGNING_PROFILE=persistent development test key" >> "$GITHUB_ENV"
-          elif [[ -z "$TEST_SIGNING_KEYSTORE_BASE64" && -z "$TEST_SIGNING_PASSWORD" ]]; then
-            password=$(openssl rand -hex 24)
-            export password
-            echo "::add-mask::$password"
-            keytool -genkeypair -storetype JKS -keystore "$key" -storepass:env password \
-              -keypass:env password -alias development-test -keyalg RSA -keysize 2048 \
-              -validity 3650 -dname 'CN=Airplane Mode Scheduler GitHub Development Test'
-            echo "SIGNING_PROFILE=temporary development test key (fresh installation required)" >> "$GITHUB_ENV"
-          else
-            echo "::error::Configure both development signing secrets or leave both unset"
-            exit 1
-          fi
-          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=development-test\nkeyPassword=%s\n' \
-            "$key" "$password" "$password" > android/key.properties
-          unset password TEST_SIGNING_KEYSTORE_BASE64 TEST_SIGNING_PASSWORD
+          python3 tool/android_delivery.py prepare "$key" android/key.properties
+          unset TEST_SIGNING_KEYSTORE_BASE64 TEST_SIGNING_PASSWORD
           flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub
           (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
 
       - name: Verify the signed APK
+        env:
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: |
           output="$RUNNER_TEMP/draft-assets"
           mkdir -p "$output"
@@ -122,9 +116,7 @@ jobs:
           grep -Fx "native-code: 'arm64-v8a'" badging.txt
           if grep -q '^application-debuggable' badging.txt; then exit 1; fi
           "$tools/apksigner" verify --verbose --print-certs "$name" | tee signing.txt
-          certificate=$(awk -F ': ' '/Signer #1 certificate SHA-256 digest:/ {print $2}' signing.txt)
-          [[ "$certificate" =~ ^[[:xdigit:]]{64}$ ]]
-          printf '%s\n' "$certificate" > certificate.sha256
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" verify-apk signing.txt > certificate.sha256
           sha256sum "$name" > "$name.sha256"
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
@@ -139,7 +131,9 @@ jobs:
             jq -e --arg commit "$RELEASE_TARGET_COMMIT" --argjson id "$RELEASE_ID" \
               '.draft and .id == $id and .target_commitish == $commit' >/dev/null
           }
-          gh api "$endpoint" | validate_draft
+          gh api "$endpoint" > release.json
+          validate_draft < release.json
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
           upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
           for file in "$DELIVERY_NAME" "$DELIVERY_NAME.sha256"; do
             type=text/plain
@@ -162,11 +156,11 @@ jobs:
           certificate=$(cat certificate.sha256)
           size=$(stat -c %s "$DELIVERY_NAME")
           {
-            printf '\n\n## %s ARM64 status and pause UI test\n\n' "$VERSION_NAME"
+            printf '\n\n## %s ARM64 release update\n\n' "$VERSION_NAME"
             printf -- '- Asset: `%s`\n- Source: `%s`\n' "$DELIVERY_NAME" "$SOURCE_COMMIT"
             printf -- '- Package: `com.airplane.scheduler`, version `%s`, ARM64 version code `%s`\n' "$VERSION_NAME" "$ARM64_VERSION_CODE"
             printf -- '- Size: %s bytes\n- APK SHA-256: `%s`\n- Signing certificate SHA-256: `%s`\n' "$size" "$hash" "$certificate"
-            printf '\nSigning profile: %s. Verify signer compatibility before an in-place update. Real-device verification is required.\n' "$SIGNING_PROFILE"
+            printf '\nSigning profile: permanent repository-owner signing key.\n'
             printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$SOURCE_COMMIT"
           } > delivery-notes.md
           jq --rawfile notes delivery-notes.md \
