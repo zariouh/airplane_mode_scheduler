@@ -48,7 +48,9 @@ class ScheduleCard extends StatelessWidget {
     final foreground = needsAttention
         ? colors.error
         : status == ScheduleStatus.active
-        ? (paused ? Signal.pause : Signal.active).ink(theme.brightness)
+        ? (paused
+              ? colors.onSurfaceVariant
+              : Signal.active.ink(theme.brightness))
         : colors.onSurfaceVariant;
     const indent = Space.iconLane + Space.row;
     return Panel(
@@ -59,7 +61,7 @@ class ScheduleCard extends StatelessWidget {
             icon: overnight ? Icons.bedtime_outlined : Icons.schedule_outlined,
             iconColor: colors.primary,
             title: schedule.name,
-            subtitle: _recurrence(context),
+            subtitle: formatRecurrence(context, schedule.daysOfWeek),
             trailing: Semantics(
               label: 'Enable ${schedule.name}',
               child: Switch(value: schedule.isEnabled, onChanged: onToggle),
@@ -140,26 +142,11 @@ class ScheduleCard extends StatelessWidget {
       ),
     );
   }
-
-  String _recurrence(BuildContext context) {
-    final days = schedule.daysOfWeek;
-    if (days.every((day) => day)) return 'Every day';
-    if (days.take(5).every((day) => day) && days.skip(5).every((day) => !day)) {
-      return 'Weekdays';
-    }
-    if (days.take(5).every((day) => !day) && days.skip(5).every((day) => day)) {
-      return 'Weekends';
-    }
-    return [
-      for (final (index, selected) in days.indexed)
-        if (selected) weekday(context, index),
-    ].join(', ');
-  }
 }
 
 String scheduleLabel(ScheduleStatus status, {bool paused = false}) =>
     switch (status) {
-      ScheduleStatus.active => paused ? 'Temporarily paused' : 'Active window',
+      ScheduleStatus.active => paused ? 'Paused' : 'Active window',
       ScheduleStatus.armed => 'Upcoming',
       ScheduleStatus.inactive => 'Disabled',
       ScheduleStatus.pending => 'Alarm access needed',

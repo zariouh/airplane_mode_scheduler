@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
+import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
+import 'package:airplane_mode_scheduler/widgets/system_airplane_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +14,7 @@ import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
   testWidgets(
-    'Android Settings shares the controls text column at large text',
+    'The system shortcut under Advanced stays aligned and usable at large text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 680);
       tester.view.devicePixelRatio = 1;
@@ -20,15 +22,28 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
-      final service = FakeService();
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'exact': true,
+      });
       await openApp(tester, service);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      final mode = find.text('Airplane mode');
-      final fallback = find.text('Open Android Settings');
-      expect(tester.getTopLeft(fallback).dx, tester.getTopLeft(mode).dx);
+      final fallback = find.text(systemAirplaneSettingsLabel);
+      expect(fallback, findsNothing);
+      await reveal(tester, find.text('Advanced'));
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await reveal(tester, fallback);
+      expect(
+        tester.getTopLeft(fallback).dx,
+        tester.getTopLeft(find.text('Open-source licenses')).dx,
+      );
+      expect(find.text('Check root access'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(fallback);
+      await tester.pumpAndSettle();
       expect(service.opened, ['airplaneSettings']);
     },
   );
@@ -49,32 +64,142 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Open Android Settings'));
+    await reveal(tester, find.text(systemAirplaneSettingsLabel));
+    await tester.tap(find.text(systemAirplaneSettingsLabel));
     await tester.pumpAndSettle();
     expect(service.opened, ['airplaneSettings']);
   });
 
-  testWidgets('repeated Quick Sleep taps wait for the in-flight operation', (
-    tester,
-  ) async {
-    final service = FakeService();
-    await openApp(tester, service);
+  testWidgets(
+    'Quick Sleep previews the switch, cancel does nothing and confirmation adds once',
+    (tester) async {
+      final service = FakeService();
+      await openApp(tester, service);
 
-    await tester.ensureVisible(find.text('Quick Sleep'));
-    await tester.tap(find.text('Quick Sleep'));
-    await tester.tap(find.text('Quick Sleep'));
-    expect(service.quickSleepCalls, 1);
-    service.quickSleep.complete({
-      ...snapshotData,
-      'savedId': 'quick-sleep',
-      'statuses': {'quick-sleep': 'unsupported'},
+      final quickSleep = find.text('Quick Sleep');
+      await reveal(tester, quickSleep);
+      expect(
+        tester.getTopLeft(quickSleep).dy,
+        greaterThan(tester.getTopLeft(find.text('Quick tools')).dy),
+      );
+      await tester.tap(quickSleep);
+      await tester.tap(quickSleep, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Add Quick Sleep?'), findsOneWidget);
+      expect(find.textContaining('Airplane mode may turn on'), findsOneWidget);
+      expect(find.text('10:00 PM – 7:00 AM'), findsOneWidget);
+      expect(service.quickSleepCalls, 0);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(service.quickSleepCalls, 0);
+
+      await tester.tap(quickSleep);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add schedule'));
+      await tester.pumpAndSettle();
+      await tester.tap(quickSleep, warnIfMissed: false);
+      expect(service.quickSleepCalls, 1);
+      service.quickSleep.complete({
+        ...snapshotData,
+        'savedId': 'quick-sleep',
+        'statuses': {'quick-sleep': 'unsupported'},
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Schedule saved. Finish setup to switch automatically.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  for (final enabled in [true, false]) {
+    testWidgets('Quick Sleep reuses a legacy preset with enabled=$enabled', (
+      tester,
+    ) async {
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'exact': true,
+        'statuses': {'12': enabled ? 'armed' : 'inactive'},
+        'schedules': [
+          {
+            ...legacySchedule,
+            'id': '12',
+            'name': 'Quick Sleep Mode',
+            'description':
+                'Automatically enable airplane mode at bedtime and disable at wake time',
+            'enableTime': '{"hour":21,"minute":15}',
+            'isEnabled': enabled ? 1 : 0,
+          },
+        ],
+      });
+      await openApp(tester, service);
+      await reveal(tester, find.text('Quick Sleep'));
+      expect(
+        find.text(enabled ? 'Edit saved schedule' : 'Enable saved schedule'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Quick Sleep'));
+      await tester.pumpAndSettle();
+      if (enabled) {
+        expect(find.text('Edit schedule'), findsOneWidget);
+        expect(find.text('9:15 PM'), findsOneWidget);
+        expect(service.requests, ['snapshot']);
+      } else {
+        expect(find.text('Enable Quick Sleep?'), findsOneWidget);
+        expect(find.text('9:15 PM – 7:00 AM'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Mon'),
+          ),
+          findsOneWidget,
+        );
+        expect(service.requests, ['snapshot']);
+        await tester.tap(find.text('Enable schedule'));
+        await tester.pumpAndSettle();
+        expect(service.requestArguments['setEnabled'], {
+          'id': '12',
+          'enabled': true,
+        });
+      }
+      expect(service.quickSleepCalls, 0);
     });
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Schedule saved. Finish setup to switch automatically.'),
-      findsOneWidget,
-    );
-  });
+  }
+
+  testWidgets(
+    'short actionable rows center their label and icons in the touch target',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topCenter,
+              child: AlignedRow(
+                icon: Icons.open_in_new,
+                title: 'Single line',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      final row = find.descendant(
+        of: find.byType(AlignedRow),
+        matching: find.byType(InkWell),
+      );
+      final center = tester.getCenter(row).dy;
+      expect(tester.getSize(row).height, Space.touch);
+      for (final item in [
+        find.text('Single line'),
+        find.byIcon(Icons.open_in_new),
+        find.byIcon(Icons.chevron_right),
+      ]) {
+        expect(tester.getCenter(item).dy, closeTo(center, 1));
+      }
+    },
+  );
 
   testWidgets('History navigation displays a persisted outcome', (
     tester,
@@ -106,15 +231,137 @@ void main() {
     });
     await openApp(tester, service);
     expect(find.text('Scheduling paused'), findsOneWidget);
-    expect(find.textContaining('may turn it back on'), findsOneWidget);
+    expect(find.textContaining('may turn airplane mode on'), findsOneWidget);
     expect(
-      find.text('If it’s on at the end, the app will try to turn it off.'),
+      find.text(
+        'Scheduled switch-off still applies if airplane mode turns back on.',
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Resume automation'));
     await tester.pumpAndSettle();
     expect(service.requests, contains('resumeAutomation'));
     expect(find.text('Scheduling paused'), findsNothing);
+    expect(find.text('Automatic scheduling resumed.'), findsOneWidget);
+  });
+
+  for (final result in ['failed', 'pending', 'paused']) {
+    testWidgets('Resume reports the actual engine response for $result', (
+      tester,
+    ) async {
+      final today = DateTime.now();
+      final until = DateTime(today.year, today.month, today.day + 1, 9, 5);
+      final next = DateTime(today.year, today.month, today.day + 1, 22);
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'exact': true,
+        'manualUntil': until.millisecondsSinceEpoch,
+        'nextOn': next.millisecondsSinceEpoch,
+        'nextOff': until.millisecondsSinceEpoch,
+        'overrideReason': 'manual_off',
+        'scheduleWantsOn': true,
+      });
+      service.resumeResult = {
+        ...service.initial,
+        'manualUntil': result == 'paused' ? until.millisecondsSinceEpoch : null,
+        'outcome': result == 'failed' ? 'failed' : 'success',
+        'transitionPending': result == 'pending',
+        if (result == 'pending') 'commandPhase': 'running',
+        if (result == 'pending') 'commandTarget': true,
+      };
+      await openApp(tester, service);
+      expect(find.text('You paused scheduling'), findsOneWidget);
+      expect(find.text('Until 9:05 AM · Tomorrow'), findsOneWidget);
+      expect(find.textContaining('Tomorrow, 10:00 PM'), findsOneWidget);
+      expect(find.textContaining('Scheduled switch-off'), findsNothing);
+      await tester.tap(find.text('Resume automation'));
+      await tester.pumpAndSettle();
+      expect(find.text('Automatic scheduling resumed.'), findsNothing);
+      expect(
+        find.text(switch (result) {
+          'failed' => 'Pause ended. Scheduling needs attention.',
+          'pending' => 'Switching airplane mode…',
+          _ => 'Scheduling is still paused.',
+        }),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets(
+    'a stalled recovery leaves the system shortcut active on Home and Settings',
+    (tester) async {
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'exact': true,
+        'observed': true,
+        'restorationFailed': true,
+        'restorationOwned': true,
+        'transitionPending': true,
+        'commandPhase': 'stalled',
+      });
+      await openApp(tester, service);
+      expect(find.text('Switching needs attention'), findsOneWidget);
+      final restore = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Restore connectivity'),
+      );
+      expect(restore.onPressed, isNull);
+      final link = find.text(systemAirplaneSettingsLabel);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(service.opened, ['airplaneSettings', 'airplaneSettings']);
+      expect(service.requests, ['snapshot']);
+    },
+  );
+
+  testWidgets('a recovery request in flight leaves system settings available', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'root': 'authorized',
+      'restorationFailed': true,
+      'restorationOwned': true,
+    });
+    final recovery = Completer<Map<Object?, Object?>>();
+    service.recoveryResult = recovery.future;
+    await openApp(tester, service);
+    await tester.tap(find.text('Restore connectivity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(systemAirplaneSettingsLabel));
+    await tester.pumpAndSettle();
+    expect(service.opened, ['airplaneSettings']);
+    expect(
+      service.requests.where((method) => method == 'recoverConnectivity'),
+      hasLength(1),
+    );
+    recovery.complete({
+      ...snapshotData,
+      'operation': {'pending': true},
+    });
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a recovery pause has its own explanation', (tester) async {
+    final service = FakeService({
+      ...snapshotData,
+      'root': 'authorized',
+      'exact': true,
+      'manualUntil': DateTime.now()
+          .add(const Duration(hours: 1))
+          .millisecondsSinceEpoch,
+      'overrideReason': 'recovery',
+    });
+    await openApp(tester, service);
+    expect(find.text('Scheduling paused for recovery'), findsOneWidget);
+    expect(find.text('Airplane mode needs attention'), findsNothing);
+    expect(find.textContaining('Resuming now may'), findsNothing);
   });
 
   testWidgets('failed restoration exposes an explicit OFF action', (
@@ -158,7 +405,8 @@ void main() {
     expect(find.text('Turning airplane mode on…'), findsOneWidget);
     expect(find.text('Scheduling paused'), findsNothing);
     expect(find.text('Airplane mode needs attention'), findsNothing);
-    await tester.tap(find.text('Open Android Settings'));
+    await reveal(tester, find.text(systemAirplaneSettingsLabel));
+    await tester.tap(find.text(systemAirplaneSettingsLabel));
     await tester.pumpAndSettle();
     expect(service.opened, ['airplaneSettings']);
   });
@@ -326,6 +574,11 @@ Future<void> openApp(WidgetTester tester, FakeService service) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder.hitTestable(), 120);
+  await tester.pumpAndSettle();
+}
+
 class FakeService extends SchedulerService {
   FakeService([Map<Object?, Object?>? initial])
     : initial = initial ?? snapshotData;
@@ -333,6 +586,9 @@ class FakeService extends SchedulerService {
   final Map<Object?, Object?> initial;
   final quickSleep = Completer<Map<Object?, Object?>>();
   final opened = <String>[];
+  final requestArguments = <String, Map<String, Object?>?>{};
+  Map<Object?, Object?>? resumeResult;
+  Future<Map<Object?, Object?>>? recoveryResult;
   final requests = <String>[];
   int quickSleepCalls = 0;
   Map<String, Object?>? saved;
@@ -351,6 +607,13 @@ class FakeService extends SchedulerService {
     Map<String, Object?>? arguments,
   ]) async {
     requests.add(method);
+    requestArguments[method] = arguments;
+    if (method == 'resumeAutomation') {
+      return resumeResult ?? {...snapshotData, 'outcome': 'success'};
+    }
+    if (method == 'recoverConnectivity' && recoveryResult != null)
+      return recoveryResult!;
+    if (method == 'setEnabled') return initial;
     if (method == 'quickSleep') {
       quickSleepCalls++;
       return quickSleep.future;

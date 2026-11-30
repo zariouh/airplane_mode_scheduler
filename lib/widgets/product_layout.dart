@@ -32,20 +32,26 @@ class PageList extends StatelessWidget {
 }
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.title, {super.key});
+  const SectionTitle(this.title, {super.key, this.compact = false});
 
   final String title;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Space.section, bottom: Space.row),
+    padding: EdgeInsets.only(
+      top: compact ? Space.row : Space.section,
+      bottom: compact ? Space.xs : Space.row,
+    ),
     child: Semantics(
       header: true,
       child: Text(
         title,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        style: compact
+            ? Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              )
+            : Theme.of(context).textTheme.titleMedium,
       ),
     ),
   );
@@ -113,14 +119,15 @@ class AlignedRow extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
         (style.height ?? 1.4);
     const iconSize = 20.0;
-    final offset = math.max(0.0, (line - iconSize) / 2);
+    final iconTrailing = trailing is Icon;
+    final firstLine = math.max(line, iconTrailing ? Space.iconLane : iconSize);
     final row = Padding(
       padding: padding,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: EdgeInsets.only(top: offset),
+            padding: EdgeInsets.only(top: (firstLine - iconSize) / 2),
             child: SizedBox(
               width: Space.iconLane,
               child: Icon(
@@ -136,9 +143,13 @@ class AlignedRow extends StatelessWidget {
           const SizedBox(width: Space.row),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: style.copyWith(color: foreground)),
+                Padding(
+                  padding: EdgeInsets.only(top: (firstLine - line) / 2),
+                  child: Text(title, style: style.copyWith(color: foreground)),
+                ),
                 if (subtitle != null) ...[
                   const SizedBox(height: Space.xs),
                   Text(
@@ -155,7 +166,16 @@ class AlignedRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: Space.sm), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: Space.sm),
+            if (iconTrailing)
+              Padding(
+                padding: EdgeInsets.only(top: (firstLine - Space.iconLane) / 2),
+                child: trailing!,
+              )
+            else
+              trailing!,
+          ],
         ],
       ),
     );
@@ -164,7 +184,7 @@ class AlignedRow extends StatelessWidget {
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Space.touch),
-        child: row,
+        child: Center(heightFactor: 1, child: row),
       ),
     );
   }

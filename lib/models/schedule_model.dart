@@ -23,6 +23,14 @@ class Schedule {
     this.lastExecuted,
   });
 
+  // Match the native preset and its numeric IDs from legacy installations.
+  bool get isQuickSleep =>
+      id == 'quick-sleep' ||
+      (name == QuickSleepPreset.defaultPreset.name &&
+          RegExp(r'^\d+$').hasMatch(id) &&
+          description ==
+              'Automatically enable airplane mode at bedtime and disable at wake time');
+
   // Create a copy with modified fields
   Schedule copyWith({
     String? id,

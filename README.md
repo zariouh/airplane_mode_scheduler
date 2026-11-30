@@ -15,6 +15,8 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 - Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
 - A manual change pauses automation until the next ON or OFF boundary of the combined schedule, if one exists. On the Schedules tab, **Resume automation** clears the pause and explains when doing so may turn airplane mode on. Turning airplane mode on independently stays under your control. To take over an already scheduled ON session, use **Keep airplane mode on** in Settings. An Android setting change can pause re-enabling while the scheduler retains responsibility for sending OFF.
 - Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
+- **Quick tools → Quick Sleep** previews the bedtime schedule before adding or enabling it. If a saved Quick Sleep schedule is already enabled, the shortcut opens the editor. An enabled schedule can switch airplane mode on right away if its window is already active.
+- **Settings → Advanced → Open system airplane-mode settings** opens Android’s own airplane-mode screen. It remains available during switching and recovery and when root access is missing. Android Quick Settings can also change airplane mode manually.
 - **Settings → Advanced** contains **Check airplane-mode control**, which reads root access and the Android setting, and **Copy diagnostic report**, which copies the complete troubleshooting trace. See the [device checklist](UX_1_3.md).
 - **Settings → Appearance** lets you choose Refined Violet, Midnight Blue, or Slate Mint and follow the system brightness or select light or dark. Both choices are saved locally. See the [typography, colors and visual tests](DESIGN.md).
 
@@ -83,7 +85,7 @@ To make subsequent test builds updateable, create or select a dedicated developm
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.4.0+6` (ARM64 split version code `2006`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.4.1+7` (ARM64 split version code `2007`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. Signing compatibility with the old distribution is unverified. Uninstalling can delete your schedules, history, and preferences.
 

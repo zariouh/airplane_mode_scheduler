@@ -28,3 +28,11 @@ The palette definitions and component styles live in `lib/design/theme.dart`. Ea
 ## Rendering the screens
 
 With the pinned SDK, set `FLUTTER_ROOT` to the SDK directory and run `flutter test tool/visual_qa_test.dart`. Images go to `build/visual-qa` or the directory selected by `VISUAL_QA_DIR`. The Flutter renderer uses the real app, its bundled font and simulated Android snapshots. The keyboard case sets the Android keyboard inset. System permission dialogs, the keyboard application, TalkBack, actual radio transitions and reboot persistence require device testing.
+
+## 1.4.1 refinements
+
+The airplane-mode card in Settings shows the observed setting and the manual control. Android’s own airplane-mode settings are under Advanced and appear near relevant switching, recovery and root access problems. The platform action opens Android Settings directly, independently of the scheduler’s root command. On devices that do not provide this settings activity, use the Android Quick Settings tile.
+
+An explicit in-app switch can pause automatic scheduling. Android reporting an unexpected OFF during a schedule can also pause it, and the app cannot establish who made that change. A pause lasts to the boundary of the combined window, including any overlapping schedules. Outside a window the boundary is the next scheduled start. Expiry restores normal scheduling rules. Choosing Resume automation during an active window can switch airplane mode on if the phone reads OFF and the scheduler can register a safe end. If an automatic session still needs a scheduled switch-off, pausing can suppress the switch-on while leaving that protection in place. Airplane mode enabled independently remains under the user’s control.
+
+Quick Sleep lives in Quick tools. Adding the preset or enabling an existing disabled preset previews the time range, recurrence and possible immediate effect. Opening an already enabled preset goes straight to its saved schedule. Single-line actions center their label and icons inside the 48 dp touch target.

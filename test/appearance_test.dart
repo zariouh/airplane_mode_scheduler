@@ -211,7 +211,7 @@ void main() {
       tester,
       FakeService({
         ...snapshotData,
-        'root': 'authorized',
+        'root': 'denied',
         'restorationOwned': true,
         'observed': true,
       }),
@@ -220,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final (title, action) in [
       ('Airplane mode', 'Keep airplane mode on'),
-      ('Root access', 'Check root access'),
+      ('Root access', 'Allow root access'),
     ]) {
       await tester.scrollUntilVisible(find.text(action).hitTestable(), 100);
       await tester.pumpAndSettle();

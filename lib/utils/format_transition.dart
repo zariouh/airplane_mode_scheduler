@@ -34,3 +34,17 @@ String weekday(BuildContext context, int mondayIndex, {bool full = false}) {
   final date = DateTime(2024, 1, 1 + mondayIndex);
   return (full ? DateFormat.EEEE(locale) : DateFormat.E(locale)).format(date);
 }
+
+String formatRecurrence(BuildContext context, List<bool> days) {
+  if (days.every((day) => day)) return 'Every day';
+  if (days.take(5).every((day) => day) && days.skip(5).every((day) => !day)) {
+    return 'Weekdays';
+  }
+  if (days.take(5).every((day) => !day) && days.skip(5).every((day) => day)) {
+    return 'Weekends';
+  }
+  return [
+    for (final (index, selected) in days.indexed)
+      if (selected) weekday(context, index),
+  ].join(', ');
+}

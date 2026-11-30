@@ -48,7 +48,11 @@ Map<Object?, Object?> state(String scenario) {
   final active = {
     'active',
     'paused',
+    'manual-pause',
+    'recovery-pause',
+    'paused-24h',
     'pending',
+    'stalled',
     'recovery',
     'overlap',
   }.contains(scenario);
@@ -94,22 +98,46 @@ Map<Object?, Object?> state(String scenario) {
             if (multiple) 'work': 'armed',
             if (multiple) 'weekend': 'inactive',
           },
-    'root': empty ? 'unavailable' : 'authorized',
+    'root': scenario == 'denied'
+        ? 'denied'
+        : empty
+        ? 'unavailable'
+        : 'authorized',
     'exact': !empty,
     'observed':
-        scenario == 'active' || scenario == 'overlap' || scenario == 'recovery',
+        scenario == 'active' ||
+        scenario == 'overlap' ||
+        scenario == 'recovery' ||
+        scenario == 'stalled' ||
+        scenario == 'independent',
     'scheduleWantsOn': active,
     'activeScheduleIds': active ? ['sleep'] : [],
     'nextOn': empty ? null : next.millisecondsSinceEpoch,
     'nextOff': empty ? null : (active ? end : nextEnd).millisecondsSinceEpoch,
     'nextSessionEnd': empty ? null : nextEnd.millisecondsSinceEpoch,
-    'restorationOwned': active,
-    'manualUntil': scenario == 'paused' ? end.millisecondsSinceEpoch : null,
-    'overrideReason': scenario == 'paused' ? 'android_off' : null,
-    'transitionPending': scenario == 'pending',
-    'commandPhase': scenario == 'pending' ? 'running' : null,
+    'restorationOwned':
+        active && scenario != 'manual-pause' && scenario != 'recovery-pause',
+    'manualUntil': switch (scenario) {
+      'paused' ||
+      'manual-pause' ||
+      'recovery-pause' ||
+      'paused-24h' => end.millisecondsSinceEpoch,
+      _ => null,
+    },
+    'overrideReason': switch (scenario) {
+      'manual-pause' => 'manual_off',
+      'recovery-pause' => 'recovery',
+      'paused' || 'paused-24h' => 'android_off',
+      _ => null,
+    },
+    'transitionPending': scenario == 'pending' || scenario == 'stalled',
+    'commandPhase': switch (scenario) {
+      'pending' => 'running',
+      'stalled' => 'stalled',
+      _ => null,
+    },
     'commandTarget': scenario == 'pending',
-    'restorationFailed': scenario == 'recovery',
+    'restorationFailed': scenario == 'recovery' || scenario == 'stalled',
     'notifications': true,
     'notificationsAllowed': true,
   };
@@ -193,6 +221,15 @@ void main() {
     'multiple',
     'active',
     'paused',
+    'manual-pause',
+    'recovery-pause',
+    'paused-24h',
+    'independent',
+    'stalled',
+    'settings-denied',
+    'settings-stalled',
+    'quick-tools',
+    'quick-preview',
     'pending',
     'recovery',
     'overlap',
@@ -222,10 +259,12 @@ void main() {
     'settings-appearance',
     for (final palette in Palette.values)
       for (final brightness in ['light', 'dark'])
-        for (final screen in ['active', 'picker', 'appearance'])
+        for (final screen in ['active', 'paused', 'picker', 'appearance'])
           '${palette.name}-$brightness-$screen',
   ];
-  for (final name in cases) {
+  final selection = Platform.environment['VISUAL_QA_SCENES']?.split(',');
+  final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
+  for (final name in cases.where((name) => selection?.contains(name) ?? true)) {
     testWidgets('render $name', (tester) async {
       final narrow = name.startsWith('small-');
       final dark = name.contains('-dark-');
@@ -243,9 +282,10 @@ void main() {
           ? Brightness.dark
           : Brightness.light;
       tester.platformDispatcher.textScaleFactorTestValue = narrow ? 1.65 : 1;
-      tester.platformDispatcher.alwaysUse24HourFormatTestValue =
-          name == 'light-24h';
-      tester.platformDispatcher.localesTestValue = name == 'light-24h'
+      tester.platformDispatcher.alwaysUse24HourFormatTestValue = name.endsWith(
+        '-24h',
+      );
+      tester.platformDispatcher.localesTestValue = name.endsWith('-24h')
           ? const [Locale('en', 'GB')]
           : const [Locale('en', 'US')];
       addTearDown(tester.view.resetPhysicalSize);
@@ -266,6 +306,10 @@ void main() {
         'small-large-text' => 'paused',
         'large' || 'menu' || 'keyboard' || 'small-days' => 'multiple',
         'handover' || 'small-root' => 'active',
+        'settings-denied' => 'denied',
+        'settings-stalled' => 'stalled',
+        'quick-tools' || 'quick-preview' => 'multiple',
+        _ when name.endsWith('-paused') => 'paused',
         _ when name.endsWith('-active') => 'active',
         _ => name,
       };
@@ -299,7 +343,10 @@ void main() {
           await tester.pumpAndSettle();
         }
         if (name == 'small-root') {
-          await tester.scrollUntilVisible(find.text('Check root access'), 100);
+          await tester.scrollUntilVisible(
+            find.text(baseline ? 'Check root access' : 'Root access'),
+            100,
+          );
           await Scrollable.ensureVisible(
             tester.element(find.text('Root access')),
             alignment: 0.3,
@@ -315,6 +362,15 @@ void main() {
           await tester.tap(find.text('Advanced'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Copy diagnostic report'));
+          await tester.pumpAndSettle();
+        }
+      }
+      if (name.startsWith('quick-')) {
+        final quickSleep = find.text('Quick Sleep');
+        await tester.scrollUntilVisible(quickSleep.hitTestable(), 160);
+        await tester.pumpAndSettle();
+        if (name == 'quick-preview') {
+          await tester.tap(quickSleep);
           await tester.pumpAndSettle();
         }
       }

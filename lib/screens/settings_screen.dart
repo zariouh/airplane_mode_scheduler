@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../design/theme.dart';
 import '../providers/schedule_provider.dart';
 import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/system_airplane_settings.dart';
 import '../widgets/appearance_panel.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -37,6 +39,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _open(String method) =>
       _run(() => ref.read(schedulerServiceProvider).open(method));
+
+  Future<void> _openSystemSettings() =>
+      openSystemAirplaneSettings(context, ref.read(schedulerServiceProvider));
 
   Future<void> _copyDiagnostics() => _run(() async {
     final result = await ref
@@ -107,9 +112,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(scheduleProvider).valueOrNull;
+    final systemLinkStyle = inlineActionStyle.copyWith(
+      textStyle: WidgetStatePropertyAll(AppTypography.meta),
+    );
     final root = snapshot?.root;
     final observed = snapshot?.observed;
     final locked = _busy || snapshot?.transitionPending == true;
+    final rootUnavailable =
+        root == 'denied' || root == 'available' || root == 'unavailable';
+    final switchingNeedsHelp =
+        snapshot != null &&
+        (observed == null ||
+            snapshot.transitionPending ||
+            snapshot.commandPhase == 'uncertain' ||
+            snapshot.commandPhase == 'stalled' ||
+            snapshot.restorationFailed);
     final rootExplanation = switch (root) {
       'authorized' => 'Access granted',
       'denied' => 'Access denied. Check your root manager.',
@@ -120,49 +137,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return PageList(
       children: [
         Panel(
-          child: Column(
-            children: [
-              AlignedRow(
-                icon: observed == true
-                    ? Icons.airplanemode_active
-                    : Icons.airplanemode_inactive,
-                title: 'Airplane mode',
-                subtitle: switch (observed) {
-                  true => 'On',
-                  false => 'Off',
-                  null => 'Status unknown',
-                },
-                trailing: Semantics(
-                  label: 'Airplane mode',
-                  child: SizedBox(
-                    height: Space.touch,
-                    child: Switch(
-                      value: observed ?? false,
-                      onChanged:
-                          locked || root != 'authorized' || observed == null
-                          ? null
-                          : (value) => _toggle('manual', value),
-                    ),
-                  ),
+          child: AlignedRow(
+            icon: observed == true
+                ? Icons.airplanemode_active
+                : Icons.airplanemode_inactive,
+            title: 'Airplane mode',
+            subtitle: switch (observed) {
+              true => 'On',
+              false => 'Off',
+              null => 'Status unknown',
+            },
+            trailing: Semantics(
+              label: 'Airplane mode',
+              child: SizedBox(
+                height: Space.touch,
+                child: Switch(
+                  value: observed ?? false,
+                  onChanged: locked || root != 'authorized' || observed == null
+                      ? null
+                      : (value) => _toggle('manual', value),
                 ),
-                details: [
-                  if (snapshot?.restorationOwned == true && observed == true)
-                    TextButton(
-                      style: inlineActionStyle,
-                      onPressed: locked ? null : _confirmHandover,
-                      child: const Text('Keep airplane mode on'),
-                    ),
-                ],
               ),
-              const SizedBox(height: Space.sm),
-              const Divider(),
-              const SizedBox(height: Space.sm),
-              AlignedRow(
-                icon: Icons.open_in_new,
-                title: 'Open Android Settings',
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _busy ? null : () => _open('airplaneSettings'),
-              ),
+            ),
+            details: [
+              if (snapshot?.restorationOwned == true && observed == true)
+                TextButton(
+                  style: inlineActionStyle,
+                  onPressed: locked ? null : _confirmHandover,
+                  child: const Text('Keep airplane mode on'),
+                ),
+              if (switchingNeedsHelp && !rootUnavailable)
+                TextButton(
+                  style: systemLinkStyle,
+                  onPressed: _openSystemSettings,
+                  child: const Text(systemAirplaneSettingsLabel),
+                ),
             ],
           ),
         ),
@@ -175,9 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 title: 'Root access',
                 subtitle: rootExplanation,
                 details: [
-                  if (root == 'denied' ||
-                      root == 'available' ||
-                      root == 'unavailable')
+                  if (rootUnavailable) ...[
                     TextButton(
                       style: inlineActionStyle,
                       onPressed: locked ? null : () => _toggle('requestRoot'),
@@ -187,17 +194,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             : 'Allow root access',
                       ),
                     ),
-                  if (root == 'authorized')
                     TextButton(
-                      style: inlineActionStyle,
-                      onPressed: locked ? null : () => _toggle('requestRoot'),
-                      child: const Text('Check root access'),
+                      style: systemLinkStyle,
+                      onPressed: _openSystemSettings,
+                      child: const Text(systemAirplaneSettingsLabel),
                     ),
+                  ],
                 ],
               ),
-              const SizedBox(height: Space.row),
+              const SizedBox(height: Space.sm),
               const Divider(),
-              const SizedBox(height: Space.row),
+              const SizedBox(height: Space.sm),
               AlignedRow(
                 icon: Icons.alarm_outlined,
                 title: 'Alarms & reminders',
@@ -261,10 +268,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: Space.sm),
                 const Divider(),
                 AlignedRow(
+                  icon: Icons.open_in_new,
+                  title: systemAirplaneSettingsLabel,
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openSystemSettings,
+                ),
+                if (root == 'authorized')
+                  AlignedRow(
+                    icon: Icons.security_outlined,
+                    title: 'Check root access',
+                    onTap: locked ? null : () => _toggle('requestRoot'),
+                  ),
+                AlignedRow(
                   icon: Icons.fact_check_outlined,
                   title: 'Check airplane-mode control',
                   subtitle: 'Read the current setting and root access.',
-                  padding: const EdgeInsets.only(top: Space.row),
+                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
                   onTap: locked || root != 'authorized'
                       ? null
                       : () => _toggle('diagnostic'),
@@ -273,13 +292,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.copy_outlined,
                   title: 'Copy diagnostic report',
                   subtitle: 'Copy the full report for troubleshooting.',
-                  padding: const EdgeInsets.only(top: Space.row),
+                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
                   onTap: _busy ? null : _copyDiagnostics,
                 ),
                 AlignedRow(
                   icon: Icons.article_outlined,
                   title: 'Open-source licenses',
-                  padding: const EdgeInsets.only(top: Space.row),
+                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: AppConstants.appName,
