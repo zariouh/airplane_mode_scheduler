@@ -12,11 +12,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SOURCE_COMMIT: 7e8fdc7a144d63fc2a3db6103393aec43cec741c
+  SOURCE_COMMIT: 21cde5a98c455d6be4c0571a52fe7f58151a9081
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.5.0'
-  ARM64_VERSION_CODE: '2009'
+  VERSION_NAME: '1.5.1'
+  ARM64_VERSION_CODE: '2010'
+  # Public certificate fingerprint verified from the delivered 1.5.0 APK.
+  PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   build-and-deliver:
@@ -117,6 +119,10 @@ jobs:
           if grep -q '^application-debuggable' badging.txt; then exit 1; fi
           "$tools/apksigner" verify --verbose --print-certs "$name" | tee signing.txt
           python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" verify-apk signing.txt > certificate.sha256
+          if ! grep -Fxq "$PREVIOUS_TEST_SIGNER_SHA256" certificate.sha256; then
+            echo '::error::The APK signer differs from the previous permanently signed build.'
+            exit 1
+          fi
           sha256sum "$name" > "$name.sha256"
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
