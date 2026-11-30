@@ -84,7 +84,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
             observeSession("service entry")
             if (!authorized || !monitor.continuous()) service.stopSelf()
         } else {
-            if (observerService === service) observerService = null
+            if (observerService === service) {
+                observerService = null
+                monitor.serviceExited()
+            }
             diagnostics.add("Observer service exit durationMs=${SystemClock.elapsedRealtime() - since}")
             configureObserver()
         }
@@ -126,7 +129,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             configureObserver()
             if (foreground) return reconcile("observed setting", observation = Operation(Outcome.SUCCESS, observed = observed))
         } else {
-            monitor.update(state, plan, now, source, state.observed)
+            monitor.update(state, plan, now, source, state.observed, fresh = false)
             configureObserver()
         }
         return emptyMap()
@@ -364,6 +367,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val rebase = source in setOf("schedule edit", "schedule edit recovery",
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
         var outcome: Operation? = null
+        var checkedSetting: Boolean? = null
         if (guard != null) {
             val sample = mode.observe()
             val checkAt = Instant.now()
@@ -376,9 +380,17 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 }
                 return emptyMap()
             }
+            // AlarmManager calls above cross a process boundary. Time and lock state
+            // can change while registering the watchdog, even on a serialized worker.
+            if (plan.nextOff?.isAfter(Instant.now()) != true ||
+                context.getSystemService(android.app.KeyguardManager::class.java)!!.isDeviceLocked) {
+                diagnostics.add("Resume rejected after arming: expired or device locked")
+                return emptyMap()
+            }
+            checkedSetting = sample
             diagnostics.add("Resume accepted session=${guard[0]}")
         }
-        val current = if (observation != null) state.copy(observed = observation.observed) else SchedulerEngine(port(source, event) { result ->
+        val current = if (observation != null) state.copy(observed = observation.observed) else SchedulerEngine(port(source, event, checkedSetting) { result ->
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         }).reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resume)
@@ -467,9 +479,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return reconcile("manual") + ("operation" to operation.wire())
     }
 
-    private fun port(source: String, event: AlarmEvent?, onResult: (Operation) -> Unit = {}): SchedulerPort = object : SchedulerPort {
+    private fun port(source: String, event: AlarmEvent?, checkedSetting: Boolean? = null, onResult: (Operation) -> Unit = {}): SchedulerPort = object : SchedulerPort {
         override fun save(state: SessionState) = saveSession(state)
-        override fun observe() = mode.observe()
+        override fun observe() = checkedSetting ?: mode.observe()
         override fun execute(command: ModeCommand): Operation {
             val id = command.id
             val submitted = SystemClock.elapsedRealtime()

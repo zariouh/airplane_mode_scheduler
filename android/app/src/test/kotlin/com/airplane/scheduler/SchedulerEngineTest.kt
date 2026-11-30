@@ -367,6 +367,31 @@ class SchedulerEngineTest {
         assertTrue("toggle:false" in port.actions)
     }
 
+    @Test fun notificationResumesAt50Or150MinutesAndRestoresAtOriginalIndependentEnd() {
+        for (minutes in listOf(50L, 150L)) {
+            val endAt = now.plusSeconds(9 * 3600L)
+            val plan = active.copy(nextOff = endAt)
+            val resumeAt = now.plusSeconds(minutes * 60)
+            val watch = ObservationWindow.start("session", now, 0, 3, plan)
+                .advance(minutes * 60_000, resumeAt.toEpochMilli(), 3).copy(interruption = "pause")
+            val paused = SessionState(owned = true, observed = false, manualUntil = endAt, overrideReason = OverrideReason.ANDROID_OFF)
+            assertTrue(watch.accepts("session", "pause", paused, plan, resumeAt))
+            val port = FakePort().apply { delayCommands = true }
+            val engine = SchedulerEngine(port)
+            val running = engine.reconcile(paused, plan, resumeAt, true, resume = true)
+            assertEquals(endAt, port.restorationAt)
+            assertFalse(watch.accepts("session", "pause", running, plan, resumeAt))
+            port.actual = true
+            port.finishPending()
+            val confirmed = engine.complete(running, running.command!!.id,
+                Operation(Outcome.SUCCESS, observed = true), plan, resumeAt.plusSeconds(5))
+            engine.reconcile(confirmed, ended, endAt, true)
+            assertEquals(listOf("toggle:true", "toggle:false"), port.actions.filter { it.startsWith("toggle:") })
+            assertEquals(CONTINUOUS_MS, watch.cutoff)
+            assertEquals(minutes >= 90, watch.periodic)
+        }
+    }
+
     private class FakePort(var actual: Boolean? = false) : SchedulerPort {
         val actions = mutableListOf<String>()
         val recorded = mutableListOf<Operation>()

@@ -57,8 +57,9 @@ internal fun SessionState.interrupted() = manualUntil != null &&
 internal fun SessionState.observeInterruption(value: Boolean?, plan: SchedulePlan, established: Boolean): SessionState {
     if (!established || !owned || value != false || pendingOn || retryCount != 0 ||
         manualUntil != null || plan.active.isEmpty() || plan.nextOff == null) return this
-    if (command != null && !(command.target && command.purpose == CommandPurpose.SCHEDULE_START &&
-            command.phase == CommandPhase.SETTLING)) return this
+    // Command settlement owns its short confirmation interval. Its existing completion
+    // callback immediately reconciles any OFF that is still present when the fence ends.
+    if (command != null) return this
     return copy(observed = false, manualUntil = plan.nextOff, overrideReason = OverrideReason.ANDROID_OFF)
 }
 

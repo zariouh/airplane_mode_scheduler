@@ -89,7 +89,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         window?.let { save(it.checked(SystemClock.elapsedRealtime())) }
     }
 
-    fun update(state: SessionState, plan: SchedulePlan, now: Instant, source: String, setting: Boolean?) {
+    fun update(state: SessionState, plan: SchedulePlan, now: Instant, source: String, setting: Boolean?, fresh: Boolean = true) {
         if (source == Intent.ACTION_BOOT_COMPLETED) {
             // Android cleared posted notifications on boot. The durable dismissal is authoritative.
             displayed = null
@@ -101,14 +101,14 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             log("Observation session ended id=${old.id} source=$source")
             save(null)
         }
-        if (advance(now) && enabled()) {
+        if (advance(now) && enabled() && fresh) {
             // A normal scheduler entry can reach the cutoff before the cleanup alarm.
             // Its reconciled setting is already a fresh local read.
             sampled(now, setting, "cutoff during $source")
         }
         window?.let { current ->
             var next = current.copy(end = requireNotNull(plan.nextOff).toEpochMilli(), members = plan.active)
-            if (state.interrupted() && next.interruption == null && setting == false && state.retryCount == 0 &&
+            if (fresh && state.interrupted() && next.interruption == null && setting == false && state.retryCount == 0 &&
                 state.command?.purpose != CommandPurpose.RESTORE &&
                 !state.pendingOn && (state.command == null || state.command.phase == CommandPhase.SETTLING)) {
                 next = next.copy(interruption = UUID.randomUUID().toString(), detectedAt = now.toEpochMilli(),
@@ -163,6 +163,13 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         window?.let { save(it.copy(periodic = true)) }
         schedule()
         log("Observer promotion unavailable; periodic checks only")
+    }
+
+    fun serviceExited() {
+        // A system-initiated stop can leave the process alive. Never count a lost
+        // listener as continuous coverage or keep trying to restart it in a loop.
+        if (serviceRequested && continuous()) serviceDenied()
+        serviceRequested = false
     }
 
     fun serviceEntered(): Boolean {
