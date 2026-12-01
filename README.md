@@ -4,6 +4,10 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 
 ## Setup
 
+On a fresh install, choose **Get started** for guided setup or **Explore the app** to defer it. Existing installations open directly to Schedules. The app saves your place if you leave midway through setup.
+
+The guide requests root only when you choose **Allow root access** and uses a read-only check for airplane-mode control. Android handles exact-alarm access through its **Alarms & reminders** settings. **Session controls** and **Schedule notifications** are independent and optional. Review shows the access Android actually granted. You can return through **Finish setup** on Schedules or use the permissions controls below.
+
 1. Open **Settings → Permissions → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
 2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
 3. Add a schedule. A schedule’s switch records your preference. Its status tells you whether Android registered the alarms or needs your attention.
@@ -62,7 +66,7 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.7.0+13` (ARM64 split version code `2013`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.8.0+14` (ARM64 split version code `2014`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
@@ -89,3 +93,10 @@ Open **Settings → Interruptions** to choose a policy. **Manual resume** is the
 Timed Resume requests one evaluation. Smart Resume may also check 15 minutes after its first actual evaluation and 30 minutes after its second. It then relies on the existing two-hour observations for any additional evaluation. The session can submit at most one automatic ON attempt. **Stay paused** cancels the request for the rest of the session. **Resume now** still works manually. Notification dismissal leaves the policy intact. Changing the mode or delay leaves the current interruption manually resumable. Pending deadlines are discarded on reboot because elapsed time belongs to a specific boot. The session's attempt and suppression flags persist.
 
 Automatic ON requires at least five minutes remaining and a protected OFF alarm. Optional evaluations use a single inexact elapsed-time wakeup at a time. The existing 90-minute observation budget and schedule end are independent. An accepted asynchronous ON can hold a partial CPU wake lock for up to 47 seconds, released when the command finishes. Diagnostics show evaluation decisions, alarm registrations, and the protected OFF deadline.
+
+
+### Startup profiling
+
+The branch's **Android launch benchmark** workflow pins the delivered 1.7.0 baseline and instruments temporary checkouts. It compiles x86-64 Flutter AOT profile APKs and runs them on the same API 35 Pixel 6 AVD with two vCPUs and 2 GB RAM. Android's `am start -W` reports initial display, and benchmark hooks record the first Flutter raster, authoritative snapshot, and actionable frame. Fresh runs clear app data. Established runs use 24 schedules. Warm runs recreate the activity in the same process. Hot runs return to the existing activity. Root and system-permission dialogs are outside the timing samples.
+
+The profile upgrade check replaces 1.7.0 with the candidate on the emulator with zero and 24 schedules. The test APKs use the runner's profile signing configuration. The released ARM64 APK uses the permanent signing checks documented above.

@@ -66,6 +66,9 @@ internal class AirplaneModeManager(private val context: Context) {
 
     fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
 
+    fun switchingCapability(): String =
+        if (authorizedBefore()) preferences.getString("switchingCapability", "unknown") ?: "unknown" else "unknown"
+
     fun access(): RootAccess {
         if (authorizedBefore()) return RootAccess.AUTHORIZED
         if (preferences.getBoolean("rootDenied", false)) return RootAccess.DENIED
@@ -84,6 +87,7 @@ internal class AirplaneModeManager(private val context: Context) {
                         if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
                         val root = Shell.getShell().isRoot
                         setAuthorization(root)
+                        preferences.edit().remove("switchingCapability").apply()
                         if (root) Operation(Outcome.SUCCESS)
                         else Operation(Outcome.UNSUPPORTED, "Root authorization was denied")
                     }
@@ -139,8 +143,23 @@ internal class AirplaneModeManager(private val context: Context) {
             return Operation(Outcome.UNSUPPORTED, "Root is unavailable", observe())
         }
         val selected = selectTransport(shell) {}
-        return Operation(Outcome.SUCCESS, "Root and setting checked. Radio connectivity was not tested.", observe(),
-            evidence = "selectedTransport=$selected")
+        val setting = observe()
+        updateSwitchingCapability(selected, setting)
+        return when {
+            selected == null -> Operation(Outcome.UNSUPPORTED, "No supported airplane-mode switching mechanism", setting)
+            setting == null -> Operation(Outcome.FAILED, "The Android airplane-mode setting could not be read")
+            else -> Operation(Outcome.SUCCESS, "Root and airplane-mode control checked.", setting,
+                evidence = "selectedTransport=$selected")
+        }
+    }
+
+    private fun updateSwitchingCapability(selected: Transport?, setting: Boolean?) {
+        val value = when {
+            selected == null -> "unsupported"
+            setting == null -> "unknown"
+            else -> "supported"
+        }
+        if (switchingCapability() != value) preferences.edit().putString("switchingCapability", value).apply()
     }
 
     private fun toggle(enable: Boolean, run: CommandRun, trace: (String) -> Unit, beforeWrite: (() -> Operation?)?): Operation {
@@ -207,7 +226,9 @@ internal class AirplaneModeManager(private val context: Context) {
         val selected = if (native) Transport.CONNECTIVITY else {
             val help = mutableListOf<String>()
             shell.newJob().add("/system/bin/timeout -k 1 3 /system/bin/am help").to(help).exec()
-            if (help.any { "[--async]" in it }) Transport.LEGACY_ASYNC else Transport.LEGACY_WAIT
+            val legacyCommands = shell.newJob().add("test -x /system/bin/settings && test -x /system/bin/am").exec().isSuccess
+            if (!legacyCommands) null
+            else if (help.any { "[--async]" in it }) Transport.LEGACY_ASYNC else Transport.LEGACY_WAIT
         }
         trace("transport capability probe finish connectivityQueryExit=${query.code} selected=$selected")
         transportShell = shell

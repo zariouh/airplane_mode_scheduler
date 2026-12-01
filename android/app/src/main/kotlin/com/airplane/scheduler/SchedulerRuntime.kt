@@ -26,7 +26,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
-    private val db = DatabaseHelper(context)
+    private val db by lazy { DatabaseHelper(context) }
     private val alarms = AlarmScheduler(context)
     private val mode = AirplaneModeManager(context)
     private val userManager = requireNotNull(context.getSystemService(UserManager::class.java))
@@ -43,7 +43,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     var listener: ((Map<String, Any?>) -> Unit)? = null
 
     private val automaticFence = java.util.concurrent.atomic.AtomicLong()
-    private val monitor = SessionMonitor(context, prefs, diagnostics::add)
+    private val monitor by lazy { SessionMonitor(context, prefs, diagnostics::add) }
     private var foreground = false
     private var observerService: SessionObservationService? = null
     private var listening = false
@@ -183,6 +183,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "clearHistory" -> {
                     db.clearHistory()
                     mapOf("entries" to emptyList<Any>())
+                }
+                "configureNotifications" -> {
+                    check(prefs.edit().putBoolean("sessionControls", args["session"] == true)
+                        .putBoolean("notifications", args["results"] == true).commit())
+                    reconcile("notification preferences", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
                 }
                 "notifications", "sessionControls" -> {
                     val edit = prefs.edit()
@@ -552,6 +557,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "commandTarget" to current.command?.target,
             "notifications" to prefs.getBoolean("notifications", false),
             "notificationsAllowed" to notificationsAllowed(),
+            "scheduleNotificationsAllowed" to (notificationsAllowed() && (Build.VERSION.SDK_INT < 26 ||
+                notifications.getNotificationChannel("airplane_execution")?.importance != NotificationManager.IMPORTANCE_NONE)),
+            "switchingCapability" to mode.switchingCapability(),
             "sessionControls" to monitor.controls(),
             "sessionNotificationsAllowed" to monitor.allowed(),
             "reason" to operation?.reason,

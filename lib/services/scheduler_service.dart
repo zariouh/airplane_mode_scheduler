@@ -49,6 +49,11 @@ class SchedulerSnapshot {
       restorationFailed = data['restorationFailed'] == true,
       notifications = data['notifications'] == true,
       notificationsAllowed = data['notificationsAllowed'] == true,
+      scheduleNotificationsAllowed =
+          (data['scheduleNotificationsAllowed'] ??
+              data['notificationsAllowed']) ==
+          true,
+      switchingCapability = data['switchingCapability'] as String? ?? 'unknown',
       sessionControls =
           (data['sessionControls'] ?? data['notifications']) == true,
       sessionNotificationsAllowed =
@@ -86,6 +91,8 @@ class SchedulerSnapshot {
   final bool restorationFailed;
   final bool notifications;
   final bool notificationsAllowed;
+  final bool scheduleNotificationsAllowed;
+  final String switchingCapability;
   final bool sessionControls;
   final bool sessionNotificationsAllowed;
   final InterruptionPolicy interruptionPolicy;
@@ -125,7 +132,12 @@ class SchedulerService {
     String method, [
     Map<String, Object?>? arguments,
   ]) async {
-    final response = await methodChannel.invokeMapMethod<Object?, Object?>(
+    final channel = switch (method) {
+      'readSetupStage' ||
+      'saveSetupStage' => const MethodChannel('com.airplane.scheduler/setup'),
+      _ => methodChannel,
+    };
+    final response = await channel.invokeMapMethod<Object?, Object?>(
       method,
       arguments,
     );

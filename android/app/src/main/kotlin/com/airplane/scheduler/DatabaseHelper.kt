@@ -12,8 +12,14 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class DatabaseHelper(context: Context, databaseName: String = "airplane_scheduler.db") :
+internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
     SQLiteOpenHelper(context, databaseName, null, VERSION) {
+
+    init {
+        // Classify before SQLite can create an empty file on the first scheduler
+        // call, including a boot delivery before the Flutter screen exists.
+        if (databaseName == NAME) runCatching { LaunchSetupStore(context).stage() }
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -140,6 +146,7 @@ internal class DatabaseHelper(context: Context, databaseName: String = "airplane
     }
 
     companion object {
+        const val NAME = "airplane_scheduler.db"
         const val QUICK_SLEEP = "quick-sleep"
         private const val VERSION = 2
 

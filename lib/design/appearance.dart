@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
@@ -14,6 +18,19 @@ Future<Appearance> readAppearance() async {
     palette: Palette.values.asNameMap()[parts.first] ?? Palette.violet,
     mode: ThemeMode.values.asNameMap()[parts.last] ?? ThemeMode.system,
   );
+}
+
+Future<void> syncSplashBrightness(ThemeMode mode) async {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    await const MethodChannel(
+      'com.airplane.scheduler/scheduler',
+    ).invokeMethod<void>('syncAppearanceBrightness', mode.name);
+  } on PlatformException {
+    // The native starting window still follows Android's configuration.
+  } on MissingPluginException {
+    // Flutter-only tests and other targets can use the saved Flutter theme.
+  }
 }
 
 final initialAppearance = Provider<Appearance>((_) => defaultAppearance);
@@ -38,7 +55,9 @@ class AppearanceController extends Notifier<Appearance> {
         _key,
         '${next.palette.name}/${next.mode.name}',
       );
+      final brightnessChanged = _saved.mode != next.mode;
       _saved = next;
+      if (brightnessChanged) unawaited(syncSplashBrightness(next.mode));
     });
     _queue = write.catchError((Object _) {
       if (_revision == revision) state = _saved;

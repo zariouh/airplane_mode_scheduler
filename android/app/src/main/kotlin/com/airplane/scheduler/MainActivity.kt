@@ -1,6 +1,8 @@
 package com.airplane.scheduler
 
 import android.Manifest
+import android.app.UiModeManager
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -9,8 +11,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 
 class MainActivity : FlutterActivity() {
+    private var notificationRequest: MethodChannel.Result? = null
     override fun onStart() {
         super.onStart()
         SchedulerRuntime.get(this).visible(true)
@@ -24,6 +28,22 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val scheduler = SchedulerRuntime.get(this)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "com.airplane.scheduler/setup", StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
+            try {
+                val store = LaunchSetupStore(applicationContext)
+                if (call.method == "readSetupStage") {
+                    result.success(mapOf("stage" to store.stage().wire))
+                } else if (call.method == "saveSetupStage") {
+                    val stage = LaunchStage.entries.first { it.wire == call.argument<String>("stage") }
+                    store.save(stage)
+                    result.success(emptyMap<String, String>())
+                } else result.notImplemented()
+            } catch (_: Exception) {
+                result.error("setup_storage_unavailable", "Setup preferences could not be saved or loaded", null)
+            }
+        }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/updates")
             .setStreamHandler(object : EventChannel.StreamHandler {
                 private var registeredListener: ((Map<String, Any?>) -> Unit)? = null
@@ -45,17 +65,25 @@ class MainActivity : FlutterActivity() {
                     "exactAlarmSettings" -> if (Build.VERSION.SDK_INT >= 31) {
                         open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"), result)
                     } else result.success(null)
-                    "notificationSettings" -> {
-                        if (Build.VERSION.SDK_INT >= 26) {
-                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                            startActivity(intent)
-                            result.success(null)
-                        } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
-                    }
-                    "requestNotifications" -> {
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
+                    "notificationSettings" -> if (Build.VERSION.SDK_INT >= 26) {
+                        open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, null, result,
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                    } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
+                    "requestNotifications" -> requestNotifications(result)
+                    "syncAppearanceBrightness" -> {
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            val night = when (call.arguments) {
+                                "dark" -> UiModeManager.MODE_NIGHT_YES
+                                "light" -> UiModeManager.MODE_NIGHT_NO
+                                else -> UiModeManager.MODE_NIGHT_AUTO
+                            }
+                            val applied = getSharedPreferences("launch_setup", MODE_PRIVATE)
+                            if (applied.getInt("nativeNight", -1) != night) {
+                                runCatching {
+                                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(night)
+                                    applied.edit().putInt("nativeNight", night).apply()
+                                }
+                            }
                         }
                         result.success(null)
                     }
@@ -66,19 +94,36 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == NOTIFICATIONS_REQUEST) {
-            val scheduler = SchedulerRuntime.get(this)
-            scheduler.call("snapshot", emptyMap<String, Any>()) {
-                if ("schedules" in it) scheduler.listener?.invoke(it)
-            }
+    private fun requestNotifications(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            result.success(null)
+            return
+        }
+        if (notificationRequest != null) {
+            result.error("permission_pending", "Android is already checking notification access", null)
+            return
+        }
+        notificationRequest = result
+        try {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
+        } catch (_: Exception) {
+            notificationRequest = null
+            result.error("permission_unavailable", "Android could not request notifications", null)
         }
     }
 
-    private fun open(action: String, data: Uri?, result: MethodChannel.Result) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATIONS_REQUEST) {
+            notificationRequest?.success(null)
+            notificationRequest = null
+        }
+    }
+
+    private fun open(action: String, data: Uri?, result: MethodChannel.Result, intent: Intent = Intent(action, data)) {
         try {
-            startActivity(Intent(action, data))
+            startActivity(intent)
             result.success(null)
         } catch (_: Exception) {
             result.error("settings_unavailable", "Android could not open this settings page", null)

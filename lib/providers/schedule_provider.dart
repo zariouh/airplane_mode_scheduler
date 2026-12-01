@@ -26,21 +26,39 @@ class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
   final SchedulerService _service;
   late final StreamSubscription<SchedulerSnapshot> _updates;
 
-  Future<void> refresh() async {
-    try {
-      await update('snapshot');
-    } catch (error, stack) {
-      if (mounted && state.valueOrNull == null) {
-        state = AsyncError(error, stack);
-      }
+  Future<void>? _refreshing;
+  bool _refreshAgain = false;
+
+  Future<void> refresh({bool afterExternalChange = false}) {
+    final running = _refreshing;
+    if (running != null) {
+      _refreshAgain |= afterExternalChange;
+      return running;
     }
+    return _refreshing = _loadLatest().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _loadLatest() async {
+    do {
+      _refreshAgain = false;
+      try {
+        await update('snapshot');
+      } catch (error, stack) {
+        if (mounted && state.valueOrNull == null) {
+          state = AsyncError(error, stack);
+        }
+      }
+    } while (_refreshAgain && mounted);
   }
 
   Future<Map<Object?, Object?>> update(
     String method, [
     Map<String, Object?>? arguments,
   ]) async {
-    final response = await _service.call(method, arguments);
+    final request = _service.call(method, arguments);
+    final response = method == 'snapshot'
+        ? await request.timeout(const Duration(seconds: 12))
+        : await request;
     final snapshot = SchedulerSnapshot(response);
     _accept(snapshot);
     return response;

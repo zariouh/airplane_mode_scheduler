@@ -254,6 +254,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             snapshot.commandPhase == 'stalled' ||
             snapshot.restorationFailed);
     final rootExplanation = switch (root) {
+      'authorized' when snapshot?.switchingCapability == 'unsupported' =>
+        'Access granted. Airplane-mode switching is unavailable.',
       'authorized' => 'Access granted',
       'denied' => 'Access denied. Check your root manager.',
       'available' => 'Allow access to switch airplane mode automatically.',
@@ -430,7 +432,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               if (snapshot != null &&
                   (!snapshot.notificationsAllowed ||
-                      !snapshot.sessionNotificationsAllowed))
+                      !snapshot.sessionNotificationsAllowed ||
+                      !snapshot.scheduleNotificationsAllowed))
                 TextButton(
                   onPressed: () => _open('notificationSettings'),
                   child: const Text('Android notification settings'),

@@ -19,6 +19,7 @@ import '../widgets/system_airplane_settings.dart';
 import 'add_schedule_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
+import 'onboarding_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -28,21 +29,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  late final AppLifecycleListener _lifecycle;
   int _tab = 0;
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _refresh);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
 
   void _refresh() {
     unawaited(ref.read(scheduleProvider.notifier).refresh());
@@ -58,7 +46,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (_tab == 0)
             IconButton(
               tooltip: 'Add schedule',
-              onPressed: _busy ? null : () => _edit(),
+              onPressed: _busy || !snapshot.hasValue ? null : () => _edit(),
               style: IconButton.styleFrom(
                 backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                 foregroundColor: Theme.of(context).colorScheme.primary,
@@ -74,8 +62,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _ => snapshot.when(
           data: _schedules,
           loading: () => const Center(
-            child: CircularProgressIndicator(
-              semanticsLabel: 'Loading schedules',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(semanticsLabel: 'Loading schedules'),
+                SizedBox(height: Space.row),
+                Text('Checking schedules…'),
+              ],
             ),
           ),
           error: (error, _) => PageList(
@@ -122,18 +115,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ],
-        if ((!snapshot.exact || snapshot.root != 'authorized') &&
+        if ((!snapshot.exact ||
+                snapshot.root != 'authorized' ||
+                snapshot.switchingCapability == 'unsupported') &&
             !snapshot.restorationFailed &&
             !snapshot.transitionPending) ...[
           const SizedBox(height: Space.row),
           Panel(
-            onTap: () => setState(() => _tab = 2),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (route) => OnboardingScreen(
+                  start: SetupStage.missing(snapshot),
+                  persist: false,
+                  onFinished: () => Navigator.of(route).pop(),
+                ),
+              ),
+            ),
             child: AlignedRow(
               icon: Icons.info_outline,
               title: 'Finish setup',
-              subtitle: switch (snapshot.root) {
-                'unavailable' => 'Automatic switching needs a rooted phone.',
-                'authorized' => 'Allow alarms to run schedules on time.',
+              subtitle: switch ((snapshot.root, snapshot.switchingCapability)) {
+                ('unavailable', _) =>
+                  'Automatic switching needs a rooted phone.',
+                ('authorized', 'unsupported') =>
+                  'The airplane-mode switching mechanism needs attention.',
+                ('authorized', _) => 'Allow alarms to run schedules on time.',
                 _ => 'Allow root access to switch automatically.',
               },
               trailing: const Icon(Icons.chevron_right),

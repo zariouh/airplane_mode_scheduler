@@ -177,7 +177,12 @@ ButtonStyle destructiveButtonStyle(ColorScheme colors, {bool filled = false}) =>
       ),
     );
 
-ThemeData productTheme(Palette palette, Brightness brightness) {
+final _themes = <(Palette, Brightness), ThemeData>{};
+
+ThemeData productTheme(Palette palette, Brightness brightness) => _themes
+    .putIfAbsent((palette, brightness), () => _buildTheme(palette, brightness));
+
+ThemeData _buildTheme(Palette palette, Brightness brightness) {
   final c = palette.scheme(brightness);
   final dark = brightness == Brightness.dark;
   final base = ThemeData(
