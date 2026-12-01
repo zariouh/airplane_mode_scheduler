@@ -31,3 +31,6 @@ adb shell input keyevent KEYCODE_WAKEUP
 for apk in "$@"; do
     python3 "$GITHUB_WORKSPACE/tool/launch_benchmark/sample.py" "$apk" "${apk%.apk}.json"
 done
+if [[ "$#" == 2 ]]; then
+    python3 "$GITHUB_WORKSPACE/tool/launch_benchmark/upgrade.py" "$1" "$2" "$RUNNER_TEMP/upgrade.json"
+fi

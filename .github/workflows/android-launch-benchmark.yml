@@ -86,11 +86,25 @@ jobs:
           cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/baseline.apk"
           (cd android && ./gradlew --stop)
 
+      - name: Compile the AOT profile candidate
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/candidate"
+          python3 "$RUNNER_TEMP/profiler/instrument.py"
+          flutter pub get --enforce-lockfile
+          flutter build apk --profile --target-platform android-x64 --no-pub
+          cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/candidate.apk"
+          (cd android && ./gradlew --stop)
+
       - name: Sample cold, warm, hot and first-run launches on API 35
-        run: bash tool/launch_benchmark/emulator.sh "$RUNNER_TEMP/baseline.apk"
+        run: bash tool/launch_benchmark/emulator.sh "$RUNNER_TEMP/baseline.apk" "$RUNNER_TEMP/candidate.apk"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: launch-results
-          path: ${{ runner.temp }}/*.json
+          path: |
+            ${{ runner.temp }}/baseline.json
+            ${{ runner.temp }}/candidate.json
+            ${{ runner.temp }}/upgrade.json
+            ${{ runner.temp }}/native-launch-*.png
           if-no-files-found: error

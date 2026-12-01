@@ -27,11 +27,12 @@ def markers(expected):
     for _ in range(25):
         last = adb("logcat", "-d", "-s", "LaunchBenchmark:I", "ActivityTaskManager:I")
         values = {k: int(v) for k, v in re.findall(r"LaunchBenchmark:\s+(\w+)=(\d+)", last)}
-        if expected in values:
+        if expected in values and (expected == "androidResume" or "dartSnapshot" in values):
             match = re.search(r"Fully drawn com.airplane.scheduler/[^ ]+ \+((?:\d+s)?\d+ms)", last)
             if match:
                 duration = re.fullmatch(r"(?:(\d+)s)?(\d+)ms", match[1])
                 values["androidFull"] = int(duration[1] or 0)*1000+int(duration[2])
+            values["snapshotResponses"] = len(re.findall(r"LaunchBenchmark:\s+nativeSnapshotResult=", last))
             return values
         time.sleep(.15)
     raise RuntimeError("Launch marker missing: " + expected + "\n" + last[-2600:])
@@ -41,6 +42,7 @@ def p90(values):
 
 sp.run(["adb", "uninstall", PACKAGE], check=False, stdout=sp.DEVNULL)
 adb("install", APK)
+adb("shell", "cmd", "package", "compile", "-m", "speed", "-f", PACKAGE)
 try:
     home = ("-f", "0x10000000")
     samples = {}
@@ -64,12 +66,32 @@ try:
             start = launch(*("-f", "0x10008000") if scenario == "warm" else home)
             values = markers("androidResume" if scenario == "hot" else "actionable")
             state = start.get("LaunchState", "").upper()
+            if scenario == "fresh" and "candidate" in APK:
+                assert "welcome" in values, values
+            if scenario != "fresh":
+                assert "welcome" not in values, values
+            if scenario in ("cold", "warm"):
+                assert values.get("rowCount") == 24, values
             assert state == ("COLD" if scenario in ("fresh", "cold") else scenario.upper()), start
             if scenario in ("warm", "hot"):
                 assert adb("shell", "pidof", PACKAGE).strip() == pid
             rows.append({"ttid": int(start.get("TotalTime", 0)), "wait": int(start["WaitTime"]), **values})
         print(scenario, {k: [statistics.median(a), p90(a)] for k in rows[0]
               if (a := [row[k] for row in rows if k in row])}, flush=True)
+    if "candidate" in APK:
+        # Capture the actual Android starting window in an extra (untimed) dark launch.
+        adb("shell", "cmd", "uimode", "night", "yes")
+        adb("shell", "pm", "clear", PACKAGE)
+        adb("logcat", "-c")
+        launched = sp.Popen(["adb", "shell", "am", "start", "-W", "-n", ACTIVITY],
+                            stdout=sp.DEVNULL)
+        for index, delay in enumerate((0.10, 0.11, 0.14, 0.26)):
+            time.sleep(delay)
+            image = sp.check_output(["adb", "exec-out", "screencap", "-p"])
+            Path(OUTPUT).with_name(f"native-launch-{index}.png").write_bytes(image)
+        assert launched.wait() == 0
+        assert "welcome" in markers("actionable")
+        adb("shell", "cmd", "uimode", "night", "auto")
     Path(OUTPUT).write_text(json.dumps({"samples": samples, "api": adb("shell", "getprop", "ro.build.version.sdk").strip(),
         "abi": adb("shell", "getprop", "ro.product.cpu.abi").strip(), "apkBytes": Path(APK).stat().st_size,
         "memory": adb("shell", "dumpsys", "meminfo", PACKAGE)}, indent=2))
