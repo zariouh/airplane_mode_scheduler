@@ -72,12 +72,21 @@ try:
                 assert "welcome" not in values, values
             if scenario in ("cold", "warm"):
                 assert values.get("rowCount") == 24, values
-            assert state == ("COLD" if scenario in ("fresh", "cold") else scenario.upper()), start
+            if scenario == "hot":
+                # Android can report UNKNOWN when it brings the same task forward
+                # without a new first draw. Verify activity reuse with lifecycle markers.
+                assert state == "HOT" or (state.startswith("UNKNOWN") and
+                    ("brought to the front" in start.get("Warning", "") or
+                     "delivered" in start.get("Warning", ""))), start
+                assert "activityCreated" not in values, values
+            else:
+                assert state == ("COLD" if scenario in ("fresh", "cold") else "WARM"), start
             if scenario in ("warm", "hot"):
                 assert adb("shell", "pidof", PACKAGE).strip() == pid
-            rows.append({"ttid": int(start.get("TotalTime", 0)), "wait": int(start["WaitTime"]), **values})
+            rows.append({"ttid": int(start["TotalTime"]) if "TotalTime" in start else None,
+                         "wait": int(start["WaitTime"]), **values})
         print(scenario, {k: [statistics.median(a), p90(a)] for k in rows[0]
-              if (a := [row[k] for row in rows if k in row])}, flush=True)
+              if (a := [row[k] for row in rows if row.get(k) is not None])}, flush=True)
     if "candidate" in APK:
         # Capture the actual Android starting window in an extra (untimed) dark launch.
         adb("shell", "cmd", "uimode", "night", "yes")

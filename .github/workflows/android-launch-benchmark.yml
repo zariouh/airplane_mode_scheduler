@@ -96,7 +96,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/candidate.apk"
           (cd android && ./gradlew --stop)
 
-      - name: Sample cold, warm, hot and first-run launches on API 35
+      - name: Sample verified cold, warm, hot and first-run launches on API 35
         run: bash tool/launch_benchmark/emulator.sh "$RUNNER_TEMP/baseline.apk" "$RUNNER_TEMP/candidate.apk"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
