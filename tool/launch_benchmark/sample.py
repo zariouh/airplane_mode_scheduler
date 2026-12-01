@@ -12,7 +12,10 @@ PACKAGE = "com.airplane.scheduler"
 ACTIVITY = PACKAGE + "/.MainActivity"
 
 def adb(*args):
-    return sp.check_output(["adb", *args], text=True, stderr=sp.STDOUT)
+    result = sp.run(["adb", *args], text=True, stdout=sp.PIPE, stderr=sp.STDOUT)
+    if result.returncode:
+        raise RuntimeError(f"adb {args}: {result.stdout}")
+    return result.stdout
 
 def launch(*args):
     result = adb("shell", "am", "start", "-W", "-n", ACTIVITY, *args)
@@ -39,7 +42,7 @@ def p90(values):
 sp.run(["adb", "uninstall", PACKAGE], check=False, stdout=sp.DEVNULL)
 adb("install", APK)
 try:
-    home = ("--activity-new-task",)
+    home = ("-f", "0x10000000")
     samples = {}
     for scenario in ("fresh", "cold", "warm", "hot"):
         if scenario == "cold":
@@ -58,13 +61,13 @@ try:
                 pid = adb("shell", "pidof", PACKAGE).strip()
                 assert pid
             adb("logcat", "-c")
-            start = launch(*home, *(("--activity-clear-task",) if scenario == "warm" else ()))
+            start = launch(*("-f", "0x10008000") if scenario == "warm" else home)
             values = markers("androidResume" if scenario == "hot" else "actionable")
             state = start.get("LaunchState", "").upper()
             assert state == ("COLD" if scenario in ("fresh", "cold") else scenario.upper()), start
             if scenario in ("warm", "hot"):
                 assert adb("shell", "pidof", PACKAGE).strip() == pid
-            rows.append({"ttid": int(start["TotalTime"]), "wait": int(start["WaitTime"]), **values})
+            rows.append({"ttid": int(start.get("TotalTime", 0)), "wait": int(start["WaitTime"]), **values})
         print(scenario, {k: [statistics.median(a), p90(a)] for k in rows[0]
               if (a := [row[k] for row in rows if k in row])}, flush=True)
     Path(OUTPUT).write_text(json.dumps({"samples": samples, "api": adb("shell", "getprop", "ro.build.version.sdk").strip(),
