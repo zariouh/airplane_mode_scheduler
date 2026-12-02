@@ -86,7 +86,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/baseline.apk"
           (cd android && ./gradlew --stop)
 
-      - name: Compile the AOT profile candidate
+      - name: Compile the 1.8.1 AOT profile candidate
         run: |
           git worktree add --detach "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
           cd "$RUNNER_TEMP/candidate"
