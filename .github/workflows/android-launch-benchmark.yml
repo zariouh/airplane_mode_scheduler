@@ -1,4 +1,5 @@
 name: Android launch benchmark
+run-name: Compare Android launch timings with the last delivered APK
 
 on:
   push:

@@ -1,4 +1,5 @@
 name: Android draft delivery
+run-name: Build and verify the permanently signed ARM64 draft APK
 
 on:
   push:
