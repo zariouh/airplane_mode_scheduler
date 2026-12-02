@@ -2,6 +2,7 @@ name: Android draft delivery
 run-name: Build and verify the permanently signed ARM64 draft APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [fix/scheduler-reliability]
     paths: [.github/workflows/android-draft-delivery.yml]
