@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
+import 'package:airplane_mode_scheduler/design/dimensions.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/screens/onboarding_screen.dart';
@@ -461,6 +462,9 @@ void main() {
             SetupStage.pending,
             appearance: (palette: palette, mode: mode),
           );
+          final title = tester.getRect(find.text('Set up scheduling'));
+          expect(title.left, Space.section);
+          expect(title.height, lessThan(110));
           await image(tester, key, 'checklist-${palette.name}-${mode.name}');
           await tester.scrollUntilVisible(primary('Allow root access'), 180);
           await tester.pumpAndSettle();

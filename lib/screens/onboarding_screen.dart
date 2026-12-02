@@ -192,9 +192,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 Space.section,
               ),
               children: [
-                Row(
+                Wrap(
+                  spacing: Space.row,
+                  runSpacing: Space.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (widget.persist) ...[
+                    if (widget.persist)
                       Container(
                         width: 52,
                         height: 52,
@@ -208,15 +211,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           size: 26,
                         ),
                       ),
-                      const SizedBox(width: Space.row),
-                    ],
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          widget.persist ? 'Set up scheduling' : 'Finish setup',
-                          style: AppTypography.status,
-                        ),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        widget.persist ? 'Set up scheduling' : 'Finish setup',
+                        style: AppTypography.status,
                       ),
                     ),
                   ],
