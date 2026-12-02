@@ -15,12 +15,12 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 4c2beed80bdc926585bce1cb247b23aa499b8bc4
+  SOURCE_COMMIT: b412355b4194d53b9727f3b0c16658c24dcc6185
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.8.2'
-  ARM64_VERSION_CODE: '2016'
-  # Public certificate fingerprint verified from the delivered 1.8.1 APK.
+  VERSION_NAME: '1.8.3'
+  ARM64_VERSION_CODE: '2017'
+  # Public certificate fingerprint verified from the delivered 1.8.2 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
@@ -125,6 +125,13 @@ jobs:
               }
           }
           gradle.beforeSettings { settings ->
+              // Flutter's included build defaults to the Plugin Portal, which
+              // redirects Kotlin dependencies to rate-limited Maven Central.
+              if (settings.settingsDir.name == 'gradle' &&
+                  settings.settingsDir.parentFile.name == 'flutter_tools') {
+                  settings.pluginManagement.repositories.maven { url = centralMirror }
+                  settings.pluginManagement.repositories.gradlePluginPortal()
+              }
               useCentralMirror(settings.pluginManagement.repositories)
               useCentralMirror(settings.dependencyResolutionManagement.repositories)
           }

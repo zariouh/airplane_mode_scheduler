@@ -88,7 +88,7 @@ jobs:
         run: |
           cp -r tool/launch_benchmark "$RUNNER_TEMP/profiler"
           # Use the application source from the last signed draft APK.
-          git worktree add --detach "$RUNNER_TEMP/baseline" bc92e7dc1ddf2e1b19ea0cbd938d984cef549718
+          git worktree add --detach "$RUNNER_TEMP/baseline" 4c2beed80bdc926585bce1cb247b23aa499b8bc4
           cd "$RUNNER_TEMP/baseline"
           python3 "$RUNNER_TEMP/profiler/instrument.py"
           flutter pub get --enforce-lockfile
@@ -96,7 +96,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/baseline.apk"
           (cd android && ./gradlew --stop)
 
-      - name: Compile the 1.8.2 AOT profile candidate
+      - name: Compile the 1.8.3 AOT profile candidate
         run: |
           git worktree add --detach "$RUNNER_TEMP/candidate" "$GITHUB_SHA"
           cd "$RUNNER_TEMP/candidate"
