@@ -125,7 +125,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (route) => OnboardingScreen(
-                  start: SetupStage.missing(snapshot),
                   persist: false,
                   onFinished: () => Navigator.of(route).pop(),
                 ),

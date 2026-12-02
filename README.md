@@ -4,9 +4,9 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 
 ## Setup
 
-On a fresh install, choose **Get started** for guided setup or **Explore the app** to defer it. Existing installations open directly to Schedules. The app saves your place if you leave midway through setup.
+On a fresh install, **Set up scheduling** shows both essential permissions on one page. Choose **Explore the app** to defer setup. Existing installations open directly to Schedules. An unfinished setup reopens the checklist with your current permissions and choices.
 
-The guide requests root only when you choose **Allow root access** and uses a read-only check for airplane-mode control. Android handles exact-alarm access through its **Alarms & reminders** settings. **Session controls** and **Schedule notifications** are independent and optional. Review shows the access Android actually granted. You can return through **Finish setup** on Schedules or use the permissions controls below.
+The guide requests root only when you choose **Allow root access** and uses a read-only check for airplane-mode control. Android handles exact-alarm access through its **Alarms & reminders** settings. **Session controls** and **Schedule notifications** are independent and optional. The checklist reflects the access Android granted and offers **Open schedules** when both essentials are ready. You can return through **Finish setup** on Schedules or use the permissions controls below.
 
 1. Open **Settings → Permissions → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
 2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
@@ -66,7 +66,7 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.8.0+14` (ARM64 split version code `2014`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.8.1+15` (ARM64 split version code `2015`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
@@ -97,6 +97,6 @@ Automatic ON requires at least five minutes remaining and a protected OFF alarm.
 
 ### Startup profiling
 
-The branch's **Android launch benchmark** workflow pins the delivered 1.7.0 baseline and instruments temporary checkouts. It compiles x86-64 Flutter AOT profile APKs and runs them on the same API 35 Pixel 6 AVD with two vCPUs and 2 GB RAM. Android's `am start -W` reports initial display, and benchmark hooks record the first Flutter raster, authoritative snapshot, and actionable frame. Fresh runs clear app data. Established runs use 24 schedules. Warm runs recreate the activity in the same process. Hot runs return to the existing activity. Root and system-permission dialogs are outside the timing samples.
+The branch's **Android launch benchmark** workflow pins the delivered 1.8.0 baseline and instruments temporary checkouts. It compiles x86-64 Flutter AOT profile APKs and runs them on the same API 35 Pixel 6 AVD with two vCPUs and 2 GB RAM. Android's `am start -W` reports initial display, and benchmark hooks record the first Flutter raster, authoritative snapshot, and actionable frame. Fresh runs clear app data. Established runs use 24 schedules. Warm runs recreate the activity in the same process. Hot runs return to the existing activity. Root and system-permission dialogs are outside the timing samples.
 
-The profile upgrade check replaces 1.7.0 with the candidate on the emulator with zero and 24 schedules. The test APKs use the runner's profile signing configuration. The released ARM64 APK uses the permanent signing checks documented above.
+The profile upgrade check replaces 1.8.0 with the candidate on the emulator with zero and 24 schedules. The test APKs use the runner's profile signing configuration. The released ARM64 APK uses the permanent signing checks documented above.

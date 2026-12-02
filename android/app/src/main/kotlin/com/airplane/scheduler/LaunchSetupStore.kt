@@ -27,6 +27,12 @@ internal class LaunchSetupStore(private val context: Context) {
         check(prefs.edit().putString("stage", stage.wire).commit()) { "Could not save setup progress" }
     }
 
+    /** A cancelled or denied onboarding prompt leads to the Android settings link. */
+    fun claimNotificationPrompt(): Boolean = synchronized(lock) {
+        if (prefs.getBoolean("notificationPrompted", false)) return@synchronized false
+        prefs.edit().putBoolean("notificationPrompted", true).commit()
+    }
+
     companion object {
         private val lock = Any()
     }

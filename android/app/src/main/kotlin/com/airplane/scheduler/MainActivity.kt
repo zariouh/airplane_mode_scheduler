@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
                             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                     } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
                     "requestNotifications" -> requestNotifications(result)
+                    "requestSetupNotifications" -> requestNotifications(result, onceDuringSetup = true)
                     "syncAppearanceBrightness" -> {
                         if (Build.VERSION.SDK_INT >= 31) {
                             val night = when (call.arguments) {
@@ -94,7 +95,7 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun requestNotifications(result: MethodChannel.Result) {
+    private fun requestNotifications(result: MethodChannel.Result, onceDuringSetup: Boolean = false) {
         if (Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             result.success(null)
@@ -102,6 +103,10 @@ class MainActivity : FlutterActivity() {
         }
         if (notificationRequest != null) {
             result.error("permission_pending", "Android is already checking notification access", null)
+            return
+        }
+        if (onceDuringSetup && !LaunchSetupStore(applicationContext).claimNotificationPrompt()) {
+            result.success(null)
             return
         }
         notificationRequest = result

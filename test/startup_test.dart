@@ -73,7 +73,7 @@ void main() {
       final launched = application.main();
       await tester.pump();
       expect(snapshotCalls, 1);
-      expect(find.text('Welcome to Airplane Mode Scheduler'), findsNothing);
+      expect(find.text('Set up scheduling'), findsNothing);
       expect(find.text('Schedules'), findsNothing);
       routes.complete({'stage': 'complete'});
       await tester.pump();

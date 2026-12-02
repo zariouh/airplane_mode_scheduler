@@ -86,7 +86,6 @@ class _AirplaneModeSchedulerAppState
       home: _setup.finished
           ? const HomeScreen()
           : OnboardingScreen(
-              start: _setup,
               onFinished: () => setState(() => _setup = SetupStage.complete),
             ),
     );

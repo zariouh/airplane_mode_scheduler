@@ -7,35 +7,48 @@ import '../services/scheduler_service.dart';
 import '../widgets/product_layout.dart';
 
 enum SetupStage {
-  welcome,
-  root,
-  alarms,
-  notifications,
-  review,
+  pending,
   skipped,
   complete;
 
-  static SetupStage parse(String? value) =>
-      values.where((stage) => stage.name == value).firstOrNull ?? complete;
+  static SetupStage parse(String? value) => switch (value) {
+    'welcome' || 'root' || 'alarms' || 'notifications' || 'review' => pending,
+    'skipped' => skipped,
+    _ => complete,
+  };
 
-  bool get finished => this == skipped || this == complete;
+  bool get finished => this != pending;
+}
 
-  static SetupStage missing(SchedulerSnapshot snapshot) =>
-      snapshot.root != 'authorized' ||
-          snapshot.switchingCapability != 'supported'
-      ? root
-      : alarms;
+enum _Request { root, alarms, notifications, refresh, finish }
+
+enum _RootStatus {
+  checking('Checking…', 'Confirming access and switching capability.'),
+  required(
+    'Required',
+    'Approve access in your root manager to allow switching.',
+  ),
+  granted('Granted', 'Airplane-mode control is available.'),
+  denied('Denied', 'Allow access in your root manager, then retry.'),
+  unavailable('Unavailable', 'The app couldn’t find a root provider.'),
+  unverified(
+    'Could not verify',
+    'Check current access and airplane-mode control.',
+  ),
+  unsupported('Granted', 'Airplane-mode control is unavailable on this phone.');
+
+  const _RootStatus(this.label, this.description);
+  final String label;
+  final String description;
 }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({
     super.key,
-    required this.start,
     required this.onFinished,
     this.persist = true,
   });
 
-  final SetupStage start;
   final VoidCallback onFinished;
   final bool persist;
 
@@ -44,378 +57,269 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  late SetupStage _stage = widget.start;
-  bool _busy = false;
-  bool _returnedFromAlarms = false;
+  _Request? _request;
+  bool _alarmRequested = false;
+  bool _notificationsExpanded = false;
+  bool _rootCheckFailed = false;
   String? _notice;
-  bool? _sessionControls;
-  bool? _scheduleResults;
 
-  Future<void> _run(Future<void> Function() work) async {
-    if (_busy) return;
+  Future<void> _run(
+    _Request request,
+    Future<void> Function() action,
+    String error,
+  ) async {
+    if (_request != null) return;
     setState(() {
-      _busy = true;
+      _request = request;
       _notice = null;
+      if (request == _Request.root) _rootCheckFailed = false;
     });
     try {
-      await work();
+      await action();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _notice =
-              'Couldn’t complete this step. Try again or set it up later.',
-        );
+        setState(() {
+          if (request == _Request.root) _rootCheckFailed = true;
+          _notice = error;
+        });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _save(SetupStage next) async {
-    if (widget.persist) {
-      await ref.read(schedulerServiceProvider).call('saveSetupStage', {
-        'stage': next.name,
-      });
-    }
-  }
-
-  Future<void> _move(SetupStage next) async {
-    await _save(next);
-    if (!mounted) return;
-    if (next.finished) {
-      widget.onFinished();
-    } else {
-      setState(() {
-        _stage = next;
-        _notice = null;
-      });
+      if (mounted) setState(() => _request = null);
     }
   }
 
   Future<void> _authorize(SchedulerSnapshot snapshot) async {
     final service = ref.read(schedulerServiceProvider);
     final notifier = ref.read(scheduleProvider.notifier);
-    final alreadyAuthorized = snapshot.root == 'authorized';
-    final response = alreadyAuthorized
-        ? await service.call('diagnostic')
-        : await notifier.update('requestRoot');
-    if (!mounted) return;
-    if (!alreadyAuthorized &&
-        (response['operation'] as Map?)?['outcome'] == 'success') {
-      // A successful root prompt proves authorization. Probe the actual transport
-      // separately with the established non-mutating diagnostic.
-      await service.call('diagnostic');
+    if (snapshot.root != 'authorized') {
+      final response = await notifier.update('requestRoot');
       if (!mounted) return;
-    }
-    await notifier.refresh(afterExternalChange: true);
-    if (!mounted) return;
-    final current = ref.read(scheduleProvider).valueOrNull;
-    if (current?.root == 'authorized' &&
-            current?.switchingCapability == 'unknown' ||
-        (response['operation'] as Map?)?['outcome'] == 'failed') {
-      setState(
-        () => _notice =
-            'Root access or switching capability could not be confirmed.',
-      );
-    }
-  }
-
-  Future<void> _setNotifications(SchedulerSnapshot snapshot) async {
-    final service = ref.read(schedulerServiceProvider);
-    final notifier = ref.read(scheduleProvider.notifier);
-    final session = _sessionControls ?? snapshot.sessionControls;
-    final results = _scheduleResults ?? snapshot.notifications;
-    await notifier.update('configureNotifications', {
-      'session': session,
-      'results': results,
-    });
-    if (!mounted) return;
-    // If Android kills the process while permission is open, resume at the
-    // review step and show the actual access instead of requesting it again.
-    await _save(SetupStage.review);
-    if ((session || results) && !snapshot.notificationsAllowed) {
-      try {
-        await service.open('requestNotifications');
-      } catch (_) {
-        // Review reads availability and offers the system settings route.
+      if ((response['operation'] as Map?)?['outcome'] != 'success') {
+        if (ref.read(scheduleProvider).valueOrNull?.root != 'denied') {
+          setState(() => _rootCheckFailed = true);
+        }
+        return;
       }
     }
-    if (!mounted) return;
-    await notifier.refresh(afterExternalChange: true);
-    if (mounted) setState(() => _stage = SetupStage.review);
+    await service.call('diagnostic');
+    if (mounted) await notifier.refresh(afterExternalChange: true);
   }
 
-  SetupStage get _previous => switch (_stage) {
-    SetupStage.root => widget.persist ? SetupStage.welcome : SetupStage.skipped,
-    SetupStage.alarms => SetupStage.root,
-    SetupStage.notifications => SetupStage.alarms,
-    _ => SetupStage.notifications,
-  };
+  Future<void> _openAlarms() async {
+    await ref.read(schedulerServiceProvider).open('exactAlarmSettings');
+    if (mounted) setState(() => _alarmRequested = true);
+  }
+
+  Future<void> _setNotification(
+    SchedulerSnapshot snapshot, {
+    bool? session,
+    bool? results,
+  }) async {
+    final service = ref.read(schedulerServiceProvider);
+    final notifier = ref.read(scheduleProvider.notifier);
+    final response = await notifier.update('configureNotifications', {
+      'session': session ?? snapshot.sessionControls,
+      'results': results ?? snapshot.notifications,
+    });
+    if (!mounted) return;
+    final updated = SchedulerSnapshot(response);
+    final firstChoice = !snapshot.sessionControls && !snapshot.notifications;
+    if (firstChoice &&
+        (session == true || results == true) &&
+        !updated.notificationsAllowed) {
+      await service.open('requestSetupNotifications');
+      if (mounted) await notifier.refresh(afterExternalChange: true);
+    }
+  }
+
+  Future<void> _finish(bool ready) async {
+    if (widget.persist) {
+      await ref.read(schedulerServiceProvider).call('saveSetupStage', {
+        'stage': ready ? 'complete' : 'skipped',
+      });
+    }
+    if (mounted) widget.onFinished();
+  }
+
+  _RootStatus _rootStatus(SchedulerSnapshot? snapshot) {
+    if (snapshot == null) {
+      return _rootCheckFailed ? _RootStatus.unverified : _RootStatus.checking;
+    }
+    if (_request == _Request.root) return _RootStatus.checking;
+    return switch ((snapshot.root, snapshot.switchingCapability)) {
+      ('authorized', 'supported') => _RootStatus.granted,
+      ('authorized', 'unsupported') => _RootStatus.unsupported,
+      ('authorized', _) => _RootStatus.unverified,
+      ('denied', _) => _RootStatus.denied,
+      _ when _rootCheckFailed => _RootStatus.unverified,
+      ('unavailable', _) => _RootStatus.unavailable,
+      _ => _RootStatus.required,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(scheduleProvider);
     final snapshot = state.valueOrNull;
-    final rootSupported =
-        snapshot?.root == 'authorized' &&
-        snapshot?.switchingCapability == 'supported';
-    final ready = rootSupported && snapshot?.exact == true;
-    final step = switch (_stage) {
-      SetupStage.root => 1,
-      SetupStage.alarms => 2,
-      SetupStage.notifications => 3,
-      _ => null,
-    };
-    final (icon, title, description) = switch (_stage) {
-      SetupStage.root => (
-        Icons.security_outlined,
-        'Allow root access',
-        'Root access lets the app turn airplane mode on and off at your scheduled times. Approve the request in your root manager.',
+    final root = _rootStatus(snapshot);
+    final alarms = snapshot?.exact == true;
+    final ready = root == _RootStatus.granted && alarms;
+    final (primaryLabel, primary) = _primary(
+      snapshot,
+      root,
+      alarms,
+      state.hasError,
+    );
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: widget.persist ? 0 : Space.touch,
+        automaticallyImplyLeading: !widget.persist,
       ),
-      SetupStage.alarms => (
-        Icons.alarm_outlined,
-        'Let schedules run on time',
-        'Allow alarms and reminders so schedules can switch airplane mode even when the app is closed.',
-      ),
-      SetupStage.notifications => (
-        Icons.notifications_outlined,
-        'Choose your notifications',
-        'Both are optional. Android notification access lets your selected updates appear in the notification shade.',
-      ),
-      SetupStage.review =>
-        ready
-            ? (
-                Icons.check_circle_outline,
-                'You’re ready to schedule',
-                'Choose when airplane mode should turn on and off.',
-              )
-            : (
-                Icons.checklist_outlined,
-                'Finish setup anytime',
-                'Automatic switching needs additional access. Explore the app and return to setup whenever you’re ready.',
+      body: SafeArea(
+        top: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Space.section,
+                Space.panel,
+                Space.section,
+                Space.section,
               ),
-      _ => (
-        Icons.flight,
-        'Welcome to Airplane Mode Scheduler',
-        'Automatically turn airplane mode on and off at the times you choose. This version requires a rooted Android phone.',
-      ),
-    };
-    final colors = Theme.of(context).colorScheme;
-    final rootMessage = switch ((
-      snapshot?.root,
-      snapshot?.switchingCapability,
-    )) {
-      ('authorized', 'supported') =>
-        'Root access and airplane-mode control verified.',
-      ('authorized', 'unsupported') =>
-        'Root access is granted, but automatic switching is unavailable on this device.',
-      ('authorized', _) =>
-        'Root access granted. Check airplane-mode control to continue.',
-      ('unavailable', _) =>
-        'Root access appears unavailable. You can still explore schedules.',
-      ('denied', _) =>
-        'Root access was denied. Automatic switching needs your approval.',
-      _ => null,
-    };
-    return PopScope(
-      canPop: _stage == SetupStage.welcome && !_busy,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_busy && _stage != SetupStage.welcome) {
-          _run(() => _move(_previous));
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          toolbarHeight: _stage == SetupStage.welcome ? 0 : null,
-          leading: _stage == SetupStage.welcome
-              ? null
-              : IconButton(
-                  tooltip: 'Back',
-                  onPressed: _busy ? null : () => _run(() => _move(_previous)),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-          title: step == null
-              ? null
-              : Text('Setup · $step of 3', style: AppTypography.action),
-        ),
-        body: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Space.maxWidth),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.section,
-                  Space.panel,
-                  Space.section,
-                  Space.section,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Container(
-                        width: 56,
-                        height: 56,
+                    if (widget.persist) ...[
+                      Container(
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
                           color: colors.primaryContainer,
                           borderRadius: BorderRadius.circular(Corners.control),
                         ),
                         child: Icon(
-                          icon,
+                          Icons.flight,
                           color: colors.onPrimaryContainer,
-                          size: 28,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: Space.row),
+                    ],
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          widget.persist ? 'Set up scheduling' : 'Finish setup',
+                          style: AppTypography.status,
                         ),
                       ),
                     ),
-                    const SizedBox(height: Space.section),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                    const SizedBox(height: Space.row),
-                    Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                    if (_stage == SetupStage.root && rootMessage != null) ...[
-                      const SizedBox(height: Space.panel),
-                      Text(
-                        rootMessage,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    if (_stage == SetupStage.alarms &&
-                        (snapshot?.exact == true || _returnedFromAlarms)) ...[
-                      const SizedBox(height: Space.panel),
-                      Text(
-                        snapshot?.exact == true
-                            ? 'Alarm access granted.'
-                            : 'Alarm access is still off. Automatic scheduling needs this access.',
-                      ),
-                    ],
-                    if (_stage == SetupStage.notifications &&
-                        snapshot != null) ...[
-                      const SizedBox(height: Space.panel),
-                      Panel(
-                        child: Column(
-                          children: [
-                            _preference(
-                              'Session controls',
-                              'Resume an interrupted schedule from the notification shade.',
-                              _sessionControls ?? snapshot.sessionControls,
-                              (value) =>
-                                  setState(() => _sessionControls = value),
-                            ),
-                            const SizedBox(height: Space.row),
-                            const Divider(),
-                            const SizedBox(height: Space.row),
-                            _preference(
-                              'Schedule notifications',
-                              'See the results of scheduled switching.',
-                              _scheduleResults ?? snapshot.notifications,
-                              (value) =>
-                                  setState(() => _scheduleResults = value),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (_stage == SetupStage.review && snapshot != null) ...[
-                      const SizedBox(height: Space.panel),
-                      Panel(
-                        child: Column(
-                          children: [
-                            _status(
-                              'Root and switching',
-                              rootSupported ? 'Verified' : 'Needs setup',
-                              rootSupported,
-                            ),
-                            const SizedBox(height: Space.row),
-                            _status(
-                              'Alarms & reminders',
-                              snapshot.exact ? 'Allowed' : 'Needs access',
-                              snapshot.exact,
-                            ),
-                            if (snapshot.sessionControls ||
-                                snapshot.notifications) ...[
-                              const SizedBox(height: Space.row),
-                              _status(
-                                'Optional notifications',
-                                snapshot.notificationsAllowed &&
-                                        (!snapshot.sessionControls ||
-                                            snapshot
-                                                .sessionNotificationsAllowed) &&
-                                        (!snapshot.notifications ||
-                                            snapshot
-                                                .scheduleNotificationsAllowed)
-                                    ? 'Allowed'
-                                    : 'Check Android notification settings',
-                                snapshot.notificationsAllowed &&
-                                    (!snapshot.sessionControls ||
-                                        snapshot.sessionNotificationsAllowed) &&
-                                    (!snapshot.notifications ||
-                                        snapshot.scheduleNotificationsAllowed),
-                              ),
-                              if (!snapshot.notificationsAllowed ||
-                                  snapshot.sessionControls &&
-                                      !snapshot.sessionNotificationsAllowed ||
-                                  snapshot.notifications &&
-                                      !snapshot.scheduleNotificationsAllowed)
-                                TextButton(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _run(
-                                          () => ref
-                                              .read(schedulerServiceProvider)
-                                              .open('notificationSettings'),
-                                        ),
-                                  child: const Text(
-                                    'Android notification settings',
-                                  ),
-                                ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (snapshot == null && _stage != SetupStage.welcome) ...[
-                      const SizedBox(height: Space.panel),
-                      if (state.hasError)
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => ref
-                                    .read(scheduleProvider.notifier)
-                                    .refresh(),
-                          child: const Text('Retry access check'),
-                        )
-                      else
-                        const Text('Checking access…'),
-                    ],
-                    if (_notice != null ||
-                        _busy ||
-                        _stage == SetupStage.root &&
-                            snapshot?.transitionPending == true) ...[
-                      const SizedBox(height: Space.panel),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(_notice ?? 'Checking access…'),
-                      ),
-                    ],
-                    const SizedBox(height: Space.section),
-                    ..._actions(snapshot, rootSupported, ready),
                   ],
                 ),
-              ),
+                const SizedBox(height: Space.row),
+                if (widget.persist)
+                  const Text('Choose when airplane mode turns on and off.'),
+                if (widget.persist || root != _RootStatus.granted)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: widget.persist ? Space.xs : 0,
+                    ),
+                    child: Text(
+                      'Automatic switching requires a rooted Android phone.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SectionTitle('Essential access'),
+                Panel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _Capability(
+                        key: const ValueKey('root-capability'),
+                        title: 'Root access',
+                        icon: Icons.security_outlined,
+                        status: snapshot == null && state.hasError
+                            ? 'Could not check'
+                            : root.label,
+                        description: snapshot == null && state.hasError
+                            ? 'Retry to check access on this phone.'
+                            : root.description,
+                        granted: root == _RootStatus.granted,
+                      ),
+                      const Divider(
+                        indent: Space.panel,
+                        endIndent: Space.panel,
+                      ),
+                      _Capability(
+                        key: const ValueKey('alarms-capability'),
+                        title: 'Alarms & reminders',
+                        icon: Icons.alarm_outlined,
+                        status: switch (snapshot) {
+                          null when state.hasError => 'Could not check',
+                          null => 'Checking…',
+                          _ when _request == _Request.alarms =>
+                            'Opening Android Settings…',
+                          _ when alarms => 'Allowed',
+                          _ when _alarmRequested => 'Not allowed',
+                          _ => 'Required',
+                        },
+                        description: alarms
+                            ? 'Scheduled changes can run on time.'
+                            : 'Allows scheduled changes to run on time.',
+                        granted: alarms,
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.persist) ...[
+                  const SectionTitle('Notifications · Optional'),
+                  _notifications(snapshot),
+                ],
+                if (_notice != null) ...[
+                  const SizedBox(height: Space.row),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _notice!,
+                      style: TextStyle(color: colors.error),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: Space.section),
+                if (ready) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: AlignedRow(
+                      icon: Icons.check_circle_outline,
+                      iconColor: Signal.active.ink(theme.brightness),
+                      title: 'Ready to schedule',
+                    ),
+                  ),
+                  const SizedBox(height: Space.row),
+                ],
+                FilledButton(
+                  onPressed: _request == null ? primary : null,
+                  child: Text(primaryLabel),
+                ),
+                if (!ready && widget.persist)
+                  TextButton(
+                    onPressed: _request == null
+                        ? () => _run(
+                            _Request.finish,
+                            () => _finish(false),
+                            'Couldn’t save your setup choice. Try again.',
+                          )
+                        : null,
+                    child: const Text('Explore the app'),
+                  ),
+              ],
             ),
           ),
         ),
@@ -423,112 +327,264 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _status(String title, String subtitle, bool ready) => AlignedRow(
-    icon: ready ? Icons.check_circle_outline : Icons.info_outline,
-    title: title,
-    subtitle: subtitle,
-  );
+  (String, VoidCallback?) _primary(
+    SchedulerSnapshot? snapshot,
+    _RootStatus root,
+    bool alarms,
+    bool failed,
+  ) {
+    if (_request == _Request.root) return ('Checking root access…', null);
+    if (_request == _Request.alarms) return ('Opening Android Settings…', null);
+    if (snapshot == null) {
+      if (!failed) return ('Checking setup…', null);
+      return (
+        'Retry setup check',
+        () => _run(
+          _Request.refresh,
+          () => ref.read(scheduleProvider.notifier).refresh(),
+          'Couldn’t check access. Try again.',
+        ),
+      );
+    }
+    if (snapshot.transitionPending && root != _RootStatus.granted) {
+      return ('Checking setup…', null);
+    }
+    if (root == _RootStatus.granted) {
+      if (alarms) {
+        return (
+          'Open schedules',
+          () => _run(
+            _Request.finish,
+            () => _finish(true),
+            'Couldn’t save your setup choice. Try again.',
+          ),
+        );
+      }
+      return (
+        'Allow alarms & reminders',
+        () => _run(
+          _Request.alarms,
+          _openAlarms,
+          'Couldn’t open Alarms & reminders. Look for it under Special app access in Android Settings.',
+        ),
+      );
+    }
+    final label = switch (root) {
+      _RootStatus.denied => 'Retry root access',
+      _RootStatus.unavailable => 'Check for root access',
+      _RootStatus.unverified || _RootStatus.unsupported =>
+        snapshot.root == 'authorized'
+            ? 'Check airplane-mode control'
+            : 'Retry root access',
+      _ => 'Allow root access',
+    };
+    return (
+      label,
+      () => _run(
+        _Request.root,
+        () => _authorize(snapshot),
+        'Couldn’t check root access. Try again.',
+      ),
+    );
+  }
 
-  Widget _preference(
+  Widget _notifications(SchedulerSnapshot? snapshot) {
+    final selected =
+        (snapshot?.sessionControls == true ? 1 : 0) +
+        (snapshot?.notifications == true ? 1 : 0);
+    final blockedChannels =
+        snapshot != null &&
+        snapshot.notificationsAllowed &&
+        (snapshot.sessionControls && !snapshot.sessionNotificationsAllowed ||
+            snapshot.notifications && !snapshot.scheduleNotificationsAllowed);
+    final accessBlocked =
+        selected > 0 && snapshot?.notificationsAllowed == false;
+    final summary = switch ((selected, accessBlocked, blockedChannels)) {
+      (0, _, _) => 'Choose interruption controls or switching updates.',
+      (1, true, _) => '1 selected · Android access off',
+      (2, true, _) => '2 selected · Android access off',
+      (1, _, true) => '1 selected · Channel blocked',
+      (2, _, true) => '2 selected · Channel blocked',
+      (1, _, _) => '1 feature on',
+      _ => '2 features on',
+    };
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AlignedRow(
+            icon: Icons.notifications_outlined,
+            title: 'Notification preferences',
+            subtitle: summary,
+            trailing: Icon(
+              _notificationsExpanded ? Icons.expand_less : Icons.expand_more,
+            ),
+            expanded: _notificationsExpanded,
+            padding: const EdgeInsets.all(Space.panel),
+            onTap: () => setState(
+              () => _notificationsExpanded = !_notificationsExpanded,
+            ),
+          ),
+          if (_notificationsExpanded) ...[
+            const Divider(indent: Space.panel, endIndent: Space.panel),
+            if (snapshot == null)
+              const Padding(
+                padding: EdgeInsets.all(Space.panel),
+                child: Text('Preferences appear after the setup check.'),
+              )
+            else ...[
+              _notificationOption(
+                'Session controls',
+                'Resume interrupted schedules from the notification shade.',
+                Icons.pause_circle_outline,
+                snapshot.sessionControls,
+                snapshot.notificationsAllowed &&
+                    !snapshot.sessionNotificationsAllowed,
+                (value) => _setNotification(snapshot, session: value),
+              ),
+              _notificationOption(
+                'Schedule notifications',
+                'Receive updates when scheduled switching occurs.',
+                Icons.event_available_outlined,
+                snapshot.notifications,
+                snapshot.notificationsAllowed &&
+                    !snapshot.scheduleNotificationsAllowed,
+                (value) => _setNotification(snapshot, results: value),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.panel,
+                  0,
+                  Space.panel,
+                  Space.sm,
+                ),
+                child: Text(
+                  snapshot.notificationsAllowed
+                      ? 'Android notification access is available.'
+                      : 'Android notification access is off.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (accessBlocked || blockedChannels)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.panel),
+                  child: TextButton(
+                    style: inlineActionStyle,
+                    onPressed: _request == null
+                        ? () => _run(
+                            _Request.notifications,
+                            () => ref
+                                .read(schedulerServiceProvider)
+                                .open('notificationSettings'),
+                            'Couldn’t open Android notification settings.',
+                          )
+                        : null,
+                    child: const Text('Android notification settings'),
+                  ),
+                ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _notificationOption(
     String title,
-    String subtitle,
+    String description,
+    IconData icon,
     bool value,
-    ValueChanged<bool> onChanged,
-  ) => AlignedRow(
-    icon: Icons.notifications_outlined,
-    title: title,
-    subtitle: subtitle,
-    trailing: Semantics(
-      label: title,
-      child: Switch(value: value, onChanged: _busy ? null : onChanged),
+    bool blocked,
+    Future<void> Function(bool) change,
+  ) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      Space.panel,
+      Space.row,
+      Space.panel,
+      Space.row,
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: AlignedRow(
+            icon: icon,
+            title: title,
+            subtitle: blocked
+                ? '$description Android channel blocked.'
+                : description,
+          ),
+        ),
+        const SizedBox(width: Space.sm),
+        Semantics(
+          label: title,
+          child: Switch(
+            value: value,
+            onChanged: _request == null
+                ? (next) => _run(
+                    _Request.notifications,
+                    () => change(next),
+                    'Couldn’t update notifications. Check Android notification settings.',
+                  )
+                : null,
+          ),
+        ),
+      ],
     ),
   );
+}
 
-  List<Widget> _actions(
-    SchedulerSnapshot? snapshot,
-    bool rootSupported,
-    bool ready,
-  ) {
-    final choices =
-        snapshot != null &&
-        ((_sessionControls ?? snapshot.sessionControls) ||
-            (_scheduleResults ?? snapshot.notifications));
-    Widget primary(String title, Future<void> Function()? action) =>
-        FilledButton(
-          onPressed: action == null || _busy ? null : () => _run(action),
-          child: Text(title),
-        );
-    Widget secondary(String title, SetupStage next) => TextButton(
-      onPressed: _busy ? null : () => _run(() => _move(next)),
-      child: Text(title),
-    );
-    switch (_stage) {
-      case SetupStage.welcome:
-        return [
-          primary('Get started', () => _move(SetupStage.root)),
-          secondary('Explore the app', SetupStage.skipped),
-        ];
-      case SetupStage.root:
-        return [
-          if (rootSupported)
-            primary(
-              'Continue',
-              () => _move(
-                snapshot?.exact == true
-                    ? SetupStage.notifications
-                    : SetupStage.alarms,
+class _Capability extends StatelessWidget {
+  const _Capability({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.status,
+    required this.description,
+    required this.granted,
+  });
+
+  final String title;
+  final IconData icon;
+  final String status;
+  final String description;
+  final bool granted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: 46 + 3 * MediaQuery.textScalerOf(context).scale(14),
+      ),
+      child: Semantics(
+        liveRegion: true,
+        child: AlignedRow(
+          icon: granted ? Icons.check_circle_outline : icon,
+          iconColor: granted ? Signal.active.ink(theme.brightness) : null,
+          title: title,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.panel,
+            vertical: Space.row,
+          ),
+          details: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: status.endsWith('…') ? '$status ' : '$status. ',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: description),
+                ],
               ),
-            )
-          else
-            primary(
-              snapshot?.root == 'authorized'
-                  ? 'Check airplane-mode control'
-                  : 'Allow root access',
-              snapshot == null || snapshot.transitionPending
-                  ? null
-                  : () => _authorize(snapshot),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          secondary('Set up later', SetupStage.review),
-        ];
-      case SetupStage.alarms:
-        return [
-          primary(
-            snapshot?.exact == true ? 'Continue' : 'Allow alarms & reminders',
-            snapshot == null
-                ? null
-                : () async {
-                    if (snapshot.exact) {
-                      await _move(SetupStage.notifications);
-                    } else {
-                      await ref
-                          .read(schedulerServiceProvider)
-                          .open('exactAlarmSettings');
-                      if (mounted) setState(() => _returnedFromAlarms = true);
-                    }
-                  },
-          ),
-          secondary('Set up later', SetupStage.review),
-        ];
-      case SetupStage.notifications:
-        return [
-          primary(
-            'Enable selected notifications',
-            snapshot == null || !choices
-                ? null
-                : () => _setNotifications(snapshot),
-          ),
-          secondary('Not now', SetupStage.review),
-        ];
-      case SetupStage.review:
-        return [
-          primary(
-            ready ? 'Start scheduling' : 'Explore the app',
-            () => _move(ready ? SetupStage.complete : SetupStage.skipped),
-          ),
-        ];
-      case SetupStage.skipped:
-      case SetupStage.complete:
-        return const [];
-    }
+          ],
+        ),
+      ),
+    );
   }
 }
