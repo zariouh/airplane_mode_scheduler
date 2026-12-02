@@ -29,6 +29,9 @@ change(kotlin, 'class MainActivity : FlutterActivity() {', '''class MainActivity
                 }
             }
         }
+        intent.getStringExtra("benchmarkStage")?.let {
+            getSharedPreferences("launch_setup", MODE_PRIVATE).edit().putString("stage", it).commit()
+        }
         if (intent.getBooleanExtra("benchmarkInspect", false)) {
             DatabaseHelper(this).use { db ->
                 android.util.Log.i("LaunchBenchmark", "retainedHistory=${db.history().size}")
@@ -60,12 +63,6 @@ change(kotlin, '                        result.success(it)', '''                
                         }
                         result.success(it)''')
 
-baseline = '--baseline' in __import__('sys').argv
-if baseline:
-    p = Path(kotlin)
-    p.write_text(p.read_text().replace(
-        '            getSharedPreferences("launch_setup", MODE_PRIVATE).edit().putString("stage", "complete").commit()\n', ''))
-
 dart = 'lib/main.dart'
 change(dart, '  WidgetsFlutterBinding.ensureInitialized();', '''  WidgetsFlutterBinding.ensureInitialized();
   const metrics = MethodChannel('com.airplane.scheduler/scheduler');
@@ -74,11 +71,7 @@ change(dart, '  WidgetsFlutterBinding.ensureInitialized();', '''  WidgetsFlutter
     metrics.invokeMethod<void>('benchmarkMetric', 'rasterized');
   });''')
 # The candidate exposes a single awaited launch preference read as well.
-if baseline:
-    change(dart, '  runApp(', '''  metrics.invokeMethod<void>('benchmarkMetric', 'bootstrapComplete');
-  runApp(''')
-else:
-    change(dart, '  runApp(', '''  metrics.invokeMethod<void>('benchmarkMetric', 'bootstrapComplete');
+change(dart, '  runApp(', '''  metrics.invokeMethod<void>('benchmarkMetric', 'bootstrapComplete');
   runApp(''')
 
 provider = 'lib/providers/schedule_provider.dart'
@@ -136,14 +129,14 @@ p = Path(kotlin)
 p.write_text(p.read_text().replace('                        startupMark(event)', """                        if (event.contains('=')) android.util.Log.i("LaunchBenchmark", event)
                         else startupMark(event)"""))
 
-if not baseline:
-    onboarding = 'lib/screens/onboarding_screen.dart'
-    p = Path(onboarding)
-    p.write_text("import 'package:flutter/services.dart';\n" + p.read_text())
-    change(onboarding, '  SetupStage get _previous', """  bool _reportedWelcome = false;
-
-  SetupStage get _previous""")
-    change(onboarding, '    final state = ref.watch(scheduleProvider);', """    if (!_reportedWelcome) {
+onboarding = 'lib/screens/onboarding_screen.dart'
+p = Path(onboarding)
+p.write_text("import 'package:flutter/services.dart';\n" + p.read_text())
+change(onboarding, 'class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {',
+       """class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  bool _reportedWelcome = false;
+""")
+change(onboarding, '    final state = ref.watch(scheduleProvider);', """    if (!_reportedWelcome) {
       _reportedWelcome = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         const channel = MethodChannel('com.airplane.scheduler/scheduler');

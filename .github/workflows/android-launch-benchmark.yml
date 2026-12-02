@@ -78,9 +78,9 @@ jobs:
       - name: Compile the AOT profile baseline
         run: |
           cp -r tool/launch_benchmark "$RUNNER_TEMP/profiler"
-          git worktree add --detach "$RUNNER_TEMP/baseline" 10e56601e2801da59f4448d2ea014786fe4d53f1
+          git worktree add --detach "$RUNNER_TEMP/baseline" 78eb4cd52cad22c5b329935570cae520f326fc65
           cd "$RUNNER_TEMP/baseline"
-          python3 "$RUNNER_TEMP/profiler/instrument.py" --baseline
+          python3 "$RUNNER_TEMP/profiler/instrument.py"
           flutter pub get --enforce-lockfile
           flutter build apk --profile --target-platform android-x64 --no-pub
           cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/baseline.apk"

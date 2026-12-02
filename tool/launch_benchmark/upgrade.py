@@ -23,13 +23,16 @@ def ready():
     raise RuntimeError("Profile launch never produced authoritative data:\n" + trace[-2800:])
 
 results = []
-for schedule_count in [0, 24]:
+for schedule_count, stage in [(0, "skipped"), (24, "complete"), (0, "review")]:
     adb("install", old)
     try:
         adb("logcat", "-c")
-        args = ["--ez", "benchmarkSeed", "true"] if schedule_count else []
+        args = ["--es", "benchmarkStage", stage]
+        if schedule_count:
+            args.extend(["--ez", "benchmarkSeed", "true"])
         adb("shell", "am", "start", "-W", "-n", activity, *args)
-        assert ready() == (schedule_count, False)
+        unfinished = stage == "review"
+        assert ready() == (schedule_count, unfinished)
         adb("shell", "am", "force-stop", package)
         adb("install", "-r", new)
         adb("logcat", "-c")
@@ -39,8 +42,8 @@ for schedule_count in [0, 24]:
         history = int(re.search(r"retainedHistory=(\d+)", trace)[1])
         notifications = "retainedNotificationPreference=true" in trace
         assert history == int(bool(schedule_count)) and notifications == bool(schedule_count), trace
-        assert not welcome and rows == schedule_count, (schedule_count, rows, welcome)
-        results.append({"priorSchedules": schedule_count, "retainedSchedules": rows, "retainedHistory": history,
+        assert welcome == unfinished and rows == schedule_count, (schedule_count, rows, welcome)
+        results.append({"priorStage": stage, "priorSchedules": schedule_count, "retainedSchedules": rows, "retainedHistory": history,
                         "retainedNotificationPreference": notifications, "welcome": welcome})
     finally:
         adb("uninstall", package)

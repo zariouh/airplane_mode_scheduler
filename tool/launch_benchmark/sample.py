@@ -66,7 +66,7 @@ try:
             start = launch(*("-f", "0x10008000") if scenario == "warm" else home)
             values = markers("androidResume" if scenario == "hot" else "actionable")
             state = start.get("LaunchState", "").upper()
-            if scenario == "fresh" and "candidate" in APK:
+            if scenario == "fresh":
                 assert "welcome" in values, values
             if scenario != "fresh":
                 assert "welcome" not in values, values
