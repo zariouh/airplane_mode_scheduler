@@ -315,7 +315,9 @@ void main() {
     final gesture = await tester.startGesture(
       rootSurface.topLeft + const Offset(8, 18),
     );
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 130));
+    await tester.pump(const Duration(milliseconds: 150));
     expect(service.methods, ['snapshot']);
     await image(tester, key, 'permission-pressed');
     await gesture.up();
