@@ -131,6 +131,7 @@ class AlignedRow extends StatelessWidget {
     this.titlePill,
     this.details = const [],
     this.trailing,
+    this.centerTrailing = false,
     this.onTap,
     this.titleStyle,
     this.foreground,
@@ -146,6 +147,7 @@ class AlignedRow extends StatelessWidget {
   final Widget? titlePill;
   final List<Widget> details;
   final Widget? trailing;
+  final bool centerTrailing;
   final VoidCallback? onTap;
   final TextStyle? titleStyle;
   final Color? foreground;
@@ -220,7 +222,7 @@ class AlignedRow extends StatelessWidget {
     final row = Padding(
       padding: padding,
       child: Row(
-        crossAxisAlignment: iconTrailing
+        crossAxisAlignment: iconTrailing || centerTrailing
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [

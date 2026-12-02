@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
-import 'package:airplane_mode_scheduler/design/dimensions.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/screens/onboarding_screen.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
+import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +32,12 @@ class SetupService extends SchedulerService {
   String capability = 'supported';
   bool failAlarms = false;
   bool failRoot = false;
+  bool failSnapshot = false;
+
+  void update(Map<Object?, Object?> values) {
+    data = {...data, ...values};
+    updatesController.add(SchedulerSnapshot(data));
+  }
 
   @override
   Stream<SchedulerSnapshot> get updates => updatesController.stream;
@@ -54,8 +60,9 @@ class SetupService extends SchedulerService {
       mutations.add(args);
       return {};
     }
-    if (method == 'snapshot' && waitForSnapshot != null) {
-      await waitForSnapshot!.future;
+    if (method == 'snapshot') {
+      if (waitForSnapshot != null) await waitForSnapshot!.future;
+      if (failSnapshot) throw StateError('unavailable');
     }
     if (method == 'requestRoot') {
       if (waitForRoot != null) await waitForRoot!.future;
@@ -163,33 +170,83 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder primary(String label) => find.widgetWithText(FilledButton, label);
+  final root = find.byKey(const ValueKey('root-capability'));
+  final alarms = find.byKey(const ValueKey('alarms-capability'));
+
+  Finder inside(Finder row, Finder child) =>
+      find.descendant(of: row, matching: child);
+
+  Finder option(String title) =>
+      find.ancestor(of: find.text(title), matching: find.byType(AlignedRow));
+
+  Finder navigation(String label) => find.widgetWithText(FilledButton, label);
 
   void expectSinglePage() {
     for (final label in [
-      'Set up scheduling',
+      'Go Airplane',
+      'Automatically switch airplane mode on and off at the times you choose.',
+      'Requires a rooted Android phone.',
       'Essential access',
       'Root access',
       'Alarms & reminders',
-      'Notifications · Optional',
+      'Notifications',
+      'Optional',
+      'Session controls',
+      'Schedule notifications',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    for (final obsolete in ['Get started', 'Continue', 'Set up later']) {
+    expect(find.byType(Switch), findsNWidgets(2));
+    for (final obsolete in [
+      'Set up scheduling',
+      'Allow root access',
+      'Allow alarms & reminders',
+      'Ready to schedule',
+      'Notification preferences',
+      'Android notification access is off.',
+      'Android notification access is available.',
+    ]) {
       expect(find.text(obsolete), findsNothing);
     }
   }
 
-  testWidgets('fresh setup appears while the scheduler loads', (tester) async {
+  void expectAccess(Finder row, IconData leading, IconData trailing) {
+    expect(inside(row, find.byIcon(leading)), findsOneWidget);
+    expect(inside(row, find.byIcon(trailing)), findsOneWidget);
+  }
+
+  void expectCentered(WidgetTester tester, Finder row, Finder control) {
+    final surface = tester.getRect(row);
+    expect(surface.height, greaterThanOrEqualTo(48));
+    expect(tester.getCenter(control).dy, closeTo(surface.center.dy, 1));
+  }
+
+  void leaveForSettings(WidgetTester tester) {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  }
+
+  Future<void> returnFromSettings(WidgetTester tester) async {
+    leaveForSettings(tester);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('fresh setup renders before the scheduler and can be skipped', (
+    tester,
+  ) async {
     final service = SetupService()..waitForSnapshot = Completer();
     await show(tester, service, SetupStage.pending, pendingSnapshot: true);
     expectSinglePage();
-    expect(
-      tester.widget<FilledButton>(primary('Checking setup…')).onPressed,
-      isNull,
-    );
-    expect(service.methods, ['snapshot']);
+    expect(find.text('Checking access…'), findsNWidgets(2));
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
+    expect(tester.widget<Switch>(find.byType(Switch).first).onChanged, isNull);
+    expect(navigation('Explore the app').hitTestable(), findsOneWidget);
     expect(service.openings, isEmpty);
+    expect(service.methods, ['snapshot']);
     service.waitForSnapshot!.complete();
     await tester.pumpAndSettle();
     await tap(tester, 'Explore the app');
@@ -199,176 +256,258 @@ void main() {
   });
 
   for (final wire in ['complete', 'skipped']) {
+    testWidgets('$wire bypasses welcome and retains contextual Finish setup', (
+      tester,
+    ) async {
+      final service = SetupService();
+      await show(tester, service, SetupStage.parse(wire));
+      expect(find.text('Go Airplane'), findsNothing);
+      expect(find.text('Finish setup'), findsOneWidget);
+      expect(service.methods, ['snapshot']);
+      await tap(tester, 'Finish setup');
+      expect(find.text('Finish setup'), findsOneWidget);
+      expect(find.text('Optional'), findsNothing);
+      expect(inside(root, find.byType(TonalInkWell)), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Schedules'), findsWidgets);
+      expect(service.mutations, isEmpty);
+    });
+  }
+
+  test(
+    'unfinished legacy stages use the new page and ambiguous installs skip',
+    () {
+      for (final wire in [
+        'welcome',
+        'root',
+        'alarms',
+        'notifications',
+        'review',
+      ]) {
+        expect(SetupStage.parse(wire), SetupStage.pending);
+      }
+      expect(SetupStage.parse(null), SetupStage.complete);
+      expect(SetupStage.parse('unrecognized'), SetupStage.complete);
+    },
+  );
+
+  testWidgets('root can go first, and its whole surface works once', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final service = SetupService()..waitForRoot = Completer();
+    final key = await show(tester, service, SetupStage.pending);
+    expectSinglePage();
+    expect(find.byIcon(Icons.flight), findsOneWidget);
+    expectAccess(root, Icons.security_outlined, Icons.chevron_right);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+    expect(navigation('Explore the app').hitTestable(), findsOneWidget);
+    expect(option('Session controls').hitTestable(), findsOneWidget);
+    expect(option('Schedule notifications').hitTestable(), findsOneWidget);
+    expect(find.text('Open notification settings'), findsNothing);
+    await image(tester, key, 'initial');
+    final initialIcon = tester.getCenter(
+      inside(root, find.byIcon(Icons.security_outlined)),
+    );
+    final initialTop = tester.getTopLeft(alarms).dy;
+    final rootSurface = tester.getRect(root);
+    final gesture = await tester.startGesture(
+      rootSurface.topLeft + const Offset(8, 18),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(service.methods, ['snapshot']);
+    await image(tester, key, 'permission-pressed');
+    await gesture.up();
+    await tester.pump();
+    expect(
+      inside(root, find.byType(CircularProgressIndicator)),
+      findsOneWidget,
+    );
+    expect(inside(alarms, find.byType(TonalInkWell)), findsNothing);
+    await tester.tapAt(tester.getCenter(root));
+    await tester.tapAt(tester.getCenter(alarms));
+    await tester.pump();
+    expect(service.methods, ['snapshot', 'requestRoot']);
+    expect(service.openings, isEmpty);
+    await image(tester, key, 'root-pending');
+
+    service.waitForRoot!.complete();
+    await tester.pumpAndSettle();
+    expectAccess(root, Icons.security_outlined, Icons.check);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+    expect(
+      tester.getCenter(inside(root, find.byIcon(Icons.security_outlined))),
+      initialIcon,
+    );
+    expect(tester.getTopLeft(alarms).dy, closeTo(initialTop, Space.section));
+    await image(tester, key, 'root-granted');
+    await tester.tapAt(tester.getCenter(root));
+    await tester.pumpAndSettle();
+    expect(
+      service.methods.where((method) => method == 'requestRoot').length,
+      1,
+    );
+
+    await tester.tap(inside(alarms, find.byIcon(Icons.chevron_right)));
+    await tester.pump();
+    expect(find.text('Waiting for Android Settings…'), findsOneWidget);
+    expect(service.openings, ['exactAlarmSettings']);
+    await tester.tapAt(tester.getCenter(alarms));
+    await tester.pump();
+    expect(service.openings, ['exactAlarmSettings']);
+    service.data = {...service.data, 'exact': true};
+    await returnFromSettings(tester);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.check);
+    expect(find.text('Access granted'), findsNWidgets(2));
+    expect(find.text('Go Airplane'), findsOneWidget);
+    expect(navigation('Open schedules').hitTestable(), findsOneWidget);
+    expect(navigation('Explore the app'), findsNothing);
+    await image(tester, key, 'ready');
+    await tester.tapAt(tester.getCenter(alarms));
+    await tester.pumpAndSettle();
+    expect(service.openings, ['exactAlarmSettings']);
+    await tap(tester, 'Open schedules');
+    expect(service.mutations.single, {'stage': 'complete'});
+    expect(find.text('Schedules'), findsWidgets);
+    expect(service.methods, [
+      'snapshot',
+      'requestRoot',
+      'diagnostic',
+      'snapshot',
+      'snapshot',
+      'saveSetupStage',
+    ]);
+  });
+
+  testWidgets('alarms can go first, and denial permits a deliberate retry', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final service = SetupService();
+    final key = await show(tester, service, SetupStage.pending);
+    await tester.tap(find.text('Allow schedules to run on time.'));
+    await tester.pump();
+    await returnFromSettings(tester);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+    expect(navigation('Explore the app'), findsOneWidget);
+    expect(service.methods.where((method) => method == 'requestRoot'), isEmpty);
+    expect(service.openings, ['exactAlarmSettings']);
+
+    await tester.tap(inside(alarms, find.byIcon(Icons.alarm_outlined)));
+    await tester.pump();
+    service.data = {...service.data, 'exact': true};
+    await returnFromSettings(tester);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.check);
+    expectAccess(root, Icons.security_outlined, Icons.chevron_right);
+    await image(tester, key, 'alarms-granted');
+
+    await tap(tester, 'Root access');
+    expect(navigation('Open schedules'), findsOneWidget);
+    service.update({'exact': false, 'root': 'denied'});
+    await tester.pumpAndSettle();
+    expect(navigation('Explore the app'), findsOneWidget);
+    expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+    expectAccess(root, Icons.security_outlined, Icons.refresh);
+    expect(service.openings, ['exactAlarmSettings', 'exactAlarmSettings']);
+  });
+
+  for (final (status, capability, detail) in [
+    ('denied', 'unknown', 'Access denied.'),
+    ('unavailable', 'unknown', 'Root unavailable.'),
+    ('authorized', 'unknown', 'Airplane-mode control could not be confirmed.'),
+    ('authorized', 'unsupported', 'Airplane-mode control is unavailable.'),
+  ]) {
     testWidgets(
-      '$wire bypasses onboarding and can return from contextual setup',
+      '$status / $capability stays actionable without false success',
       (tester) async {
-        final service = SetupService();
-        await show(tester, service, SetupStage.parse(wire));
-        expect(find.text('Set up scheduling'), findsNothing);
-        expect(find.text('Finish setup'), findsOneWidget);
-        expect(service.methods, ['snapshot']);
-        await tap(tester, 'Finish setup');
-        expect(find.text('Finish setup'), findsOneWidget);
-        expect(find.text('Notifications · Optional'), findsNothing);
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('Schedules'), findsWidgets);
-        expect(service.mutations, isEmpty);
+        final service = SetupService(
+          data: {
+            'root': status,
+            'switchingCapability': capability,
+            'exact': true,
+          },
+        );
+        final key = await show(tester, service, SetupStage.pending);
+        expectAccess(root, Icons.security_outlined, Icons.refresh);
+        expectAccess(alarms, Icons.alarm_outlined, Icons.check);
+        expect(find.textContaining(detail), findsOneWidget);
+        expect(navigation('Open schedules'), findsNothing);
+        await image(tester, key, 'root-$status-$capability');
+        await tap(tester, 'Root access');
+        if (status == 'authorized') {
+          expect(service.methods, ['snapshot', 'diagnostic', 'snapshot']);
+        } else {
+          expect(
+            service.methods.where((method) => method == 'requestRoot').length,
+            1,
+          );
+        }
       },
     );
   }
 
-  test('maps all unfinished legacy stages and preserves established users', () {
-    for (final wire in [
-      'welcome',
-      'root',
-      'alarms',
-      'notifications',
-      'review',
-    ]) {
-      expect(SetupStage.parse(wire), SetupStage.pending);
-    }
-    expect(SetupStage.parse(null), SetupStage.complete);
-    expect(SetupStage.parse('unrecognized'), SetupStage.complete);
-  });
-
-  testWidgets('explicit root and alarm actions update the same checklist', (
+  testWidgets('inline failures allow retry or entering Schedules', (
     tester,
   ) async {
-    final service = SetupService()..waitForRoot = Completer();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    final key = await show(tester, service, SetupStage.pending);
-    expectSinglePage();
-    await image(tester, key, 'initial');
-    final checklist = find.byKey(const ValueKey('alarms-capability'));
-    final top = tester.getTopLeft(checklist).dy;
-    await tester.tap(primary('Allow root access'));
-    await tester.pumpAndSettle();
+    final service = SetupService()
+      ..failSnapshot = true
+      ..failRoot = true
+      ..failAlarms = true;
+    await show(tester, service, SetupStage.pending);
+    expect(find.text('Couldn’t check access. Tap to retry.'), findsNWidgets(2));
+    service.failSnapshot = false;
+    await tap(tester, 'Alarms & reminders');
+    expect(service.methods, ['snapshot', 'snapshot']);
+    await tap(tester, 'Alarms & reminders');
     expect(
-      tester.widget<FilledButton>(primary('Checking root access…')).onPressed,
-      isNull,
-    );
-    expect(service.methods, ['snapshot', 'requestRoot']);
-    await tester.tap(primary('Checking root access…'), warnIfMissed: false);
-    await tester.pumpAndSettle();
-    expect(service.methods, ['snapshot', 'requestRoot']);
-    await image(tester, key, 'root-pending');
-    service.waitForRoot!.complete();
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Granted. Airplane-mode control is available.'),
+      find.textContaining('Couldn’t open Android Settings'),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('Approve access in your root manager'),
-      findsNothing,
-    );
-    expect(tester.getTopLeft(checklist).dy, top);
-    expect(service.openings, isEmpty);
-    expectSinglePage();
-    await image(tester, key, 'root-granted');
-    await tap(tester, 'Allow alarms & reminders');
-    expect(service.openings.single, 'exactAlarmSettings');
-    expect(primary('Allow alarms & reminders'), findsOneWidget);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Not allowed. Allows scheduled changes to run on time.'),
-      findsOneWidget,
-    );
-    await image(tester, key, 'alarms-declined');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    service.data = {...service.data, 'exact': true};
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Allowed. Scheduled changes can run on time.'),
-      findsOneWidget,
-    );
-    expect(find.text('Ready to schedule'), findsOneWidget);
-    expect(primary('Open schedules'), findsOneWidget);
-    expect(find.text('Explore the app'), findsNothing);
-    await image(tester, key, 'ready');
-    await tap(tester, 'Open schedules');
-    expect(service.mutations.last, {'stage': 'complete'});
+    await tap(tester, 'Root access');
+    expect(find.textContaining('Couldn’t verify root access'), findsOneWidget);
+    await tap(tester, 'Explore the app');
+    expect(service.mutations.single, {'stage': 'skipped'});
     expect(find.text('Schedules'), findsWidgets);
-    expect(
-      service.methods.every(
-        {'snapshot', 'requestRoot', 'diagnostic', 'saveSetupStage'}.contains,
-      ),
-      isTrue,
-    );
   });
 
-  testWidgets('already-granted alarms skip the external request', (
-    tester,
-  ) async {
-    final service = SetupService(data: {'exact': true});
-    await show(tester, service, SetupStage.pending);
-    expect(
-      find.text('Allowed. Scheduled changes can run on time.'),
-      findsOneWidget,
-    );
-    await tap(tester, 'Allow root access');
-    expect(primary('Open schedules'), findsOneWidget);
-    expect(service.openings, isEmpty);
-  });
-
-  for (final (status, capability, button, detail) in [
-    ('denied', 'unknown', 'Retry root access', 'Denied.'),
-    ('unavailable', 'unknown', 'Check for root access', 'Unavailable.'),
-    (
-      'authorized',
-      'unknown',
-      'Check airplane-mode control',
-      'Could not verify.',
-    ),
-    (
-      'authorized',
-      'unsupported',
-      'Check airplane-mode control',
-      'Granted. Airplane-mode control is unavailable',
-    ),
-  ]) {
-    testWidgets('shows $status and $capability without marking setup ready', (
-      tester,
-    ) async {
-      final service = SetupService(
-        data: {
-          'root': status,
-          'switchingCapability': capability,
-          'exact': true,
-        },
-      );
+  testWidgets(
+    'both notification switches are visible and independently operable',
+    (tester) async {
+      final service = SetupService(data: {'notificationsAllowed': true});
       final key = await show(tester, service, SetupStage.pending);
-      expect(primary(button), findsOneWidget);
-      expect(find.textContaining(detail), findsOneWidget);
-      expect(primary('Open schedules'), findsNothing);
+      expectSinglePage();
+      final session = option('Session controls');
+      final results = option('Schedule notifications');
+      final sessionSwitch = inside(session, find.byType(Switch));
+      final resultsSwitch = inside(results, find.byType(Switch));
+      expect(tester.widget<Switch>(sessionSwitch).value, isFalse);
+      expect(tester.widget<Switch>(resultsSwitch).value, isFalse);
+      await tester.tapAt(tester.getCenter(sessionSwitch));
+      await tester.pumpAndSettle();
+      expect(service.mutations.single, {'session': true, 'results': false});
+      expect(tester.widget<Switch>(sessionSwitch).value, isTrue);
+      await tap(tester, 'Receive scheduled switching updates.');
+      expect(service.mutations, [
+        {'session': true, 'results': false},
+        {'session': true, 'results': true},
+      ]);
+      expect(tester.widget<Switch>(resultsSwitch).value, isTrue);
       expect(service.openings, isEmpty);
-      await image(tester, key, 'root-$status-$capability');
-    });
-  }
+      expect(find.text('Open notification settings'), findsNothing);
+      await image(tester, key, 'notifications-enabled');
+      await tap(tester, 'Explore the app');
+      expect(service.mutations.last, {'stage': 'skipped'});
+      expect(service.methods, [
+        'snapshot',
+        'configureNotifications',
+        'configureNotifications',
+        'saveSetupStage',
+      ]);
+    },
+  );
 
-  testWidgets('unverified root and unavailable alarm settings stay inline', (
-    tester,
-  ) async {
-    final service = SetupService()..failRoot = true;
-    await show(tester, service, SetupStage.pending);
-    await tap(tester, 'Allow root access');
-    expect(find.textContaining('Could not verify.'), findsOneWidget);
-    service.failRoot = false;
-    await tap(tester, 'Retry root access');
-    service.failAlarms = true;
-    await tap(tester, 'Allow alarms & reminders');
-    expect(
-      find.textContaining('Couldn’t open Alarms & reminders'),
-      findsOneWidget,
-    );
-    expect(primary('Allow alarms & reminders'), findsOneWidget);
-  });
-
-  testWidgets('notification denial allows independent choices and completion', (
+  testWidgets('denial shows guidance only for selected features', (
     tester,
   ) async {
     final service = SetupService(
@@ -379,104 +518,180 @@ void main() {
       },
     );
     final key = await show(tester, service, SetupStage.pending);
-    await tap(tester, 'Notification preferences');
-    await image(tester, key, 'notification-choices');
-    await tester.ensureVisible(find.byType(Switch).first);
-    await tester.tap(find.byType(Switch).first);
-    await tester.pumpAndSettle();
-    expect(service.mutations.last, {'session': true, 'results': false});
+    expect(find.text('Notifications are blocked'), findsNothing);
+    expect(service.openings, isEmpty);
+    await tap(tester, 'Session controls');
     expect(service.openings, ['requestSetupNotifications']);
-    expect(find.text('Android notification access is off.'), findsOneWidget);
-    expect(find.text('1 selected · Android access off'), findsOneWidget);
-    await tester.ensureVisible(find.byType(Switch).last);
-    await tester.tap(find.byType(Switch).last);
-    await tester.pumpAndSettle();
-    expect(service.mutations.last, {'session': true, 'results': true});
+    expect(find.text('Notifications are blocked'), findsOneWidget);
+    await tap(tester, 'Schedule notifications');
     expect(service.openings, ['requestSetupNotifications']);
-    expect(find.text('Android notification settings'), findsOneWidget);
     await image(tester, key, 'notifications-denied');
-    await tester.scrollUntilVisible(primary('Open schedules'), 160);
+    await tap(tester, 'Open notification settings');
+    expect(service.openings, [
+      'requestSetupNotifications',
+      'notificationSettings',
+    ]);
+    await tap(tester, 'Session controls');
+    await tap(tester, 'Schedule notifications');
+    expect(find.text('Open notification settings'), findsNothing);
     await tap(tester, 'Open schedules');
     expect(service.mutations.last, {'stage': 'complete'});
   });
 
-  testWidgets(
-    'unfinished setup reloads choices and distinguishes blocked channels',
-    (tester) async {
+  testWidgets('a recreated setup reports only its blocked selected channel', (
+    tester,
+  ) async {
+    final service = SetupService(
+      data: {
+        'sessionControls': true,
+        'notifications': true,
+        'notificationsAllowed': true,
+        'sessionNotificationsAllowed': false,
+        'scheduleNotificationsAllowed': true,
+      },
+    );
+    final key = await show(tester, service, SetupStage.parse('notifications'));
+    expect(find.text('Session controls are blocked'), findsOneWidget);
+    expect(find.text('Schedule notifications are blocked'), findsNothing);
+    expect(find.text('Notifications are blocked'), findsNothing);
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, true);
+    expect(tester.widget<Switch>(find.byType(Switch).last).value, true);
+    expect(service.openings, isEmpty);
+    await image(tester, key, 'session-channel-blocked');
+    service.update({'sessionNotificationsAllowed': true});
+    await tester.pumpAndSettle();
+    expect(find.text('Open notification settings'), findsNothing);
+  });
+
+  testWidgets('keyboard and semantics expose one control per notification', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
       final service = SetupService(
         data: {
-          'sessionControls': true,
-          'notifications': false,
-          'notificationsAllowed': true,
-          'sessionNotificationsAllowed': false,
+          'root': 'authorized',
+          'switchingCapability': 'supported',
+          'exact': true,
         },
       );
-      await show(tester, service, SetupStage.parse('notifications'));
-      expect(find.text('1 selected · Channel blocked'), findsOneWidget);
-      await tap(tester, 'Notification preferences');
-      expect(tester.widget<Switch>(find.byType(Switch).first).value, true);
-      expect(tester.widget<Switch>(find.byType(Switch).last).value, false);
-      expect(find.textContaining('Android channel blocked'), findsOneWidget);
-      expect(service.openings, isEmpty);
-    },
-  );
-
-  testWidgets(
-    'choosing one feature with system access opens no permission dialog',
-    (tester) async {
-      final service = SetupService(data: {'notificationsAllowed': true});
       await show(tester, service, SetupStage.pending);
-      await tap(tester, 'Notification preferences');
-      await tester.ensureVisible(find.byType(Switch).last);
-      await tester.tap(find.byType(Switch).last);
+      final session = find.bySemanticsLabel(RegExp('^Session controls'));
+      expect(session, findsOneWidget);
+      expect(
+        tester.getSemantics(session),
+        matchesSemantics(
+          label:
+              'Session controls\nResume interrupted schedules from notifications.',
+          hasTapAction: true,
+          hasFocusAction: true,
+          hasToggledState: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
-      expect(service.mutations.last, {'session': false, 'results': true});
-      expect(service.openings, isEmpty);
-      await tap(tester, 'Notification preferences');
-      await tap(tester, 'Explore the app');
-      expect(service.mutations.last, {'stage': 'skipped'});
-      expect(service.methods, isNot(contains('manual')));
-    },
-  );
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(service.mutations.single, {'session': true, 'results': false});
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('reduced motion uses static progress while access is pending', (
+    tester,
+  ) async {
+    final service = SetupService()..waitForSnapshot = Completer();
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(tester, service, SetupStage.pending, pendingSnapshot: true);
+    expect(find.byIcon(Icons.hourglass_empty), findsNWidgets(2));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    service.waitForSnapshot!.complete();
+    await tester.pumpAndSettle();
+  });
 
   for (final palette in Palette.values) {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-      testWidgets(
-        'short narrow layouts at large text in ${palette.name}/${mode.name}',
-        (tester) async {
-          tester.view.physicalSize = const Size(320, 620);
-          tester.view.devicePixelRatio = 1;
-          tester.platformDispatcher.textScaleFactorTestValue = 1.65;
-          tester.view.padding = FakeViewPadding(
-            top: 28,
-            bottom: mode == ThemeMode.light ? 48 : 24,
-          );
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          addTearDown(tester.view.resetPadding);
-          addTearDown(tester.platformDispatcher.clearAllTestValues);
-          final service = SetupService();
-          final key = await show(
-            tester,
-            service,
-            SetupStage.pending,
-            appearance: (palette: palette, mode: mode),
-          );
-          final title = tester.getRect(find.text('Set up scheduling'));
-          expect(title.left, Space.section);
-          expect(title.height, lessThan(110));
-          await image(tester, key, 'checklist-${palette.name}-${mode.name}');
-          await tester.scrollUntilVisible(primary('Allow root access'), 180);
-          await tester.pumpAndSettle();
-          expect(
-            tester.getSize(primary('Allow root access')).height,
-            greaterThanOrEqualTo(48),
-          );
-          expect(tester.takeException(), isNull);
-          expect(service.openings, isEmpty);
-          expect(service.methods, ['snapshot']);
-        },
-      );
+      final name = '${palette.name}-${mode.name}';
+      testWidgets('aligned full setup and narrow scrolling in $name', (
+        tester,
+      ) async {
+        final service = SetupService(data: {'exact': true});
+        final appearance = (palette: palette, mode: mode);
+        final key = await show(
+          tester,
+          service,
+          SetupStage.pending,
+          appearance: appearance,
+        );
+        expectSinglePage();
+        expect(navigation('Explore the app').hitTestable(), findsOneWidget);
+        for (final (row, trailing) in [
+          (root, find.byIcon(Icons.chevron_right)),
+          (alarms, find.byIcon(Icons.check)),
+          (option('Session controls'), find.byType(Switch)),
+          (option('Schedule notifications'), find.byType(Switch)),
+        ]) {
+          expectCentered(tester, row, inside(row, trailing));
+        }
+        final rootText = tester.getTopLeft(find.text('Root access')).dx;
+        expect(
+          rootText,
+          Space.section + Space.panel + Space.iconLane + Space.row,
+        );
+        expect(tester.getTopLeft(find.text('Session controls')).dx, rootText);
+        expect(
+          tester
+              .getTopLeft(find.text('Allow automatic airplane-mode switching.'))
+              .dx,
+          rootText,
+        );
+        expect(
+          tester.getSize(navigation('Explore the app')).height,
+          greaterThanOrEqualTo(48),
+        );
+        await image(tester, key, 'full-$name');
+
+        tester.view.physicalSize = const Size(320, 620);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.65;
+        tester.view.padding = FakeViewPadding(
+          top: 28,
+          bottom: mode == ThemeMode.light ? 48 : 24,
+        );
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.text('Go Airplane')).height, lessThan(110));
+        expectCentered(
+          tester,
+          root,
+          inside(root, find.byIcon(Icons.chevron_right)),
+        );
+        await image(tester, key, 'narrow-$name');
+        await tester.scrollUntilVisible(navigation('Explore the app'), 160);
+        await tester.pumpAndSettle();
+        expect(navigation('Explore the app').hitTestable(), findsOneWidget);
+        final title = tester.renderObject<RenderParagraph>(
+          find.text('Schedule notifications'),
+        );
+        expect(
+          title.getBoxesForSelection(
+            const TextSelection(baseOffset: 9, extentOffset: 22),
+          ),
+          hasLength(1),
+        );
+        expect(tester.takeException(), isNull);
+        expect(service.methods, ['snapshot']);
+        expect(service.openings, isEmpty);
+        if (palette == Palette.violet) {
+          await image(tester, key, 'scrolled-$name');
+        }
+      });
     }
   }
 }

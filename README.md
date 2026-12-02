@@ -4,9 +4,9 @@ Schedule airplane mode on Android. Automatic changes require a device with root 
 
 ## Setup
 
-On a fresh install, **Set up scheduling** shows both essential permissions on one page. Choose **Explore the app** to defer setup. Existing installations open directly to Schedules. An unfinished setup reopens the checklist with your current permissions and choices.
+On a fresh install, **Go Airplane** shows both essential permissions and optional notification switches on one page. Tap either permission row to start with that requirement. **Explore the app** defers setup and keeps your choices. Existing installations open directly to Schedules. An unfinished setup reopens with your current permissions and choices.
 
-The guide requests root only when you choose **Allow root access** and uses a read-only check for airplane-mode control. Android handles exact-alarm access through its **Alarms & reminders** settings. **Session controls** and **Schedule notifications** are independent and optional. The checklist reflects the access Android granted and offers **Open schedules** when both essentials are ready. You can return through **Finish setup** on Schedules or use the permissions controls below.
+The **Root access** row requests authorization in your root manager and uses a read-only check for airplane-mode control. The **Alarms & reminders** row opens the Android special-access screen. The two rows reflect confirmed access and the page offers **Open schedules** when both essentials are ready. **Session controls** and **Schedule notifications** are independent and optional. Setup shows a link to Android notification settings when a selected feature is blocked. You can return through **Finish setup** on Schedules or use the permissions controls below.
 
 1. Open **Settings → Permissions → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
 2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
@@ -66,7 +66,7 @@ Follow the [owner signing setup](SIGNING.md) before running delivery. The job re
 
 ## Updates and signing
 
-The package ID is `com.airplane.scheduler`. The app version is `1.8.1+15` (ARM64 split version code `2015`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
+The package ID is `com.airplane.scheduler`. The app version is `1.8.2+16` (ARM64 split version code `2016`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
 A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
