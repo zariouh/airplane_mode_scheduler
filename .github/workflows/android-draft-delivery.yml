@@ -12,6 +12,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Deliver the reviewed app revision even if a later commit only changes CI.
   SOURCE_COMMIT: 4c2beed80bdc926585bce1cb247b23aa499b8bc4
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
