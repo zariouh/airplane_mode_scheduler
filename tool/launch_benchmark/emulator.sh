@@ -10,7 +10,8 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$sdk/cmdline-tools/19.0/bin/avdmanager" create avd -f -n launch35 -k "$image" --device pixel_6
 sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/launch35.avd/config.ini"
 echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/launch35.avd/config.ini"
-sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0
+sudo apt-get -o Acquire::Retries=3 update
+sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0
 sudo chmod a+rw /dev/kvm
 adb start-server
 "$sdk/emulator/emulator" -avd launch35 -port 5554 -no-window -no-audio -no-boot-anim \

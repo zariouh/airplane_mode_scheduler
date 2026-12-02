@@ -3,7 +3,7 @@ name: Android launch benchmark
 on:
   push:
     branches: [fix/scheduler-reliability]
-    paths: [.github/workflows/android-launch-benchmark.yml]
+    paths: [.github/workflows/android-launch-benchmark.yml, 'tool/launch_benchmark/**']
 
 permissions:
   contents: read
