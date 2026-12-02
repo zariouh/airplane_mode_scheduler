@@ -853,6 +853,7 @@ void main() {
       ...snapshotData,
       'root': 'authorized',
       'exact': true,
+      'switchingCapability': 'supported',
       'schedules': [
         {
           ...legacySchedule,

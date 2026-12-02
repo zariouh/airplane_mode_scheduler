@@ -6,6 +6,7 @@ import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
+import 'package:airplane_mode_scheduler/screens/home_screen.dart';
 import 'package:airplane_mode_scheduler/screens/onboarding_screen.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
 import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
@@ -61,8 +62,10 @@ class SetupService extends SchedulerService {
       return {};
     }
     if (method == 'snapshot') {
+      final response = data;
       if (waitForSnapshot != null) await waitForSnapshot!.future;
       if (failSnapshot) throw StateError('unavailable');
+      return response;
     }
     if (method == 'requestRoot') {
       if (waitForRoot != null) await waitForRoot!.future;
@@ -161,12 +164,12 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String text) async {
-    final target = find.text(text).last;
+    final target = find.text(text);
     if (target.evaluate().isEmpty) {
       await tester.scrollUntilVisible(target, 120);
     }
-    await tester.ensureVisible(target);
-    await tester.tap(target);
+    await tester.ensureVisible(target.last);
+    await tester.tap(target.last);
     await tester.pumpAndSettle();
   }
 
@@ -184,7 +187,7 @@ void main() {
   void expectSinglePage() {
     for (final label in [
       'Go Airplane',
-      'Automatically switch airplane mode on and off at the times you choose.',
+      'Schedule airplane mode to turn on and off automatically.',
       'Requires a rooted Android phone.',
       'Essential access',
       'Root access',
@@ -256,24 +259,203 @@ void main() {
   });
 
   for (final wire in ['complete', 'skipped']) {
-    testWidgets('$wire bypasses welcome and retains contextual Finish setup', (
+    testWidgets('$wire opens Schedules and can reopen the same welcome page', (
       tester,
     ) async {
       final service = SetupService();
+      tester.view.physicalSize = const Size(390, 510);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await show(tester, service, SetupStage.parse(wire));
       expect(find.text('Go Airplane'), findsNothing);
-      expect(find.text('Finish setup'), findsOneWidget);
+      final home = find.byType(HomeScreen, skipOffstage: false);
+      final homeElement = tester.element(home);
+      final entry = find.text('Finish setup');
+      expect(entry, findsOneWidget);
       expect(service.methods, ['snapshot']);
-      await tap(tester, 'Finish setup');
-      expect(find.text('Finish setup'), findsOneWidget);
-      expect(find.text('Optional'), findsNothing);
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+      await tester.drag(find.byType(Scrollable), const Offset(0, -72));
+      await tester.pumpAndSettle();
+      final scheduleOffset = scroll.position.pixels;
+      expect(scheduleOffset, greaterThan(0));
+      expect(entry.hitTestable(), findsOneWidget);
+
+      // Send repeated taps before the navigator renders the new route.
+      final point = tester.getCenter(entry);
+      await tester.tapAt(point);
+      await tester.tapAt(point);
+      await tester.pumpAndSettle();
+      expectSinglePage();
+      expect(entry, findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
       expect(inside(root, find.byType(TonalInkWell)), findsOneWidget);
+      expect(
+        find.byType(OnboardingScreen, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(tester.element(home), same(homeElement));
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Schedules'), findsWidgets);
+      expect(find.byType(OnboardingScreen, skipOffstage: false), findsNothing);
+      expect(entry, findsOneWidget);
+      expect(tester.element(home), same(homeElement));
+      expect(scroll.position.pixels, scheduleOffset);
+
+      await tap(tester, 'Finish setup');
+      expectSinglePage();
+      await tap(tester, 'Explore the app');
+      expect(find.byType(OnboardingScreen, skipOffstage: false), findsNothing);
+      expect(entry, findsOneWidget);
+      expect(tester.element(home), same(homeElement));
+      expect(service.methods, ['snapshot']);
       expect(service.mutations, isEmpty);
+      expect(service.openings, isEmpty);
     });
   }
+
+  testWidgets(
+    'reopening preserves partial setup and confirms the remaining access',
+    (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final service = SetupService(
+        data: {
+          'root': 'authorized',
+          'switchingCapability': 'supported',
+          'sessionControls': true,
+          'notificationsAllowed': true,
+        },
+      );
+      final key = await show(
+        tester,
+        service,
+        SetupStage.pending,
+        appearance: (palette: Palette.violet, mode: ThemeMode.dark),
+      );
+      expect(find.byType(BackButton), findsNothing);
+      await tap(tester, 'Explore the app');
+      expect(service.mutations, [
+        {'stage': 'skipped'},
+      ]);
+      expect(
+        find.text('Allow alarms to run schedules on time.'),
+        findsOneWidget,
+      );
+      final homeElement = tester.element(find.byType(HomeScreen));
+      await image(tester, key, 'schedules-finish-setup');
+
+      await tap(tester, 'Finish setup');
+      expectSinglePage();
+      expectAccess(root, Icons.security_outlined, Icons.check);
+      expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+      final session = inside(option('Session controls'), find.byType(Switch));
+      final results = inside(
+        option('Schedule notifications'),
+        find.byType(Switch),
+      );
+      expect(tester.widget<Switch>(session).value, isTrue);
+      expect(tester.widget<Switch>(results).value, isFalse);
+      expect(service.methods, ['snapshot', 'saveSetupStage']);
+      expect(service.openings, isEmpty);
+      await image(tester, key, 'welcome-reopened');
+
+      await tester.tap(alarms);
+      await tester.pump();
+      service.data = {...service.data, 'exact': true};
+      await returnFromSettings(tester);
+      expect(find.text('Access granted'), findsNWidgets(2));
+      expect(navigation('Open schedules'), findsOneWidget);
+      expect(find.text('Go Airplane'), findsOneWidget);
+      await image(tester, key, 'welcome-reopened-ready');
+
+      await tap(tester, 'Schedule notifications');
+      expect(tester.widget<Switch>(session).value, isTrue);
+      expect(tester.widget<Switch>(results).value, isTrue);
+      await tap(tester, 'Open schedules');
+      expect(tester.element(find.byType(HomeScreen)), same(homeElement));
+      expect(find.text('Finish setup'), findsNothing);
+      expect(find.byType(OnboardingScreen, skipOffstage: false), findsNothing);
+      await image(tester, key, 'schedules-setup-complete');
+      expect(service.openings, ['exactAlarmSettings']);
+      expect(service.methods, [
+        'snapshot',
+        'saveSetupStage',
+        'snapshot',
+        'configureNotifications',
+      ]);
+
+      service.update({'exact': false});
+      await tester.pumpAndSettle();
+      await tap(tester, 'Finish setup');
+      expectAccess(root, Icons.security_outlined, Icons.check);
+      expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
+      expect(tester.widget<Switch>(results).value, isTrue);
+      expect(service.mutations, [
+        {'stage': 'skipped'},
+        {'session': true, 'results': true},
+      ]);
+    },
+  );
+
+  testWidgets(
+    'a delayed missing-access snapshot cannot bring back the warning',
+    (tester) async {
+      final service = SetupService(data: {'snapshotRevision': 1})
+        ..waitForSnapshot = Completer();
+      await show(tester, service, SetupStage.complete, pendingSnapshot: true);
+      expect(find.text('Checking schedules…'), findsOneWidget);
+      expect(find.text('Finish setup'), findsNothing);
+      service.update({
+        'snapshotRevision': 3,
+        'root': 'authorized',
+        'switchingCapability': 'supported',
+        'exact': true,
+        'sessionControls': false,
+        'notifications': true,
+        'notificationsAllowed': false,
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Finish setup'), findsNothing);
+      service.waitForSnapshot!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Finish setup'), findsNothing);
+      expect(service.methods, ['snapshot']);
+    },
+  );
+
+  testWidgets(
+    'setup guidance distinguishes an unverified transport from recovery',
+    (tester) async {
+      final service = SetupService(data: {'root': 'authorized', 'exact': true});
+      await show(tester, service, SetupStage.complete);
+      expect(
+        find.text('Confirm airplane-mode control to finish setup.'),
+        findsOneWidget,
+      );
+      service.update({'transitionPending': true});
+      await tester.pumpAndSettle();
+      expect(find.text('Finish setup'), findsNothing);
+      service.update({'transitionPending': false, 'commandPhase': 'stalled'});
+      await tester.pumpAndSettle();
+      expect(find.text('Open system airplane-mode settings'), findsOneWidget);
+      expect(find.text('Finish setup'), findsNothing);
+      service.update({
+        'commandPhase': null,
+        'switchingCapability': 'unsupported',
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Airplane-mode control is unavailable.'),
+        findsOneWidget,
+      );
+      service.update({'root': 'denied'});
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Restore root access to switch automatically.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   test(
     'unfinished legacy stages use the new page and ambiguous installs skip',
@@ -297,7 +479,12 @@ void main() {
   ) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final service = SetupService()..waitForRoot = Completer();
-    final key = await show(tester, service, SetupStage.pending);
+    final key = await show(
+      tester,
+      service,
+      SetupStage.pending,
+      appearance: (palette: Palette.violet, mode: ThemeMode.dark),
+    );
     expectSinglePage();
     expect(find.byIcon(Icons.flight), findsOneWidget);
     expectAccess(root, Icons.security_outlined, Icons.chevron_right);
@@ -489,7 +676,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.mutations.single, {'session': true, 'results': false});
       expect(tester.widget<Switch>(sessionSwitch).value, isTrue);
-      await tap(tester, 'Receive scheduled switching updates.');
+      await tap(tester, 'Get notified of scheduled changes.');
       expect(service.mutations, [
         {'session': true, 'results': false},
         {'session': true, 'results': true},
@@ -583,8 +770,7 @@ void main() {
       expect(
         tester.getSemantics(session),
         matchesSemantics(
-          label:
-              'Session controls\nResume interrupted schedules from notifications.',
+          label: 'Session controls\nResume directly from notifications.',
           hasTapAction: true,
           hasFocusAction: true,
           hasToggledState: true,
@@ -648,9 +834,7 @@ void main() {
         );
         expect(tester.getTopLeft(find.text('Session controls')).dx, rootText);
         expect(
-          tester
-              .getTopLeft(find.text('Allow automatic airplane-mode switching.'))
-              .dx,
+          tester.getTopLeft(find.text('Enable automatic switching.')).dx,
           rootText,
         );
         expect(

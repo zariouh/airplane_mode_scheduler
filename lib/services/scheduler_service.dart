@@ -4,6 +4,16 @@ import '../models/schedule_model.dart';
 
 enum ScheduleStatus { active, armed, inactive, pending, failed, unsupported }
 
+enum AirplaneControlAccess {
+  ready,
+  pending,
+  required,
+  denied,
+  unavailable,
+  unsupported,
+  unverified,
+}
+
 enum InterruptionPolicy {
   manual('Manual resume', 'Stay paused until you resume or the session ends.'),
   timed(
@@ -103,6 +113,20 @@ class SchedulerSnapshot {
   final String? pauseSession;
   final String? pauseToken;
   final String? operationReason;
+
+  AirplaneControlAccess get airplaneControlAccess =>
+      switch ((root, switchingCapability)) {
+        ('authorized', 'supported') => AirplaneControlAccess.ready,
+        _ when transitionPending => AirplaneControlAccess.pending,
+        ('authorized', 'unsupported') => AirplaneControlAccess.unsupported,
+        ('available', _) => AirplaneControlAccess.required,
+        ('denied', _) => AirplaneControlAccess.denied,
+        ('unavailable', _) => AirplaneControlAccess.unavailable,
+        _ => AirplaneControlAccess.unverified,
+      };
+
+  bool get essentialAccessReady =>
+      exact && airplaneControlAccess == AirplaneControlAccess.ready;
 
   Schedule? savedPreset(SchedulePreset preset) {
     final id = _presetScheduleIds[preset.id] ?? preset.id;

@@ -57,6 +57,13 @@ class _AirplaneModeSchedulerAppState
     super.dispose();
   }
 
+  Future<void> _finishFirstSetup(SetupStage stage) async {
+    await ref.read(schedulerServiceProvider).call('saveSetupStage', {
+      'stage': stage.name,
+    });
+    if (mounted) setState(() => _setup = stage);
+  }
+
   @override
   Widget build(BuildContext context) {
     final appearance = ref.watch(appearanceProvider);
@@ -85,9 +92,7 @@ class _AirplaneModeSchedulerAppState
           : const Duration(milliseconds: 180),
       home: _setup.finished
           ? const HomeScreen()
-          : OnboardingScreen(
-              onFinished: () => setState(() => _setup = SetupStage.complete),
-            ),
+          : OnboardingScreen(onFinished: _finishFirstSetup),
     );
   }
 }

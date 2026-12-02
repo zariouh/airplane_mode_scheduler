@@ -25,14 +25,9 @@ enum _Request { root, alarms, notifications, refresh, finish }
 enum _Access { required, pending, granted, retry }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    required this.onFinished,
-    this.persist = true,
-  });
+  const OnboardingScreen({super.key, required this.onFinished});
 
-  final VoidCallback onFinished;
-  final bool persist;
+  final Future<void> Function(SetupStage stage) onFinished;
 
   @override
   ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -138,47 +133,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
-  Future<void> _finish(bool ready) async {
-    if (widget.persist) {
-      await ref.read(schedulerServiceProvider).call('saveSetupStage', {
-        'stage': ready ? 'complete' : 'skipped',
-      });
-    }
-    if (mounted) widget.onFinished();
-  }
-
   (_Access, String) _rootAccess(SchedulerSnapshot? snapshot, bool failed) {
     if (_request == _Request.root) {
       return (_Access.pending, 'Checking root access…');
     }
     if (snapshot == null) return _snapshotStatus(failed);
-    return switch ((snapshot.root, snapshot.switchingCapability)) {
-      ('authorized', 'supported') => (_Access.granted, 'Access granted'),
-      _ when snapshot.transitionPending => (
+    return switch (snapshot.airplaneControlAccess) {
+      AirplaneControlAccess.ready => (_Access.granted, 'Access granted'),
+      AirplaneControlAccess.pending => (
         _Access.pending,
-        'Airplane mode is switching…',
+        snapshot.commandPhase == null
+            ? 'Checking root access…'
+            : 'Airplane mode is switching…',
       ),
-      ('authorized', 'unsupported') => (
+      AirplaneControlAccess.unsupported => (
         _Access.retry,
         'Root access is granted. Airplane-mode control is unavailable.',
       ),
-      ('authorized', _) => (
+      AirplaneControlAccess.unverified when snapshot.root == 'authorized' => (
         _Access.retry,
         'Root access is granted. Airplane-mode control could not be confirmed.',
       ),
-      ('denied', _) => (
+      AirplaneControlAccess.denied => (
         _Access.retry,
         'Access denied. Approve access in your root manager, then retry.',
       ),
-      ('unavailable', _) => (
+      AirplaneControlAccess.unavailable => (
         _Access.retry,
         'Root unavailable. Automatic switching needs a rooted phone.',
       ),
-      _ when _rootCheckFailed => (
+      AirplaneControlAccess.unverified => (
         _Access.retry,
         'Couldn’t verify root access. Try again.',
       ),
-      _ => (_Access.required, 'Allow automatic airplane-mode switching.'),
+      AirplaneControlAccess.required =>
+        _rootCheckFailed
+            ? (_Access.retry, 'Couldn’t verify root access. Try again.')
+            : (_Access.required, 'Enable automatic switching.'),
     };
   }
 
@@ -208,20 +199,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final snapshot = state.valueOrNull;
     final root = _rootAccess(snapshot, state.hasError);
     final alarms = _alarmAccess(snapshot, state.hasError);
-    final ready = root.$1 == _Access.granted && alarms.$1 == _Access.granted;
+    final ready =
+        snapshot?.essentialAccessReady == true && _request != _Request.root;
     final theme = Theme.of(context);
+    final canGoBack = ModalRoute.canPopOf(context) == true;
 
     final finish = _busy
         ? null
         : () => _run(
             _Request.finish,
-            () => _finish(ready),
+            () => widget.onFinished(
+              ready ? SetupStage.complete : SetupStage.skipped,
+            ),
             error: 'Couldn’t save your setup choice. Try again.',
           );
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: widget.persist ? 0 : Space.touch,
-        automaticallyImplyLeading: !widget.persist,
+        toolbarHeight: canGoBack ? Space.touch : 0,
+        automaticallyImplyLeading: canGoBack,
       ),
       body: SafeArea(
         top: false,
@@ -277,11 +272,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ],
                   ),
                 ),
-                if (widget.persist) ...[
-                  const SizedBox(height: Space.section),
-                  const _SetupHeading('Notifications', optional: true),
-                  _notifications(snapshot),
-                ],
+                const SizedBox(height: Space.section),
+                const _SetupHeading('Notifications', optional: true),
+                _notifications(snapshot),
                 if (_notice case final notice?) ...[
                   const SizedBox(height: Space.row),
                   Semantics(
@@ -329,42 +322,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         runSpacing: Space.sm,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (widget.persist)
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(Corners.control),
-              ),
-              child: Icon(
-                Icons.flight,
-                color: theme.colorScheme.onPrimaryContainer,
-                size: 26,
-              ),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(Corners.control),
             ),
+            child: Icon(
+              Icons.flight,
+              color: theme.colorScheme.onPrimaryContainer,
+              size: 26,
+            ),
+          ),
           Semantics(
             header: true,
-            child: Text(
-              widget.persist ? 'Go Airplane' : 'Finish setup',
-              style: AppTypography.status,
-            ),
+            child: Text('Go Airplane', style: AppTypography.status),
           ),
         ],
       ),
-      if (widget.persist) ...[
-        const SizedBox(height: Space.row),
-        const Text(
-          'Automatically switch airplane mode on and off at the times you choose.',
+      const SizedBox(height: Space.row),
+      const Text('Schedule airplane mode to turn on and off automatically.'),
+      const SizedBox(height: Space.xs),
+      Text(
+        'Requires a rooted Android phone.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(height: Space.xs),
-        Text(
-          'Requires a rooted Android phone.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
+      ),
     ],
   );
 
@@ -382,7 +367,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           _NotificationOption(
             title: 'Session controls',
             icon: Icons.pause_circle_outline,
-            description: 'Resume interrupted schedules from notifications.',
+            description: 'Resume directly from notifications.',
             value: session,
             onChanged: snapshot == null || _busy
                 ? null
@@ -392,7 +377,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           _NotificationOption(
             title: 'Schedule notifications',
             icon: Icons.event_available_outlined,
-            description: 'Receive scheduled switching updates.',
+            description: 'Get notified of scheduled changes.',
             value: results,
             onChanged: snapshot == null || _busy
                 ? null

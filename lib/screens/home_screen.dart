@@ -31,9 +31,26 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _tab = 0;
   bool _busy = false;
+  bool _setupOpen = false;
 
   void _refresh() {
     unawaited(ref.read(scheduleProvider.notifier).refresh());
+  }
+
+  Future<void> _openSetup() async {
+    if (_setupOpen) return;
+    _setupOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (route) => OnboardingScreen(
+            onFinished: (_) async => Navigator.of(route).pop(),
+          ),
+        ),
+      );
+    } finally {
+      _setupOpen = false;
+    }
   }
 
   @override
@@ -96,15 +113,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _schedules(SchedulerSnapshot snapshot) {
     final next = snapshot.nextOn;
     final isPaused = snapshot.manualUntil != null;
+    final needsRecoveryHelp =
+        snapshot.restorationFailed ||
+        snapshot.overrideReason == 'recovery' ||
+        snapshot.commandPhase == 'uncertain' ||
+        snapshot.commandPhase == 'stalled';
+    final setupHelp = needsRecoveryHelp || snapshot.transitionPending
+        ? null
+        : switch (snapshot.airplaneControlAccess) {
+            AirplaneControlAccess.ready =>
+              snapshot.exact ? null : 'Allow alarms to run schedules on time.',
+            AirplaneControlAccess.required =>
+              'Allow root access to switch automatically.',
+            AirplaneControlAccess.denied =>
+              'Restore root access to switch automatically.',
+            AirplaneControlAccess.unavailable =>
+              'Automatic switching needs a rooted phone.',
+            AirplaneControlAccess.unsupported =>
+              'Airplane-mode control is unavailable.',
+            AirplaneControlAccess.unverified =>
+              'Confirm airplane-mode control to finish setup.',
+            AirplaneControlAccess.pending => null,
+          };
     return PageList(
       children: [
         _status(snapshot),
         if (snapshot.restorationFailed) ...[
           const SizedBox(height: Space.row),
           _recovery(snapshot),
-        ] else if (snapshot.overrideReason == 'recovery' ||
-            snapshot.commandPhase == 'uncertain' ||
-            snapshot.commandPhase == 'stalled') ...[
+        ] else if (needsRecoveryHelp) ...[
           const SizedBox(height: Space.sm),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -115,32 +152,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ],
-        if ((!snapshot.exact ||
-                snapshot.root != 'authorized' ||
-                snapshot.switchingCapability == 'unsupported') &&
-            !snapshot.restorationFailed &&
-            !snapshot.transitionPending) ...[
+        if (setupHelp != null) ...[
           const SizedBox(height: Space.row),
           Panel(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (route) => OnboardingScreen(
-                  persist: false,
-                  onFinished: () => Navigator.of(route).pop(),
-                ),
-              ),
-            ),
+            onTap: _openSetup,
             child: AlignedRow(
               icon: Icons.info_outline,
               title: 'Finish setup',
-              subtitle: switch ((snapshot.root, snapshot.switchingCapability)) {
-                ('unavailable', _) =>
-                  'Automatic switching needs a rooted phone.',
-                ('authorized', 'unsupported') =>
-                  'The airplane-mode switching mechanism needs attention.',
-                ('authorized', _) => 'Allow alarms to run schedules on time.',
-                _ => 'Allow root access to switch automatically.',
-              },
+              subtitle: setupHelp,
               trailing: const Icon(Icons.chevron_right),
             ),
           ),
@@ -259,10 +278,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'Scheduled session active',
       _ when snapshot.scheduleWantsOn => 'Schedule window active',
       _ when observed == true => 'You control when it turns off',
-      _
-          when snapshot.nextOn != null &&
-              snapshot.root == 'authorized' &&
-              snapshot.exact =>
+      _ when snapshot.nextOn != null && snapshot.essentialAccessReady =>
         'Ready for the next session',
       _ => null,
     };
