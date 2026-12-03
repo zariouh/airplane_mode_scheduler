@@ -208,8 +208,22 @@ def main():
     shell("wm", "dismiss-keyguard")
 
     start(content=False)
+    quiet_from = device_ms()
+    time.sleep(10)
+    record("quiet listener-only window", duration_ms=device_ms() - quiet_from,
+           observed=events("broadcast", after=quiet_from))
     for index in range(3):
         check_state(f"listener only {index + 1}", state() == "0", expect=("broadcast",))
+    shell("input", "keyevent", "KEYCODE_HOME")
+    shell("dumpsys", "battery", "unplug")
+    shell("input", "keyevent", "KEYCODE_SLEEP")
+    forced = shell("dumpsys", "deviceidle", "force-idle", "deep")
+    check_state("listener-only in forced deep Doze", state() == "0", expect=("broadcast",),
+                device_idle=forced, state_before_read=shell("dumpsys", "deviceidle", "get", "deep"))
+    shell("dumpsys", "deviceidle", "unforce")
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    shell("dumpsys", "battery", "reset")
     stopped_at = device_ms()
     start(content=True, listener=False)
     assert eventually(lambda: events("listener_stop", after=stopped_at))
@@ -222,6 +236,13 @@ def main():
     killed = eventually(lambda: not shell("pidof", PACKAGE, check=False), 4)
     check_state("ordinary background process kill", state() == "0",
                 process_before=before_pid, process_absent_before_change=bool(killed))
+
+    (OUTPUT / "content-memory.txt").write_text(shell("dumpsys", "meminfo", PACKAGE) + "\n")
+    before = device_ms()
+    shell("settings", "put", "global", "airplane_probe_unrelated", "1")
+    time.sleep(4)
+    record("unrelated global settings change", observed=events("content_job", after=before))
+    shell("settings", "delete", "global", "airplane_probe_unrelated")
 
     start()
     shell("input", "keyevent", "KEYCODE_APP_SWITCH")
@@ -243,10 +264,18 @@ def main():
     check_state("exit airplane mode with Wi-Fi disabled", False,
                 wifi_preference=shell("settings", "get", "global", "wifi_on"))
 
+    shell("input", "keyevent", "KEYCODE_HOME")
+    shell("am", "set-standby-bucket", PACKAGE, "restricted")
+    bucket = shell("am", "get-standby-bucket", PACKAGE)
+    check_state("restricted standby bucket", True, timeout=12, bucket=bucket)
+    reactivation_ms = device_ms()
+    shell("am", "set-standby-bucket", PACKAGE, "active")
+    record("after restoring active standby bucket", observed=eventually(
+        lambda: events("content_job", after=reactivation_ms)) or [])
     shell("dumpsys", "battery", "unplug")
     shell("input", "keyevent", "KEYCODE_SLEEP")
     forced = shell("dumpsys", "deviceidle", "force-idle", "deep")
-    check_state("forced deep Doze", True, timeout=15, device_idle=forced,
+    check_state("forced deep Doze", False, timeout=15, device_idle=forced,
                 state_before_read=shell("dumpsys", "deviceidle", "get", "deep"))
     unforce_ms = device_ms()
     shell("dumpsys", "deviceidle", "unforce")
