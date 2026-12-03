@@ -1,0 +1,48 @@
+name: Observation research with real Android Settings input
+on:
+  push:
+    branches: [research/go-airplane-ui-awake]
+    paths:
+      - ".github/workflows/android-observation-awake-ui.yml"
+      - "research/automation-observation/**"
+      - "!research/automation-observation/*.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observation:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+        scenario: [awake]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install emulator dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0
+          sudo chmod a+rw /dev/kvm
+      - name: Build isolated observation probe
+        run: |
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$sdk_bin/sdkmanager" ]]; then
+            sdk_bin="$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)")"
+          fi
+          test -x "$sdk_bin/sdkmanager"
+          echo "$sdk_bin" >> "$GITHUB_PATH"
+          "$sdk_bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          bash research/automation-observation/build-probe.sh "$RUNNER_TEMP/observation-probe"
+      - name: Run the device scenarios
+        env:
+          ANDROID_API: ${{ matrix.api }}
+          OBSERVATION_SCENARIO: ${{ matrix.scenario }}
+        run: bash research/automation-observation/emulator.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: observation-${{ matrix.scenario }}-api-${{ matrix.api }}
+          path: ${{ runner.temp }}/observation-evidence/
+          if-no-files-found: warn
