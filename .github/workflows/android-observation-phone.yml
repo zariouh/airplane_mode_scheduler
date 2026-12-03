@@ -1,0 +1,112 @@
+name: Go Airplane observation lab and Quick Settings trials
+on:
+  push:
+    branches: [research/go-airplane-physical]
+    paths:
+      - ".github/workflows/android-observation-phone.yml"
+      - "research/automation-observation/**"
+      - "!research/automation-observation/*.md"
+permissions: {}
+jobs:
+  interaction:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build emulator fixtures
+        run: |
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$sdk_bin/sdkmanager" ]]; then
+            sdk_bin="$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)")"
+          fi
+          test -x "$sdk_bin/sdkmanager"
+          echo "$sdk_bin" >> "$GITHUB_PATH"
+          "$sdk_bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          bash research/automation-observation/build-probe.sh "$RUNNER_TEMP/observation-probe"
+          bash research/automation-observation/build-probe.sh "$RUNNER_TEMP/observation-lab" AndroidManifest-lab.xml
+      - name: Exercise lab and real Quick Settings input
+        env:
+          ANDROID_API: ${{ matrix.api }}
+          OBSERVATION_SCENARIO: interaction
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0
+          sudo chmod a+rw /dev/kvm
+          bash research/automation-observation/emulator.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: observation-interaction-api-${{ matrix.api }}
+          path: ${{ runner.temp }}/observation-evidence/
+          if-no-files-found: warn
+
+  sign-lab:
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/research/go-airplane-physical'
+    runs-on: ubuntu-24.04
+    needs: interaction
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: android-development-draft-462498432
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the separate diagnostic app
+        run: |
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$sdk_bin/sdkmanager" ]]; then
+            sdk_bin="$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)")"
+          fi
+          "$sdk_bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0'
+          PROBE_UNSIGNED=true bash research/automation-observation/build-probe.sh "$RUNNER_TEMP/observation-lab" AndroidManifest-lab.xml
+      - name: Sign and verify the separate package
+        env:
+          TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
+        run: |
+          umask 077
+          key="$(mktemp -d)"
+          trap 'rm -rf -- "$key"' EXIT
+          python3 tool/android_delivery.py prepare "$key/permanent.jks" "$key/key.properties"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          output="$RUNNER_TEMP/observation-lab"
+          name="Go-Airplane-Observation-Lab-${GITHUB_SHA:0:7}-$(date -u +%Y%m%d).apk"
+          "$tools/apksigner" sign --ks "$key/permanent.jks" --ks-key-alias development-test \
+            --ks-pass env:TEST_SIGNING_PASSWORD --key-pass env:TEST_SIGNING_PASSWORD \
+            --out "$output/$name" "$output/aligned.apk"
+          cd "$output"
+          unzip -tq "$name"
+          "$tools/aapt" dump badging "$name" > badging.txt
+          grep -F "package: name='com.airplane.research.lab'" badging.txt
+          if grep -Eq '^(application-debuggable|uses-permission:|native-code:)' badging.txt; then exit 1; fi
+          "$tools/apksigner" verify --verbose --print-certs "$name" > signing.txt
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" verify-apk signing.txt > certificate.sha256
+          grep -Fxq 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a certificate.sha256
+          sha256sum "$name" > "$name.sha256"
+          echo "LAB_APK=$name" >> "$GITHUB_ENV"
+      - name: Attach the lab and checksum to the unpublished development draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/observation-lab"
+          release="repos/$GITHUB_REPOSITORY/releases/462498432"
+          gh api "$release" --jq '.draft and .target_commitish == "e3325eac013fd2e4423025bd3eb811e97c9e0d48"' | grep -Fxq true
+          for file in "$LAB_APK" "$LAB_APK.sha256"; do
+            type=text/plain
+            [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
+            gh api --method POST -H "Content-Type: $type" --input "$file" \
+              "https://uploads.github.com/$release/assets?name=$file" --jq '{id,name,state,digest}'
+            hash="sha256:$(sha256sum "$file" | cut -d ' ' -f 1)"
+            gh api "$release" --jq '.assets[] | select(.state == "uploaded") | [.name,.digest] | @tsv' |
+              grep -Fxq "$(printf '%s\t%s' "$file" "$hash")"
+          done

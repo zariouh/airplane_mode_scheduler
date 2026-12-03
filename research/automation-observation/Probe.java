@@ -11,6 +11,9 @@ import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.SharedPreferences;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -23,6 +26,9 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class Probe {
@@ -58,6 +64,8 @@ public final class Probe {
     private static void arm(Context context, String reason) {
         int result = context.getSystemService(JobScheduler.class).schedule(content(context).build());
         report("event=arm reason=" + reason + " result=" + result);
+        if (Lab.installed(context)) Lab.record(context, reason + " registration " +
+                (result == JobScheduler.RESULT_SUCCESS ? "accepted" : "failed"));
     }
 
     public static final class Setup extends Activity {
@@ -103,15 +111,121 @@ public final class Probe {
         }
     }
 
+    public static final class Lab extends Activity {
+        private static final long TRIAL_MS = 2L * 60 * 60 * 1000;
+        private static final int LOG_LIMIT = 40;
+        private TextView status;
+
+        private static boolean installed(Context context) {
+            return "com.airplane.research.lab".equals(context.getPackageName());
+        }
+
+        private static SharedPreferences trial(Context context) {
+            return context.getSharedPreferences("observation_trial", MODE_PRIVATE);
+        }
+
+        private static int boot(Context context) {
+            return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        }
+
+        private static boolean active(Context context) {
+            SharedPreferences prefs = trial(context);
+            int boot = boot(context);
+            return boot >= 0 && prefs.getInt("boot", -1) == boot
+                    && SystemClock.elapsedRealtime() < prefs.getLong("until", 0L);
+        }
+
+        private static void record(Context context, String event) {
+            SharedPreferences prefs = trial(context);
+            java.text.SimpleDateFormat date = new java.text.SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss.SSS Z", java.util.Locale.ROOT);
+            String line = date.format(new java.util.Date()) + " | " + event;
+            String[] previous = prefs.getString("log", "").split("\n");
+            StringBuilder log = new StringBuilder();
+            for (int i = Math.max(0, previous.length - LOG_LIMIT + 1); i < previous.length; i++) {
+                if (!previous[i].isEmpty()) log.append(previous[i]).append('\n');
+            }
+            prefs.edit().putString("log", log.append(line).toString()).apply();
+        }
+
+        @Override protected void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            ScrollView scroll = new ScrollView(this);
+            scroll.setFitsSystemWindows(true);
+            LinearLayout pane = new LinearLayout(this);
+            pane.setOrientation(LinearLayout.VERTICAL);
+            int padding = Math.round(20 * getResources().getDisplayMetrics().density);
+            pane.setPadding(padding, padding, padding, padding);
+            scroll.addView(pane);
+            TextView title = new TextView(this);
+            title.setText("Go Airplane Observation Lab");
+            title.setTextSize(24);
+            pane.addView(title);
+            TextView description = new TextView(this);
+            description.setText("Read-only, content-triggered detection. Arm the trial, then change airplane mode in Android Quick Settings. The lab cannot switch radios, change schedules, or start a service.");
+            pane.addView(description);
+            action(pane, "Arm a new two-hour trial", () -> {
+                if (boot(this) < 0) {
+                    record(this, "Android boot count unavailable. Trial not armed.");
+                } else {
+                    trial(this).edit().putInt("boot", boot(this))
+                            .putLong("until", SystemClock.elapsedRealtime() + TRIAL_MS)
+                            .remove("log").apply();
+                    observe(this, "arm_baseline");
+                    arm(this, "initial");
+                }
+                refresh();
+            });
+            action(pane, "Stop trial", () -> {
+                trial(this).edit().remove("until").apply();
+                getSystemService(JobScheduler.class).cancel(CONTENT);
+                record(this, "Stopped");
+                refresh();
+            });
+            action(pane, "Refresh log", this::refresh);
+            action(pane, "Copy log", () -> getSystemService(ClipboardManager.class)
+                    .setPrimaryClip(ClipData.newPlainText("Observation log", trial(this).getString("log", ""))));
+            status = new TextView(this);
+            status.setTextIsSelectable(true);
+            pane.addView(status);
+            setContentView(scroll);
+        }
+
+        private void action(LinearLayout pane, String label, Runnable operation) {
+            Button button = new Button(this);
+            button.setText(label);
+            button.setOnClickListener(view -> operation.run());
+            pane.addView(button);
+        }
+
+        @Override protected void onResume() {
+            super.onResume();
+            refresh();
+        }
+
+        private void refresh() {
+            JobScheduler scheduler = getSystemService(JobScheduler.class);
+            boolean active = active(this);
+            if (!active) scheduler.cancel(CONTENT);
+            String label = active && scheduler.getPendingJob(CONTENT) != null
+                    ? "Content-only trial armed" : "Trial inactive";
+            status.setText(label + "\n\n" + trial(this).getString("log", ""));
+        }
+    }
+
     public static final class Jobs extends JobService {
         @Override public boolean onStartJob(JobParameters params) {
             if (params.getJobId() == IDLE) {
                 observe(this, "idle_job");
                 return false;
             }
+            if (Lab.installed(this) && !Lab.active(this)) {
+                Lab.record(this, "Trial expired before delivery. No setting read or rearm.");
+                return false;
+            }
             observe(this, "content_job");
             report("event=content_uris uris=" + java.util.Arrays.toString(params.getTriggeredContentUris()));
-            if (getSharedPreferences(TAG, MODE_PRIVATE).getBoolean(CONTENT_ENABLED, false)) {
+            if (Lab.installed(this) || getSharedPreferences(TAG, MODE_PRIVATE).getBoolean(CONTENT_ENABLED, false)) {
                 // Process first, then replace the running job under the same ID as documented.
                 arm(this, "callback");
             }

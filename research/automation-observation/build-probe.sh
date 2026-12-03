@@ -3,6 +3,7 @@
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 output="$(realpath -m -- "${1:?Provide an output directory}")"
+manifest="$here/${2:-AndroidManifest.xml}"
 sdk="${ANDROID_HOME:?}"
 tools="$sdk/build-tools/36.0.0"
 platform="$sdk/platforms/android-36/android.jar"
@@ -10,10 +11,11 @@ mkdir -p "$output/classes" "$output/dex"
 javac --release 8 -cp "$platform" -d "$output/classes" "$here/Probe.java"
 jar cf "$output/classes.jar" -C "$output/classes" .
 "$tools/d8" --lib "$platform" --min-api 24 --output "$output/dex" "$output/classes.jar"
-"$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" \
+"$tools/aapt2" link -I "$platform" --manifest "$manifest" \
     --min-sdk-version 24 --target-sdk-version 36 -o "$output/resources.apk"
 (cd "$output/dex" && zip -q "$output/resources.apk" classes.dex)
 "$tools/zipalign" -f 4 "$output/resources.apk" "$output/aligned.apk"
+if [[ "${PROBE_UNSIGNED:-false}" == true ]]; then exit 0; fi
 key="$(mktemp -d)"
 trap 'rm -rf -- "$key"' EXIT
 keytool -genkeypair -keystore "$key/fixture.p12" -storepass emulatortest -alias fixture \
