@@ -108,7 +108,10 @@ class ContentObservationIntegrationTest {
 
         // Real settings writes. They deliberately fit within the platform batching delay.
         val roundTrip = SystemClock.elapsedRealtime()
-        shell("cmd connectivity airplane-mode disable; cmd connectivity airplane-mode enable")
+        shell("cmd connectivity airplane-mode disable")
+        assertEquals(0, androidSetting())
+        shell("cmd connectivity airplane-mode enable")
+        assertEquals(1, androidSetting())
         assertTrue("Round trip did not fit the batching delay", SystemClock.elapsedRealtime() - roundTrip < 1_000)
         await("rearmed after coalesced change") { ticket()?.generation?.let { it != first.generation } == true }
         assertEquals(0L, prefs.getLong("manualUntil", 0))
