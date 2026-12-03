@@ -94,11 +94,26 @@ def prepare(kind):
     assert "Probe$Listener" not in services, services
     if kind in ("natural", "maintenance"):
         shell("settings", "put", "global", "device_idle_constants", COMPRESSED)
+        if kind == "maintenance":
+            # DeviceIdleController consumes this setting asynchronously. Verify the
+            # actual timer before entering idle, rather than only inspecting it later.
+            for _ in range(20):
+                if any(line.strip() == "idle_to=+2m0s0ms" for line in shell("dumpsys", "deviceidle").splitlines()):
+                    break
+                time.sleep(1)
+            else:
+                raise AssertionError("short deep-idle interval not applied")
     shell("dumpsys", "battery", "unplug")
     shell("input", "keyevent", "KEYCODE_SLEEP")
     if kind in ("forced", "maintenance"):
         result = shell("dumpsys", "deviceidle", "force-idle", "deep")
         assert "forced" in result, result
+        if kind == "maintenance":
+            time.sleep(8)
+            snapshot("after-idle-gate")
+            job_gate = shell("dumpsys jobscheduler | grep -m 1 -F 'Idle mode:'")
+            (OUTPUT / "jobs-idle-gate.txt").write_text(job_gate + "\n")
+            assert "Idle mode: true" in job_gate, job_gate
 
 
 def main():
@@ -119,7 +134,7 @@ def main():
         if kind == "maintenance":
             # Observe naturally scheduled deep maintenance after forced entry.
             # The short device timer is a test condition, not an app deadline.
-            quiet = 365
+            quiet = 210
         else:
             quiet = 900 if os.environ.get("ANDROID_API") == "36" else 720
     else:
