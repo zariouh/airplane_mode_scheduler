@@ -61,6 +61,23 @@ class SessionObservationTest {
         }
     }
 
+    @Test fun detectionDefaultsToStandardAndBootDropsOnlyTheOldRegistration() {
+        assertEquals(DetectionMode.STANDARD, DetectionMode.read(null))
+        assertEquals(DetectionMode.STANDARD, DetectionMode.read("invalid"))
+        assertEquals(DetectionMode.ANDROID_MANAGED, DetectionMode.read("android_managed"))
+        val armed = w.copy(contentArmed = true, autoAttempted = true, stayPaused = true, interruption = "pause")
+        val repaired = armed.advance(3_000, at(110).toEpochMilli(), boot + 1)
+        assertFalse(repaired.contentArmed)
+        assertTrue(repaired.periodic)
+        assertTrue(repaired.autoAttempted)
+        assertTrue(repaired.stayPaused)
+        assertEquals(armed.interruption, repaired.interruption)
+        assertEquals(armed.id, repaired.id)
+        assertEquals(armed.end, repaired.end)
+        assertEquals("rearm rejected", armed.copy(contentFailure = "rearm rejected")
+            .advance(3_000, at(110).toEpochMilli(), boot + 1).contentFailure)
+    }
+
     @Test fun overlappingWindowsAndEditsPreserveBudgetAndDeletionsExpireIt() {
         val extended = plan.copy(active = setOf("sleep", "overlap"), nextOff = end.plusSeconds(600))
         assertTrue(w.continues(extended, at(45), edit = true))

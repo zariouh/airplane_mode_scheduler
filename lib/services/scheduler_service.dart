@@ -33,6 +33,28 @@ enum InterruptionPolicy {
       values.where((policy) => policy.name == raw).firstOrNull;
 }
 
+enum InterruptionDetection {
+  standard(
+    'standard',
+    'Standard',
+    'Uses the existing background monitoring system.',
+  ),
+  androidManaged(
+    'android_managed',
+    'Android-managed · Experimental',
+    'Lets Android detect airplane-mode changes without a dedicated monitoring '
+        'service. Detection may be delayed while the phone rests.',
+  );
+
+  const InterruptionDetection(this.wire, this.label, this.description);
+  final String wire;
+  final String label;
+  final String description;
+
+  static InterruptionDetection read(Object? raw) =>
+      values.where((mode) => mode.wire == raw).firstOrNull ?? standard;
+}
+
 class SchedulerSnapshot {
   SchedulerSnapshot(Map<Object?, Object?> data)
     : schedules = (data['schedules'] as List<Object?>)
@@ -72,6 +94,10 @@ class SchedulerSnapshot {
           (data['sessionNotificationsAllowed'] ??
               data['notificationsAllowed']) ==
           true,
+      interruptionDetection = InterruptionDetection.read(
+        data['interruptionDetection'],
+      ),
+      detectionFallback = data['detectionFallback'] == true,
       interruptionPolicy =
           InterruptionPolicy.read(data['interruptionPolicy']) ??
           InterruptionPolicy.manual,
@@ -109,6 +135,11 @@ class SchedulerSnapshot {
   final String switchingCapability;
   final bool sessionControls;
   final bool sessionNotificationsAllowed;
+  final InterruptionDetection interruptionDetection;
+  final bool detectionFallback;
+  bool get androidManagedDetection =>
+      interruptionDetection == InterruptionDetection.androidManaged &&
+      !detectionFallback;
   final InterruptionPolicy interruptionPolicy;
   final int interruptionDelay;
   final InterruptionPolicy? autoResumePolicy;

@@ -4,14 +4,16 @@ set -euo pipefail
 sdk="${ANDROID_HOME:?}"
 tools="$sdk/cmdline-tools/19.0/bin"
 adb="$sdk/platform-tools/adb"
-image='system-images;android-35;google_apis;x86_64'
+api="${DETECTION_EMULATOR_API:-35}"
+avd="scheduler$api"
+image="system-images;android-$api;google_apis;x86_64"
 "$tools/sdkmanager" --sdk_root="$sdk" --install 'emulator' "$image"
-export ANDROID_AVD_HOME="$RUNNER_TEMP/session-avds"
+export ANDROID_AVD_HOME="$RUNNER_TEMP/session-avds-$api"
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$tools/avdmanager" create avd -f -n scheduler35 -k "$image" --device 'pixel_6'
-sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/scheduler35.avd/config.ini"
-echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/scheduler35.avd/config.ini"
+echo no | "$tools/avdmanager" create avd -f -n "$avd" -k "$image" --device 'pixel_6'
+sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/$avd.avd/config.ini"
+echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/$avd.avd/config.ini"
 sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0 tesseract-ocr
 sudo chmod a+rw /dev/kvm
 "$sdk/emulator/emulator" -accel-check
@@ -25,7 +27,7 @@ gpu=swiftshader_indirect
 "$sdk/emulator/emulator" -help-gpu > "$RUNNER_TEMP/gpu-modes.txt" 2>&1 || true
 if grep -qw software "$RUNNER_TEMP/gpu-modes.txt"; then gpu=software; fi
 # Actively test for the emulator process exiting, and surface its actual startup error.
-"$sdk/emulator/emulator" -avd scheduler35 -port 5554 -no-window -no-audio -no-boot-anim \
+"$sdk/emulator/emulator" -avd "$avd" -port 5554 -no-window -no-audio -no-boot-anim \
     -no-snapshot -no-metrics -memory 2048 -cores 2 -gpu "$gpu" > "$log" 2>&1 &
 pid=$!
 cleanup() {
@@ -39,14 +41,19 @@ cleanup() {
         df -h "$ANDROID_AVD_HOME"
     fi
     kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    rm -rf -- "$ANDROID_AVD_HOME"
 }
 trap cleanup EXIT
-for _ in {1..120}; do
-    kill -0 "$pid"
-    if [[ "$("$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
-    sleep 2
-done
-test "$("$adb" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+wait_for_boot() {
+    for _ in {1..120}; do
+        kill -0 "$pid"
+        if [[ "$("$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+        sleep 2
+    done
+    test "$("$adb" -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+}
+wait_for_boot
 "$adb" shell settings put global device_provisioned 1
 "$adb" shell settings put secure user_setup_complete 1
 "$adb" shell cmd statusbar disable-for-setup false
@@ -66,7 +73,6 @@ run_tests() {
     "$adb" shell am instrument -w "$@" "$runner" | tee "$RUNNER_TEMP/$report"
     grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/$report"
 }
-run_tests android-tests.txt
 fixture_process() {
     # A newly installed API 35 app can receive deferred BOOT_COMPLETED at first launch.
     # These two seeded tests specifically exercise cold service/maintenance entry.
@@ -74,6 +80,12 @@ fixture_process() {
     run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
     "$adb" shell am force-stop com.airplane.scheduler
 }
+source tool/test_content_emulator.sh
+if [[ "$api" != 35 ]]; then
+    content_tests
+    exit 0
+fi
+run_tests android-tests.txt
 fixture_process
 "$adb" shell cmd deviceidle tempwhitelist -d 120000 com.airplane.scheduler
 run_tests session-tests.txt -e sessionFixture true -e class com.airplane.scheduler.SessionNotificationIntegrationTest
@@ -102,4 +114,6 @@ fixture_process
 run_tests smart-tests.txt -e smartFixture true -e class com.airplane.scheduler.AutomaticResumeIntegrationTest
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/smart-evidence.txt "$RUNNER_TEMP/smart-evidence.txt"
 cat "$RUNNER_TEMP/smart-tests.txt" "$RUNNER_TEMP/smart-evidence.txt" >> "$output/$prefix.txt"
+content_tests
+cat "$RUNNER_TEMP/content-evidence-$api.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"

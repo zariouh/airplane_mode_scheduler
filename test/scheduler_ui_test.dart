@@ -49,6 +49,56 @@ void main() {
     });
   });
 
+  testWidgets('detection is a separate opt-in and can return to Standard', (
+    tester,
+  ) async {
+    final service = FakeService();
+    await openApp(tester, service);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Interruption detection'));
+    expect(find.text('Standard'), findsOneWidget);
+    await tester.tap(find.text('Interruption detection'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('without a dedicated monitoring'),
+      findsOneWidget,
+    );
+    expect(service.requests, isNot(contains('interruptionDetection')));
+    await tester.tap(find.text('Android-managed · Experimental'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['interruptionDetection'], {
+      'mode': 'android_managed',
+    });
+    await reveal(tester, find.text('Interruption detection'));
+    expect(find.text('Android-managed · Experimental'), findsOneWidget);
+    expect(find.text('Manual resume'), findsOneWidget);
+    await tester.tap(find.text('Interruption detection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Standard'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['interruptionDetection'], {
+      'mode': 'standard',
+    });
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+  });
+
+  testWidgets('managed registration failure identifies current fallback', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionDetection': 'android_managed',
+      'detectionFallback': true,
+    });
+    await openApp(tester, service);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    const fallback = 'Android-managed · Using Standard for this session';
+    await reveal(tester, find.text(fallback));
+    expect(find.text(fallback), findsOneWidget);
+  });
+
   for (final palette in Palette.values) {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       testWidgets(
@@ -1103,6 +1153,9 @@ class FakeService extends SchedulerService {
       return recoveryResult!;
     }
     if (method == 'setEnabled') return initial;
+    if (method == 'interruptionDetection') {
+      return {...initial, 'interruptionDetection': arguments?['mode']};
+    }
     if (method == 'enablePreset') {
       presetCalls++;
       return presetRequest.future;

@@ -149,6 +149,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
   );
 
+  Future<void> _chooseInterruptionDetection(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<InterruptionDetection>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Interruption detection'),
+        children: [
+          for (final mode in InterruptionDetection.values)
+            AlignedRow(
+              icon: mode == snapshot.interruptionDetection
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: mode.label,
+              subtitle: mode.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.interruptionDetection) {
+      return;
+    }
+    await _run(() async {
+      await ref.read(scheduleProvider.notifier).update(
+        'interruptionDetection',
+        {'mode': selected.wire},
+      );
+    });
+  }
+
   Future<void> _chooseInterruptionPolicy(SchedulerSnapshot snapshot) async {
     final selected = await showDialog<InterruptionPolicy>(
       context: context,
@@ -363,6 +395,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AlignedRow(
+                icon: Icons.radar_outlined,
+                title: 'Interruption detection',
+                subtitle: snapshot?.detectionFallback == true
+                    ? 'Android-managed · Using Standard for this session'
+                    : snapshot?.interruptionDetection.label,
+                trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                onTap: _busy || snapshot == null
+                    ? null
+                    : () => _chooseInterruptionDetection(snapshot),
+              ),
+              _groupDivider,
+              AlignedRow(
                 icon: Icons.pause_circle_outline,
                 title:
                     snapshot?.interruptionPolicy.label ??
@@ -398,7 +444,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Space.panel,
                 ),
                 child: Text(
-                  'Changes apply to future interruptions. Resume an existing pause manually.',
+                  'Resume policy and delay changes apply to future interruptions.',
                 ),
               ),
             ],
@@ -429,7 +475,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: Space.row),
               Text(
-                'Interruption monitoring runs for the first 90 minutes of a session, then checks approximately every two hours. Android may delay background checks. Scheduled switching keeps its original deadlines.',
+                snapshot?.androidManagedDetection == true
+                    ? 'Android may delay interruption detection while the phone rests. Scheduled switching keeps its original deadlines.'
+                    : 'Interruption monitoring runs for the first 90 minutes of a session, then checks approximately every two hours. Android may delay background checks. Scheduled switching keeps its original deadlines.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (snapshot != null &&

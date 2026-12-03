@@ -5,6 +5,15 @@ import java.time.Instant
 internal const val CONTINUOUS_MS = 90 * 60_000L
 internal const val PERIOD_MS = 2 * 60 * 60_000L
 
+internal enum class DetectionMode(val wire: String) {
+    STANDARD("standard"),
+    ANDROID_MANAGED("android_managed");
+
+    companion object {
+        fun read(value: String?) = entries.firstOrNull { it.wire == value } ?: STANDARD
+    }
+}
+
 /** Both deadlines use elapsedRealtime (including sleep) within the recorded boot. */
 internal data class ObservationWindow(
     val id: String,
@@ -24,6 +33,8 @@ internal data class ObservationWindow(
     val autoAttempted: Boolean = false,
     val stayPaused: Boolean = false,
     val eligible: Boolean = true,
+    val contentArmed: Boolean = false,
+    val contentFailure: String? = null,
 ) {
     fun advance(elapsed: Long, wall: Long, currentBoot: Int): ObservationWindow {
         if (boot != currentBoot || currentBoot < 0 && !periodic) {
@@ -32,7 +43,7 @@ internal data class ObservationWindow(
             val delay = if (wall < wallAnchor) PERIOD_MS + (wallAnchor - wall).coerceAtMost(CONTINUOUS_MS)
                 else PERIOD_MS - (wall - wallAnchor) % PERIOD_MS
             return copy(boot = currentBoot, cutoff = elapsed, periodic = true, nextCheck = elapsed + delay,
-                resumeRequest = null)
+                resumeRequest = null, contentArmed = false)
         }
         if (!periodic && elapsed >= cutoff) return copy(periodic = true)
         return this

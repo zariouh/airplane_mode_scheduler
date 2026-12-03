@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Sourced by test_session_emulator.sh after the disposable emulator is ready.
+
+prepare_content_fixture() {
+    "$adb" shell pm clear com.airplane.scheduler
+    "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+    "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+    "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+    fixture_process
+}
+
+read_content_trace() {
+    "$adb" exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml | \
+        python3 -c 'import sys, xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext(".//string[@name=\"boundedDiagnosticTrace\"]", ""))'
+}
+
+verify_content_delivery() {
+    local trace_file="$RUNNER_TEMP/$1"
+    for _ in {1..60}; do
+        if read_content_trace > "$trace_file" && grep -Fq 'classification=ANDROID_OFF resumeCreated=true' "$trace_file"; then break; fi
+        sleep 0.5
+    done
+    grep -Fq 'classification=ANDROID_OFF resumeCreated=true' "$trace_file"
+    grep -Eq 'owned=true protectedOff=[0-9]' "$trace_file"
+    ! grep -Fq 'Observer service entry' "$trace_file"
+}
+
+content_tests() {
+    local observer=com.airplane.scheduler.ContentObservationIntegrationTest
+    "$adb" shell settings put system screen_off_timeout 600000
+    prepare_content_fixture
+    run_tests "content-$api.txt" -e managedFixture true \
+        -e class "$observer#realContentChangeRearmsAndCanPauseWithoutOwningTheOffDeadline"
+    prepare_content_fixture
+    run_tests "content-rejection-$api.txt" -e managedFixture true \
+        -e class "$observer#registrationAndRearmRejectionLatchStandardWithoutResettingItsBudget"
+
+    # The app must have no process before this genuine ConnectivityService change.
+    prepare_content_fixture
+    run_tests "content-cold-$api.txt" -e managedLifecycleFixture true -e class "$observer#seedForColdDeliveryOrReboot"
+    for _ in {1..8}; do
+        if ! "$adb" shell pidof com.airplane.scheduler >/dev/null; then break; fi
+        "$adb" shell am kill com.airplane.scheduler
+        sleep 1
+    done
+    ! "$adb" shell pidof com.airplane.scheduler >/dev/null
+    "$adb" shell cmd connectivity airplane-mode disable
+    verify_content_delivery "content-process-death-$api.txt"
+
+    # A non-persisted content job must be rebuilt by the real boot reconciliation.
+    prepare_content_fixture
+    "$adb" shell pm enable com.airplane.scheduler/.BootReceiver
+    run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e class "$observer#seedForColdDeliveryOrReboot"
+    local before_boot
+    before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
+    "$adb" reboot
+    timeout 90s "$adb" wait-for-device
+    wait_for_boot
+    test "$("$adb" shell settings get global boot_count | tr -d '\r')" != "$before_boot"
+    "$adb" shell input keyevent KEYCODE_WAKEUP
+    "$adb" shell wm dismiss-keyguard
+    for _ in {1..45}; do
+        if read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED' &&
+           "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting; then break; fi
+        sleep 1
+    done
+    read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED'
+    "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting
+    "$adb" shell cmd connectivity airplane-mode disable
+    verify_content_delivery "content-after-reboot-$api.txt"
+    cat "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+        "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
+        "$RUNNER_TEMP/content-reboot-$api.txt" "$RUNNER_TEMP/content-after-reboot-$api.txt" \
+        > "$RUNNER_TEMP/content-evidence-$api.txt"
+}
