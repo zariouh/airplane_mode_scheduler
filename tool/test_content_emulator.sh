@@ -56,12 +56,20 @@ content_tests() {
     prepare_content_fixture
     run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e rebootFixture true \
         -e class "$observer#seedForColdDeliveryOrReboot"
-    local before_boot
+    # Flush the fixture's shell-granted exact-alarm access before the guest reboots.
+    "$adb" shell cmd appops write-settings
+    local before_boot after_boot
     before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
+    [[ "$before_boot" =~ ^[0-9]+$ ]]
     "$adb" reboot
     timeout 90s "$adb" wait-for-device
+    for _ in {1..90}; do
+        after_boot=$("$adb" shell settings get global boot_count 2>/dev/null | tr -d '\r') || after_boot=""
+        if [[ "$after_boot" =~ ^[0-9]+$ && "$after_boot" != "$before_boot" ]]; then break; fi
+        sleep 1
+    done
+    [[ "$after_boot" =~ ^[0-9]+$ && "$after_boot" != "$before_boot" ]]
     wait_for_boot
-    test "$("$adb" shell settings get global boot_count | tr -d '\r')" != "$before_boot"
     "$adb" shell input keyevent KEYCODE_WAKEUP
     "$adb" shell wm dismiss-keyguard
     for _ in {1..45}; do
