@@ -6,7 +6,12 @@ prepare_content_fixture() {
     "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
     "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
     "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
-    fixture_process
+    # Reproduce an app that has actually been opened and then backgrounded.
+    # Force-stopping before seeding would test a stopped package, and simply
+    # starting instrumentation does not count as a user opening the app.
+    run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
+    "$adb" shell am start -W -n com.airplane.scheduler/.MainActivity
+    "$adb" shell input keyevent KEYCODE_HOME
 }
 
 read_content_trace() {
