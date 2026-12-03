@@ -26,4 +26,8 @@ adb shell cmd statusbar disable-for-setup false
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install "$RUNNER_TEMP/observation-probe/probe.apk"
-python3 research/automation-observation/trial.py "$evidence"
+if [[ -n "${OBSERVATION_SCENARIO:-}" ]]; then
+    python3 research/automation-observation/extended_trial.py "$evidence"
+else
+    python3 research/automation-observation/trial.py "$evidence"
+fi

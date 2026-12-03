@@ -15,8 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 36]
+        scenario: [forced, natural]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 36
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Install emulator dependencies
@@ -37,10 +38,11 @@ jobs:
       - name: Run the device scenarios
         env:
           ANDROID_API: ${{ matrix.api }}
+          OBSERVATION_SCENARIO: ${{ matrix.scenario }}
         run: bash research/automation-observation/emulator.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: observation-evidence-api-${{ matrix.api }}
+          name: observation-${{ matrix.scenario }}-api-${{ matrix.api }}
           path: ${{ runner.temp }}/observation-evidence/
           if-no-files-found: warn

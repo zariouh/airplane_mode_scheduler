@@ -37,11 +37,13 @@ public final class Probe {
     }
 
     private static void observe(Context context, String event) {
+        long entered = SystemClock.elapsedRealtime();
         PowerManager power = context.getSystemService(PowerManager.class);
         KeyguardManager lock = context.getSystemService(KeyguardManager.class);
         int state = Settings.Global.getInt(context.getContentResolver(),
                 Settings.Global.AIRPLANE_MODE_ON, -1);
-        report("event=" + event + " state=" + state + " interactive=" + power.isInteractive()
+        long readAt = SystemClock.elapsedRealtime();
+        report("event=" + event + " entry_ms=" + entered + " read_ms=" + readAt + " state=" + state + " interactive=" + power.isInteractive()
                 + " keyguard=" + lock.isKeyguardLocked() + " doze=" + power.isDeviceIdleMode());
     }
 
