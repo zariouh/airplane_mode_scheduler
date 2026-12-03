@@ -92,11 +92,11 @@ def prepare(kind):
     services = shell("dumpsys", "activity", "services", PACKAGE)
     (OUTPUT / "before-idle-services.txt").write_text(services + "\n")
     assert "Probe$Listener" not in services, services
-    if kind == "natural":
+    if kind in ("natural", "maintenance"):
         shell("settings", "put", "global", "device_idle_constants", COMPRESSED)
     shell("dumpsys", "battery", "unplug")
     shell("input", "keyevent", "KEYCODE_SLEEP")
-    if kind == "forced":
+    if kind in ("forced", "maintenance"):
         result = shell("dumpsys", "deviceidle", "force-idle", "deep")
         assert "forced" in result, result
 
@@ -114,9 +114,14 @@ def main():
     starting = power_state()
     pre_change_pid = shell("pidof", PACKAGE, check=False)
     snapshot("before")
-    if kind == "forced":
+    if kind in ("forced", "maintenance"):
         assert starting.splitlines()[0] == "IDLE", starting
-        quiet = 900 if os.environ.get("ANDROID_API") == "36" else 720
+        if kind == "maintenance":
+            # Observe naturally scheduled deep maintenance after forced entry.
+            # The short device timer is a test condition, not an app deadline.
+            quiet = 365
+        else:
+            quiet = 900 if os.environ.get("ANDROID_API") == "36" else 720
     else:
         quiet = 630 if kind == "stock" else 375
     mark = mark_change()
@@ -124,7 +129,7 @@ def main():
 
     # Separate positive control after the measurement, never counted as delivery during idle.
     release = device_ms()
-    if kind == "forced":
+    if kind in ("forced", "maintenance"):
         shell("dumpsys", "deviceidle", "unforce")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")

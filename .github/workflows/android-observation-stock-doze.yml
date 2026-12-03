@@ -1,4 +1,4 @@
-name: Observation research on stock idle timings
+name: Observation research on light idle and scheduled deep maintenance
 on:
   push:
     branches: [research/go-airplane-stock-doze]
@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 36]
-        scenario: [stock]
+        scenario: [maintenance]
     runs-on: ubuntu-24.04
     timeout-minutes: 36
     steps:
