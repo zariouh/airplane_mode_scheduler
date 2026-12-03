@@ -49,8 +49,11 @@ public final class Probe {
         int state = Settings.Global.getInt(context.getContentResolver(),
                 Settings.Global.AIRPLANE_MODE_ON, -1);
         long readAt = SystemClock.elapsedRealtime();
-        report("event=" + event + " entry_ms=" + entered + " read_ms=" + readAt + " state=" + state + " interactive=" + power.isInteractive()
-                + " keyguard=" + lock.isKeyguardLocked() + " doze=" + power.isDeviceIdleMode());
+        String sample = "event=" + event + " entry_ms=" + entered + " read_ms=" + readAt
+                + " state=" + state + " interactive=" + power.isInteractive()
+                + " keyguard=" + lock.isKeyguardLocked() + " doze=" + power.isDeviceIdleMode();
+        report(sample);
+        if (Lab.installed(context)) Lab.record(context, sample);
     }
 
     private static JobInfo.Builder content(Context context) {
