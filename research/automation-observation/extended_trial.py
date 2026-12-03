@@ -85,8 +85,13 @@ def prepare(kind):
     start(content=True, listener=False)
     assert eventually(lambda: events("arm"))
     shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(3)
     shell("am", "kill", PACKAGE)
-    assert eventually(lambda: not shell("pidof", PACKAGE, check=False), 8)
+    # Idle delivery does not require a dead process. Record any surviving or restarted PID.
+    (OUTPUT / "before-idle-pid.txt").write_text(shell("pidof", PACKAGE, check=False) + "\n")
+    services = shell("dumpsys", "activity", "services", PACKAGE)
+    (OUTPUT / "before-idle-services.txt").write_text(services + "\n")
+    assert "Probe$Listener" not in services, services
     if kind == "natural":
         shell("settings", "put", "global", "device_idle_constants", COMPRESSED)
     shell("dumpsys", "battery", "unplug")
