@@ -157,6 +157,7 @@ def main():
     )
     shell("settings", "put", "global", "stay_on_while_plugged_in", "0")
     shell("locksettings", "set-disabled", "false", check=False)
+    shell("settings", "put", "secure", "lock_screen_lock_after_timeout", "0")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     set_airplane(False)
@@ -203,6 +204,7 @@ def main():
     record("rapid round trip", initial=int(initial), final=int(state()), observed=events(*expected, after=before))
 
     shell("input", "keyevent", "KEYCODE_SLEEP")
+    time.sleep(4)
     check_state("screen-off with swipe keyguard", state() == "0", expect=expected)
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
@@ -245,16 +247,21 @@ def main():
     shell("settings", "delete", "global", "airplane_probe_unrelated")
 
     start()
-    shell("input", "keyevent", "KEYCODE_APP_SWITCH")
-    time.sleep(1)
-    recents_before = shell("dumpsys", "activity", "recents")
-    width, height = display_size()
-    shell("input", "swipe", str(width // 2), str(height // 2), str(width // 2), str(height // 10), "250")
-    time.sleep(0.7)
-    recents_after = shell("dumpsys", "activity", "recents")
-    task_lines = lambda output: [line for line in output.splitlines() if PACKAGE in line and "Recent #" in line]
-    check_state("remove from Recents", state() == "0",
-                task_before=bool(task_lines(recents_before)), task_after=bool(task_lines(recents_after)))
+    shell("input", "keyevent", "KEYCODE_HOME")
+
+    def recent_tasks():
+        return [
+            line for line in shell("dumpsys", "activity", "recents").splitlines()
+            if PACKAGE in line and "Recent #" in line
+        ]
+
+    before_removal = recent_tasks()
+    task_id = next((re.search(r"Task\{[^}]*? #(\d+)\b", row) for row in before_removal), None)
+    result = shell("am", "stack", "remove", task_id.group(1), check=False) if task_id else "ID not found"
+    task_removed = eventually(lambda: not recent_tasks(), 4)
+    check_state("remove from Recents", state() == "0", task_before=bool(before_removal),
+                task_removed=bool(task_removed), removal_method="ActivityTaskManager.removeTask",
+                removal_output=result)
 
     shell("svc", "wifi", "disable")
     set_airplane(False)
