@@ -4,7 +4,9 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -221,5 +223,13 @@ class ContentObservationIntegrationTest {
         fixture("managedLifecycleFixture")
         val end = requireNotNull(seed(ResumePolicy.SMART).nextOff).toEpochMilli()
         assertContentOnly(end)
+        if (InstrumentationRegistry.getArguments().getString("rebootFixture") == "true") {
+            // Restore the real manifest receiver under its app UID before reboot.
+            context.packageManager.setComponentEnabledSetting(
+                ComponentName(context, BootReceiver::class.java),
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
     }
 }

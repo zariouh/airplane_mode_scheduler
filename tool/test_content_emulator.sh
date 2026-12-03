@@ -54,8 +54,8 @@ content_tests() {
 
     # A non-persisted content job must be rebuilt by the real boot reconciliation.
     prepare_content_fixture
-    "$adb" shell pm enable com.airplane.scheduler/.BootReceiver
-    run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e class "$observer#seedForColdDeliveryOrReboot"
+    run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e rebootFixture true \
+        -e class "$observer#seedForColdDeliveryOrReboot"
     local before_boot
     before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
     "$adb" reboot
