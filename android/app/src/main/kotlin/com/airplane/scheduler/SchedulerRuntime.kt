@@ -124,7 +124,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             control(method, result)
             return
         }
-        enqueue(method, result) {
+        enqueue(method, result, safetyRecovery = method != "interruptionDetection") {
             when (method) {
                 "snapshot" -> reconcile("foreground")
                 "saveSchedule" -> edit {
