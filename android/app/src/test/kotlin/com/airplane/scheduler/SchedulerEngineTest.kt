@@ -72,19 +72,109 @@ class SchedulerEngineTest {
         assertEquals(false, port.actual)
     }
 
-    @Test fun independentlyEnabledModeStaysUserOwned() {
+    @Test fun manualOnBeforeMidnightKeepsTheScheduledMorningOff() {
+        val rule = ScheduleRule("sleep", "Sleep", LocalTime.of(0, 10), LocalTime.of(9, 10),
+            DayOfWeek.entries.toSet(), "revision")
+        val planner = SchedulePlanner(Clock.fixed(now, ZoneOffset.UTC))
+        val before = time("2026-11-30T23:51:00Z")
+        val start = time("2026-12-01T00:10:00Z")
+        val finish = time("2026-12-01T09:10:00Z")
         val port = FakePort(actual = true)
-        val state = SchedulerEngine(port).reconcile(SessionState(), active, now, true)
-        SchedulerEngine(port).reconcile(state, ended, end, true)
+        val engine = SchedulerEngine(port)
+        val state = engine.reconcile(SessionState(), planner.plan(listOf(rule), before), before, true)
         assertFalse(state.owned)
-        assertTrue(port.actions.isEmpty())
+        assertEquals(finish, state.scheduledOffAt)
+        assertEquals(finish, port.restorationAt)
+        assertEquals(listOf("restore"), port.actions)
+        // The independently armed deadline is sufficient even if the start was missed.
+        val recovery = SchedulerEngine(port).reconcile(port.saved!!, planner.plan(listOf(rule), finish), finish, true)
+        assertEquals(listOf("restore", "toggle:false"), port.actions)
+        assertTrue(recovery.owned)
+        assertNull(recovery.scheduledOffAt)
+        assertEquals(false, port.actual)
+
+        val startedPort = FakePort(actual = true)
+        val started = SchedulerEngine(startedPort).reconcile(state, planner.plan(listOf(rule), start), start, true)
+        assertEquals(finish, started.scheduledOffAt)
+        assertEquals(listOf("restore"), startedPort.actions)
+
+        val alreadyOff = FakePort(actual = false)
+        val next = SchedulerEngine(alreadyOff).reconcile(state, planner.plan(listOf(rule), finish), finish, true)
+        assertEquals(time("2026-12-02T09:10:00Z"), next.scheduledOffAt)
+        assertEquals(listOf("restore"), alreadyOff.actions)
+    }
+
+    @Test fun manualOffPausesOnAndSatisfiesTheScheduledOff() {
+        val port = FakePort(actual = true)
+        val engine = SchedulerEngine(port)
+        val protected = engine.reconcile(SessionState(), active, now, true)
+        val off = engine.manual(protected, active, now.plusSeconds(1), false).first
+        val beforeEnd = engine.reconcile(off, active, now.plusSeconds(6), true)
+        assertEquals(end, beforeEnd.scheduledOffAt)
+        assertEquals(end, beforeEnd.manualUntil)
+        val finished = engine.reconcile(beforeEnd, ended, end, true)
+        assertNull(finished.scheduledOffAt)
+        assertEquals(listOf("toggle:false"), port.actions.filter { it.startsWith("toggle") })
+    }
+
+    @Test fun pausedTurnOnStillHasAnOffDeadlineWhenTheUserSwitchesOnInTheBackground() {
+        val port = FakePort(actual = false)
+        val engine = SchedulerEngine(port)
+        val paused = SessionState(manualUntil = end, overrideReason = OverrideReason.MANUAL_OFF)
+        val protected = engine.reconcile(paused, active, now, true)
+        assertEquals(end, protected.scheduledOffAt)
+        port.actual = true
+        engine.reconcile(protected, ended, end, true)
+        assertEquals(listOf("toggle:false"), port.actions.filter { it.startsWith("toggle") })
+    }
+
+    @Test fun manualOnDuringAPauseProtectsTheCombinedOffWithoutIssuingOnAgain() {
+        val port = FakePort(actual = true)
+        val engine = SchedulerEngine(port)
+        val combinedEnd = end.plusSeconds(3600)
+        val combined = active.copy(active = setOf("sleep", "morning"), nextOff = combinedEnd)
+        val state = engine.reconcile(SessionState(manualUntil = combinedEnd), combined, now, true)
+        assertEquals(combinedEnd, state.scheduledOffAt)
+        val overlapping = combined.copy(active = setOf("morning"))
+        val afterFirstEnd = engine.reconcile(state, overlapping, end, true)
+        assertTrue(port.actions.none { it.startsWith("toggle") })
+        engine.reconcile(afterFirstEnd, ended, combinedEnd, true)
+        assertEquals(listOf("toggle:false"), port.actions.filter { it.startsWith("toggle") })
+    }
+
+    @Test fun explicitKeepOnOptsOutUntilAirplaneModeIsOff() {
+        val port = FakePort(actual = true)
+        val engine = SchedulerEngine(port)
+        val protected = engine.reconcile(SessionState(), active, now, true)
+        val held = engine.manual(protected, active, now, true, takeOver = true).first
+        assertTrue(held.keepOn)
+        assertNull(held.scheduledOffAt)
+        assertEquals(held, engine.reconcile(held, active, now.plusSeconds(60), true))
+        assertTrue(engine.reconcile(held, ended, end, true).keepOn)
+        assertTrue(port.actions.none { it.startsWith("toggle") })
+        port.actual = false
+        assertFalse(engine.reconcile(held, ended, end.plusSeconds(60), true).keepOn)
+    }
+
+    @Test fun removingScheduleCancelsManualDeadlineAndPermissionLossDoesNotSwitchEarly() {
+        val port = FakePort(actual = true)
+        val engine = SchedulerEngine(port)
+        val protected = engine.reconcile(SessionState(), active, now, true)
+        val unavailable = engine.reconcile(protected, active, now.plusSeconds(1), false)
+        assertEquals(end, unavailable.scheduledOffAt)
+        val removed = engine.reconcile(unavailable, ended, now.plusSeconds(2), true, scheduleEdited = true)
+        assertNull(removed.scheduledOffAt)
+        assertNull(port.restorationAt)
+        engine.reconcile(removed, ended, end, true)
+        assertTrue(port.actions.none { it.startsWith("toggle") })
     }
 
     @Test fun manualOverrideBlocksAutomaticOnUntilBoundary() {
         val port = FakePort()
         val saved = SessionState(observed = false, manualUntil = now.plusSeconds(60))
         val state = SchedulerEngine(port).reconcile(saved, active, now, true)
-        assertTrue(port.actions.isEmpty())
+        assertFalse("toggle:true" in port.actions)
+        assertEquals(end, state.scheduledOffAt)
         SchedulerEngine(port).reconcile(state, active, now.plusSeconds(60), true)
         assertTrue("toggle:true" in port.actions)
     }
@@ -115,7 +205,8 @@ class SchedulerEngineTest {
         val restoring = engine.reconcile(SessionState(), active, now, true)
         val state = engine.reconcile(restoring, active, now.plusSeconds(3), true)
         assertFalse(state.owned)
-        assertEquals(listOf("restore", "toggle:true", "toggle:false"), port.actions)
+        assertEquals(end, state.scheduledOffAt)
+        assertEquals(listOf("restore", "toggle:true", "toggle:false", "restore"), port.actions)
         assertEquals(listOf(Outcome.PARTIAL, Outcome.SUCCESS), port.recorded.map { it.outcome })
     }
 
@@ -401,7 +492,8 @@ class SchedulerEngineTest {
         var restorationAt: Instant? = null
         var delayCommands = false
         private var pending: ModeCommand? = null
-        private var saved: SessionState? = null
+        var saved: SessionState? = null
+            private set
         var stateAtToggle: SessionState? = null
 
         override fun save(state: SessionState) { saved = state }

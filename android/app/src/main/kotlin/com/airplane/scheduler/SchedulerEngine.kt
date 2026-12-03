@@ -47,6 +47,8 @@ internal data class SessionState(
     val retryAt: Instant? = null,
     val overrideReason: OverrideReason? = null,
     val command: ModeCommand? = null,
+    val scheduledOffAt: Instant? = null,
+    val keepOn: Boolean = false,
 )
 
 internal fun SchedulePlan.automationBoundary(): Instant? = if (active.isEmpty()) nextOn else nextOff
@@ -64,7 +66,7 @@ internal interface SchedulerPort {
     fun busy(): Boolean = false
 }
 
-/** Setting reads never transfer ownership. An unowned ON is never turned off by the scheduler. */
+/** A schedule can protect its OFF deadline even when it did not switch airplane mode on. */
 internal class SchedulerEngine(private val port: SchedulerPort) {
     fun reconcile(
         previous: SessionState,
@@ -73,6 +75,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         alarmsReady: Boolean,
         rebaseOverride: Boolean = false,
         resume: Boolean = false,
+        scheduleEdited: Boolean = false,
     ): SessionState {
         val observed = port.observe()
         val boundary = plan.automationBoundary()
@@ -87,10 +90,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             manualUntil = if (rebaseOverride && existingPause != null) boundary else existingPause,
             overrideReason = if (existingPause == null) null else previous.overrideReason ?: OverrideReason.MANUAL_OFF,
         )
+        val scheduledOffDue = plan.active.isEmpty() && !scheduleEdited &&
+            state.scheduledOffAt?.let { it <= now } == true
         if (command?.waiting == true && port.awaiting(command)) {
             if (state.owned && command.target && alarmsReady && plan.active.isNotEmpty()) {
                 plan.nextOff?.let(port::armRestoration)
-            } else if (state.owned && state.retryAt?.let { it > now } != true) {
+            } else if ((state.owned || scheduledOffDue) && state.retryAt?.let { it > now } != true) {
                 // The original OFF alarm may have fired while ON is still
                 // executing. Keep one wakeup if the process dies before the result.
                 val wake = command.startedAt.plusSeconds(COMMAND_LIMIT_SECONDS + 1)
@@ -102,7 +107,9 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             return state.also { persist(previous, it) }
         }
         if (port.busy()) {
-            if (state.owned && (plan.active.isEmpty() || !alarmsReady) && state.retryAt?.let { it > now } != true) {
+            if ((scheduledOffDue || state.owned && (plan.active.isEmpty() || !alarmsReady)) &&
+                state.retryAt?.let { it > now } != true
+            ) {
                 val wake = now.plusSeconds(COMMAND_LIMIT_SECONDS)
                 port.armRetry(wake)
                 state = state.copy(retryAt = wake)
@@ -121,7 +128,13 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         }
         if (previous.owned && command?.phase == CommandPhase.SETTLING && !command.target) {
             if (settling) return state.also { persist(previous, it) }
-            if (observed == false) return relinquish(state, false)
+            if (observed == false) {
+                val scheduledOffAt = plan.nextOff?.takeIf { plan.active.isNotEmpty() && alarmsReady }
+                return trackScheduledOff(
+                    relinquish(state.copy(scheduledOffAt = scheduledOffAt), false),
+                    plan, now, alarmsReady, scheduleEdited,
+                )
+            }
             port.trace("OFF settlement did not confirm setting=$observed; restoration retained")
         }
         if (previous.pendingOn || previous.owned &&
@@ -163,10 +176,49 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             return restore(recovery, now)
         }
         if (state.manualUntil != null || observed != false || plan.active.isEmpty() || !alarmsReady || settling && !resume) {
+            state = trackScheduledOff(state, plan, now, alarmsReady, scheduleEdited)
+            if (scheduledOffDue && state.scheduledOffAt != null) {
+                val due = state.copy(scheduledOffAt = null)
+                if (observed == false) {
+                    return trackScheduledOff(relinquish(due, false), plan, now, alarmsReady)
+                }
+                return restore(due.copy(owned = true), now)
+            }
             return state
         }
-        if (plan.nextOff != null && port.armRestoration(plan.nextOff)) return start(state, now, plan.nextOff)
+        if (plan.nextOff != null) {
+            if (port.armRestoration(plan.nextOff)) return start(state, now, plan.nextOff)
+            // The ordinary OFF alarm is still registered even if the watchdog failed.
+            state = state.copy(scheduledOffAt = plan.nextOff, keepOn = false).also(port::save)
+        }
         port.record(true, Operation(Outcome.FAILED, "A restorable end alarm could not be registered", observed))
+        return state
+    }
+
+    /** Update the deadline from a setting read without issuing ON or OFF. */
+    fun trackScheduledOff(
+        previous: SessionState,
+        plan: SchedulePlan,
+        now: Instant,
+        alarmsReady: Boolean,
+        scheduleEdited: Boolean = false,
+    ): SessionState {
+        if (previous.owned || previous.command?.waiting == true) return previous
+        val keepOn = previous.keepOn && previous.observed != false
+        val active = plan.active.isNotEmpty()
+        val end = if (active) plan.nextOff else plan.nextSessionEnd
+        val existing = previous.scheduledOffAt
+        val deadline = when {
+            keepOn -> null
+            !active && !scheduleEdited && existing != null && existing <= now -> existing
+            end != null && (existing != null || alarmsReady) -> end
+            else -> null
+        }
+        val state = previous.copy(scheduledOffAt = deadline, keepOn = keepOn)
+        persist(previous, state)
+        if (deadline != existing) port.trace("Scheduled OFF deadline now=$deadline previous=$existing")
+        if (deadline == null && existing != null) port.armRestoration(null)
+        if (deadline == end && deadline != null && alarmsReady) port.armRestoration(deadline)
         return state
     }
 
@@ -184,12 +236,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             Outcome.PARTIAL, "The previous root command is still running. Try again when it finishes.", before, pending = true,
         )
         if (takeOver) {
-            if (!state.owned || before != true || state.pendingOn ||
+            if ((!state.owned && state.scheduledOffAt == null) || before != true || state.pendingOn ||
                 state.command?.let { it.phase != CommandPhase.SETTLING && now < it.startedAt.plusSeconds(10) } == true
             ) {
                 return state to Operation(Outcome.SKIPPED, "Airplane mode is not ready to hand over", before)
             }
-            val transferred = relinquish(state, true)
+            val transferred = relinquish(state.copy(scheduledOffAt = null, keepOn = true), true)
             port.trace("User explicitly took ownership of ON")
             return transferred to Operation(Outcome.SUCCESS, "Airplane mode will stay on until you turn it off", true)
         }
@@ -206,14 +258,17 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         val requested = pause(state.copy(observed = before), boundary, if (enable) OverrideReason.MANUAL_ON else OverrideReason.MANUAL_OFF)
         val (after, result) = switch(requested, enable, now, CommandPurpose.MANUAL)
         return if (result.outcome == Outcome.SUCCESS) {
-            (if (!enable && after.owned) awaitOffConfirmation(after, now) else relinquish(after, enable)) to result
+            (if (!enable && after.owned) awaitOffConfirmation(after, now) else after) to result
         } else {
             after to result
         }
     }
 
     private fun start(state: SessionState, now: Instant, end: Instant): SessionState {
-        val (after, result) = switch(state.copy(owned = true, pendingOn = true), true, now, CommandPurpose.SCHEDULE_START)
+        val (after, result) = switch(
+            state.copy(owned = true, pendingOn = true, scheduledOffAt = null, keepOn = false),
+            true, now, CommandPurpose.SCHEDULE_START,
+        )
         if (result.pending) return after
         val finished = after.copy(pendingOn = false)
         if (result.outcome == Outcome.SUCCESS) return finished.also(port::save)
@@ -254,11 +309,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         val after = finish(ready, command, result, now)
         if (wakingForOn) port.armRetry(null)
         if (result.outcome == Outcome.SUCCESS) {
-            return when {
-                !command.target && after.owned -> awaitOffConfirmation(after, now)
-                command.purpose == CommandPurpose.MANUAL -> relinquish(after, command.target)
-                else -> after
-            }
+            return if (!command.target && after.owned) awaitOffConfirmation(after, now) else after
         }
         if (command.purpose == CommandPurpose.SCHEDULE_START) {
             // Only a terminal result or a lost process can trigger an ON rollback.
@@ -293,7 +344,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         val finished = state.copy(owned = false, pendingOn = false, observed = observed, retryCount = 0, retryAt = null)
         // Publish the outcome before disarming recovery, so a persistence failure leaves a wakeup.
         port.save(finished)
-        port.armRestoration(null)
+        if (finished.scheduledOffAt == null) port.armRestoration(null)
         port.armRetry(null)
         port.trace("Ownership released after confirmed command or explicit handover")
         return finished

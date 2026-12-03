@@ -251,6 +251,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         : colors.primaryContainer;
     final end = snapshot.nextOff;
+    final handlesOff =
+        snapshot.restorationOwned || snapshot.scheduledOffAt != null;
+    final upcomingOff =
+        !snapshot.scheduleWantsOn &&
+            !snapshot.keepOn &&
+            snapshot.essentialAccessReady
+        ? snapshot.nextSessionEnd
+        : null;
+    final scheduledOff = snapshot.scheduledOffAt ?? upcomingOff;
     final state = switch (phase) {
       'stalled' => 'Switching needs attention',
       'uncertain' => 'Switching could not be confirmed',
@@ -262,6 +271,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ when snapshot.transitionPending => 'Checking permissions…',
       _ when snapshot.restorationFailed => null,
       _ when recoveryPause => 'Scheduling paused for recovery',
+      _ when until != null && observed == true && scheduledOff != null =>
+        'Automatic turn-on paused',
       _
           when until != null &&
               (snapshot.overrideReason == 'manual_on' ||
@@ -277,6 +288,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               observed == true =>
         'Scheduled session active',
       _ when snapshot.scheduleWantsOn => 'Schedule window active',
+      _ when observed == true && upcomingOff != null =>
+        'Next scheduled turn-off ${formatTransition(context, upcomingOff, relative: true)}.',
       _ when observed == true => 'You control when it turns off',
       _ when snapshot.nextOn != null && snapshot.essentialAccessReady =>
         'Ready for the next session',
@@ -299,11 +312,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           subtitle: state,
           details: [
             if (until != null && !error && !snapshot.transitionPending)
-              ..._pauseDetails(snapshot, until)
+              ..._pauseDetails(snapshot, until, scheduledOff)
             else if (until == null &&
                 snapshot.scheduleWantsOn &&
                 end != null) ...[
-              if (snapshot.restorationOwned &&
+              if (handlesOff &&
                   !error &&
                   !snapshot.transitionPending &&
                   observed == true)
@@ -312,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Text(
                   'Scheduled window ends ${formatTransition(context, end, relative: true)}.',
                 ),
-              if (!snapshot.restorationOwned && observed == true)
+              if (!handlesOff && observed == true)
                 const Text('You control when airplane mode turns off.'),
             ] else if (until == null && snapshot.scheduleWantsOn && end == null)
               const Text('These schedules have no shared end time.'),
@@ -322,7 +335,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  List<Widget> _pauseDetails(SchedulerSnapshot snapshot, DateTime until) {
+  List<Widget> _pauseDetails(
+    SchedulerSnapshot snapshot,
+    DateTime until,
+    DateTime? scheduledOff,
+  ) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final recovering = snapshot.overrideReason == 'recovery';
@@ -366,6 +383,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
+      if (!recovering && snapshot.observed == true && scheduledOff != null)
+        SessionDeadline(scheduledOff),
       if (automatic != null) ...[
         const SizedBox(height: Space.xs),
         Text(autoStatus, style: AppTypography.body.copyWith(color: muted)),

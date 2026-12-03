@@ -288,7 +288,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             details: [
-              if (snapshot?.restorationOwned == true && observed == true)
+              if ((snapshot?.restorationOwned == true ||
+                      snapshot?.scheduledOffAt != null) &&
+                  observed == true)
                 TextButton(
                   style: inlineActionStyle,
                   onPressed: locked ? null : _confirmHandover,

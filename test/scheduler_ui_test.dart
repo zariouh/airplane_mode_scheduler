@@ -840,6 +840,43 @@ void main() {
       expect(find.text(systemAirplaneSettingsLabel), findsNothing);
     },
   );
+  testWidgets(
+    'a manual ON shows the scheduled OFF before and during the window',
+    (tester) async {
+      final start = DateTime.now().add(const Duration(hours: 1));
+      final end = start.add(const Duration(hours: 9)).millisecondsSinceEpoch;
+      final service = _UpdatingService()
+        ..current = {
+          ...snapshotData,
+          'observed': true,
+          'root': 'authorized',
+          'exact': true,
+          'switchingCapability': 'supported',
+          'nextOn': start.millisecondsSinceEpoch,
+          'nextSessionEnd': end,
+        };
+      addTearDown(service.events.close);
+      await openApp(tester, service);
+      expect(find.textContaining('Next scheduled turn-off'), findsOneWidget);
+      expect(find.textContaining('You control when'), findsNothing);
+      service.events.add(
+        SchedulerSnapshot({
+          ...service.current,
+          'scheduleWantsOn': true,
+          'nextOn': null,
+          'nextOff': end,
+          'scheduledOffAt': end,
+          'manualUntil': end,
+          'overrideReason': 'manual_on',
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Automatic turn-on paused'), findsOneWidget);
+      expect(find.textContaining('Turns off ·'), findsOneWidget);
+      expect(find.textContaining('You control when'), findsNothing);
+    },
+  );
+
   testWidgets('narrow, large-text schedules keep wrapped details aligned', (
     tester,
   ) async {

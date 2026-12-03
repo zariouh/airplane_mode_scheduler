@@ -50,6 +50,8 @@ class SchedulerSnapshot {
       overrideReason = data['overrideReason'] as String?,
       scheduleWantsOn = data['scheduleWantsOn'] == true,
       restorationOwned = data['restorationOwned'] == true,
+      scheduledOffAt = _time(data['scheduledOffAt']),
+      keepOn = data['keepOn'] == true,
       transitionPending = data['transitionPending'] == true,
       commandPhase = data['commandPhase'] as String?,
       commandTarget = data['commandTarget'] as bool?,
@@ -92,6 +94,8 @@ class SchedulerSnapshot {
   final String? overrideReason;
   final bool scheduleWantsOn;
   final bool restorationOwned;
+  final DateTime? scheduledOffAt;
+  final bool keepOn;
   final bool transitionPending;
   final String? commandPhase;
   final bool? commandTarget;

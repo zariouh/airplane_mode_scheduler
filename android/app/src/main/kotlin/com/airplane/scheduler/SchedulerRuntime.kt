@@ -407,8 +407,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val state = if (source == Intent.ACTION_TIME_CHANGED && saved.retryAt != null) {
             saved.copy(retryAt = now).also(::saveSession)
         } else saved
-        val rebase = source in setOf("schedule edit", "schedule edit recovery",
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
+        val scheduleEdited = source == "schedule edit" || source == "schedule edit recovery"
+        val rebase = scheduleEdited || source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
         var outcome: Operation? = null
         var checkedSetting: Boolean? = null
         var resumeNow = resume
@@ -491,11 +491,15 @@ internal class SchedulerRuntime private constructor(private val context: Context
             checkedSetting = sample
             diagnostics.add("Resume accepted session=${guard[0]}")
         }
-        val current = if (readOnly != null) state.copy(observed = readOnly.observed) else SchedulerEngine(
+        val engine = SchedulerEngine(
             port(source, event, checkedSetting, beforeWrite, state.takeIf { beforeWrite != null }) { result ->
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
-        }).reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resumeNow)
+        })
+        val current = if (readOnly != null) {
+            engine.trackScheduledOff(state.copy(observed = readOnly.observed), plan, now, ready)
+        } else engine.reconcile(state, plan, now, ready, rebaseOverride = rebase,
+            resume = resumeNow, scheduleEdited = scheduleEdited)
         if (current.owned != state.owned || current.manualUntil != state.manualUntil || resumeNow) {
             diagnostics.add("Reconcile source=$source desired=${plan.active.isNotEmpty()} setting=${current.observed} " +
                 "owned=${current.owned} pause=${current.overrideReason} until=${current.manualUntil} restore=${plan.nextOff}")
@@ -544,6 +548,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
                 current.retryCount > 0 && current.command == null)),
             "restorationOwned" to current.owned,
+            "scheduledOffAt" to current.scheduledOffAt?.toEpochMilli(),
+            "keepOn" to current.keepOn,
             "manualUntil" to current.manualUntil?.toEpochMilli(),
             "overrideReason" to current.overrideReason?.name?.lowercase(),
             "scheduleWantsOn" to plan.active.isNotEmpty(),
@@ -764,6 +770,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             prefs.getBoolean("owned", false), prefs.getBoolean("pendingOn", false), observed,
             time("manualUntil"), prefs.getInt("retryCount", 0), time("retryAt"),
             prefs.getString("overrideReason", null)?.let(OverrideReason::valueOf), command,
+            time("scheduledOffAt"), prefs.getBoolean("keepOn", false),
         )
     }
 
@@ -778,6 +785,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         edit.putLong("manualUntil", state.manualUntil?.toEpochMilli() ?: 0)
         edit.putString("overrideReason", state.overrideReason?.name)
         edit.putLong("retryAt", state.retryAt?.toEpochMilli() ?: 0)
+        edit.putLong("scheduledOffAt", state.scheduledOffAt?.toEpochMilli() ?: 0)
+        edit.putBoolean("keepOn", state.keepOn)
         val command = state.command
         edit.putString("commandId", command?.id)
             .putString("commandPhase", command?.phase?.name)
