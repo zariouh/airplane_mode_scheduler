@@ -2,7 +2,10 @@ name: Isolated Android observation research
 on:
   push:
     branches: [research/go-airplane-observation]
-    paths: [".github/workflows/android-observation-research.yml", "research/automation-observation/**"]
+    paths:
+      - ".github/workflows/android-observation-research.yml"
+      - "research/automation-observation/**"
+      - "!research/automation-observation/*.md"
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +26,13 @@ jobs:
           sudo chmod a+rw /dev/kvm
       - name: Build isolated observation probe
         run: |
-          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$sdk_bin/sdkmanager" ]]; then
+            sdk_bin="$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | sort -V | tail -1)")"
+          fi
+          test -x "$sdk_bin/sdkmanager"
+          echo "$sdk_bin" >> "$GITHUB_PATH"
+          "$sdk_bin/sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0'
           bash research/automation-observation/build-probe.sh "$RUNNER_TEMP/observation-probe"
       - name: Run the device scenarios
         env:

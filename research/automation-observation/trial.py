@@ -207,8 +207,15 @@ def main():
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
 
-    start(listener=False)
-    assert eventually(lambda: events("listener_stop"))
+    start(content=False)
+    for index in range(3):
+        check_state(f"listener only {index + 1}", state() == "0", expect=("broadcast",))
+    stopped_at = device_ms()
+    start(content=True, listener=False)
+    assert eventually(lambda: events("listener_stop", after=stopped_at))
+    shell("input", "keyevent", "KEYCODE_HOME")
+    for index in range(3):
+        check_state(f"content job only {index + 1}", state() == "0")
     shell("input", "keyevent", "KEYCODE_HOME")
     before_pid = shell("pidof", PACKAGE, check=False)
     shell("am", "kill", PACKAGE)
@@ -279,7 +286,7 @@ def main():
     set_airplane(state() == "0")
     time.sleep(8)
     record("explicit Android Force stop", observed=events("content_job", after=before),
-           process= shell("pidof", PACKAGE, check=False),
+           process=shell("pidof", PACKAGE, check=False),
            app_jobs=shell("cmd", "jobscheduler", "get-job-state", PACKAGE, "81", check=False))
     start(content=True)
     check_state("explicit launch after Force stop", state() == "0")
