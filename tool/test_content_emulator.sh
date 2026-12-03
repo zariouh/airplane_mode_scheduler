@@ -10,7 +10,9 @@ prepare_content_fixture() {
     # Force-stopping before seeding would test a stopped package, and simply
     # starting instrumentation does not count as a user opening the app.
     run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
-    "$adb" shell am start -W -n com.airplane.scheduler/.MainActivity
+    "$adb" shell am start -W --activity-clear-task --activity-new-task \
+        -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+        -n com.airplane.scheduler/.MainActivity
     "$adb" shell input keyevent KEYCODE_HOME
 }
 
@@ -56,7 +58,10 @@ content_tests() {
     prepare_content_fixture
     run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e rebootFixture true \
         -e class "$observer#seedForColdDeliveryOrReboot"
-    # Flush the fixture's shell-granted exact-alarm access before the guest reboots.
+    # Preserve the fixture's recent-use state and granted alarm access across
+    # the abrupt ADB reboot, as on an established installation.
+    "$adb" shell am set-standby-bucket com.airplane.scheduler active
+    "$adb" shell dumpsys usagestats flush
     "$adb" shell cmd appops write-settings
     local before_boot after_boot
     before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
