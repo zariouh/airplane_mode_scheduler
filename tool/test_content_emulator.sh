@@ -10,7 +10,7 @@ prepare_content_fixture() {
     # Force-stopping before seeding would test a stopped package, and simply
     # starting instrumentation does not count as a user opening the app.
     run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
-    "$adb" shell am start -W --activity-clear-task --activity-new-task \
+    "$adb" shell am start -W --activity-clear-task \
         -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
         -n com.airplane.scheduler/.MainActivity
     "$adb" shell input keyevent KEYCODE_HOME
