@@ -56,17 +56,7 @@ internal data class ObservationWindow(
 }
 
 internal fun SessionState.interrupted() = manualUntil != null &&
-    overrideReason in setOf(OverrideReason.ANDROID_OFF, OverrideReason.MANUAL_OFF)
-
-/** Read-only observation may pause an established ON. It never grants permission to write ON. */
-internal fun SessionState.observeInterruption(value: Boolean?, plan: SchedulePlan, established: Boolean): SessionState {
-    if (!established || !owned || value != false || pendingOn || retryCount != 0 ||
-        manualUntil != null || plan.active.isEmpty() || plan.nextOff == null) return this
-    // Command settlement owns its short confirmation interval. Its existing completion
-    // callback immediately reconciles any OFF that is still present when the fence ends.
-    if (command != null) return this
-    return copy(observed = false, manualUntil = plan.nextOff, overrideReason = OverrideReason.ANDROID_OFF)
-}
+    (overrideReason == OverrideReason.MANUAL_OFF || owned && overrideReason == OverrideReason.ANDROID_OFF)
 
 internal fun ObservationWindow.accepts(session: String?, token: String?, state: SessionState,
     plan: SchedulePlan, now: Instant, fromNotice: Boolean = true): Boolean =

@@ -25,7 +25,7 @@ internal fun verifyToggle(requested: Boolean, writeOk: Boolean, notifyOk: Boolea
         else -> Operation(Outcome.FAILED, "Android rejected the airplane-mode setting", observed)
     }
 
-internal enum class OverrideReason { MANUAL_OFF, MANUAL_ON, ANDROID_OFF, RECOVERY }
+internal enum class OverrideReason { MANUAL_OFF, MANUAL_ON, ANDROID_OFF, UNCONFIRMED_OFF, RECOVERY }
 internal enum class CommandPhase { RUNNING, STALLED, SETTLING, UNCERTAIN }
 internal enum class CommandPurpose { SCHEDULE_START, RESTORE, MANUAL }
 internal data class ModeCommand(
@@ -76,8 +76,22 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         rebaseOverride: Boolean = false,
         resume: Boolean = false,
         scheduleEdited: Boolean = false,
+        confirmedWindow: Boolean = false,
+        observationOnly: Boolean = false,
     ): SessionState {
         val observed = port.observe()
+        if (observationOnly) {
+            val reading = previous.copy(observed = observed)
+            val busy = port.busy()
+            val current = if (busy) reading else applyUnexpectedOff(previous, reading, plan, now, confirmedWindow)
+            // Publish the sample, but preserve the last known setting across an unknown
+            // read or a command fence. A read-only wakeup never executes a transition.
+            val durable = if (observed == null || previous.command != null || previous.pendingOn || busy) {
+                current.copy(observed = previous.observed)
+            } else current
+            persist(previous, durable)
+            return current
+        }
         val boundary = plan.automationBoundary()
         val command = previous.command
         val settling = command?.phase == CommandPhase.SETTLING &&
@@ -150,11 +164,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             }
         }
 
-        val unexpectedOff = observed == false && (previous.observed == true || previous.owned)
-        if (!resume && !settling && unexpectedOff && plan.active.isNotEmpty() && state.manualUntil == null) {
-            state = pause(state, boundary, OverrideReason.ANDROID_OFF)
-            port.trace("Observed Android OFF; origin ambiguous; ownership retained=${state.owned}")
-        }
+        if (!resume) state = applyUnexpectedOff(previous, state, plan, now, confirmedWindow)
         persist(previous, state)
 
         if (state.owned) {
@@ -193,6 +203,25 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         }
         port.record(true, Operation(Outcome.FAILED, "A restorable end alarm could not be registered", observed))
         return state
+    }
+
+    private fun applyUnexpectedOff(
+        previous: SessionState,
+        state: SessionState,
+        plan: SchedulePlan,
+        now: Instant,
+        confirmedWindow: Boolean,
+    ): SessionState {
+        val end = plan.nextOff ?: return state
+        if (plan.active.isEmpty() || end <= now || state.observed != false ||
+            state.manualUntil != null || state.pendingOn || state.command != null ||
+            state.retryCount != 0 || state.retryAt != null
+        ) return state
+        if (!previous.owned && previous.observed != true) return state
+
+        val confirmed = confirmedWindow && previous.owned
+        port.trace("Observed Android OFF; confirmed interruption=$confirmed; ownership retained=${state.owned}")
+        return pause(state, end, if (confirmed) OverrideReason.ANDROID_OFF else OverrideReason.UNCONFIRMED_OFF)
     }
 
     /** Update the deadline from a setting read without issuing ON or OFF. */

@@ -56,7 +56,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             main.postDelayed({
                 enqueue("airplane event", safetyRecovery = false) {
                     observationQueued.set(false)
-                    observeSession("airplane event")
+                    reconcile("airplane event", monitorTick = true)
                 }
             }, 120)
         }
@@ -82,7 +82,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             diagnostics.add("Observer service entry elapsed=$since")
             val authorized = monitor.serviceEntered()
             configureObserver()
-            observeSession("service entry")
+            reconcile("service entry", monitorTick = true)
             if (!authorized || !monitor.continuous()) service.stopSelf()
         } else {
             if (observerService === service) {
@@ -108,35 +108,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
         } else context.unregisterReceiver(radioObserver)
         listening = needed
         diagnostics.add("Observer registered=$needed foreground=$foreground")
-    }
-
-    private fun observeSession(source: String): Map<String, Any?> {
-        val now = Instant.now()
-        val cutoff = monitor.advance(now)
-        val scheduled = source == "maintenance"
-        val due = scheduled && monitor.due()
-        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
-        val established = monitor.window?.continues(plan, now) == true
-        var state = loadSession()
-        val sample = foreground || established && monitor.monitoring() &&
-            (cutoff || due || monitor.continuous() && observerService != null)
-        if (sample) {
-            val observed = mode.observe()
-            monitor.sampled(now, observed, source)
-            val paused = state.observeInterruption(observed, plan, established)
-            if (paused != state) saveSession(paused)
-            state = paused
-            monitor.update(state, plan, now, source, observed)
-            configureObserver()
-            if (due) monitor.evaluation(periodic = true)?.let {
-                return reconcile("periodic automatic resume", auto = it, observation = Operation(Outcome.SUCCESS, observed = observed))
-            }
-            if (foreground) return reconcile("observed setting", observation = Operation(Outcome.SUCCESS, observed = observed))
-        } else {
-            monitor.update(state, plan, now, source, state.observed, fresh = false)
-            configureObserver()
-        }
-        return emptyMap()
     }
 
     fun call(method: String, args: Map<*, *>, result: (Map<String, Any?>) -> Unit) {
@@ -176,7 +147,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     val minutes = (args["minutes"] as? Int)?.takeIf { it in ResumePolicy.delays } ?: monitor.delay()
                     if (policy != monitor.policy() || minutes != monitor.delay()) automaticFence.incrementAndGet()
                     monitor.changePolicy(policy, minutes)
-                    reconcile("interruption preferences", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
+                    reconcile("interruption preferences", observationOnly = true)
                 }
                 "diagnosticReport" -> mapOf("report" to (diagnostics.report(loadSession(), mode.observe()) + "\nProcess setting reads=${mode.reads.get()} root switching jobs=${mode.jobs.get()}; observation wake locks=0; last monitor read=${time("sessionReadAt")} setting=${prefs.getString("sessionReadValue", "unknown")}\n${monitor.report()}"))
                 "history" -> mapOf("entries" to db.history())
@@ -187,13 +158,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "configureNotifications" -> {
                     check(prefs.edit().putBoolean("sessionControls", args["session"] == true)
                         .putBoolean("notifications", args["results"] == true).commit())
-                    reconcile("notification preferences", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
+                    reconcile("notification preferences", observationOnly = true)
                 }
                 "notifications", "sessionControls" -> {
                     val edit = prefs.edit()
                     if (!prefs.contains("sessionControls")) edit.putBoolean("sessionControls", monitor.controls())
                     check(edit.putBoolean(method, args["enabled"] == true).commit())
-                    reconcile("notification preferences", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
+                    reconcile("notification preferences", observationOnly = true)
                 }
                 else -> error("Unknown scheduler operation")
             }
@@ -270,11 +241,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         when (source) {
                             SessionMonitor.CHECK -> if (monitor.validDelivery(path[0], path[1])) {
                                 diagnostics.add("Observation alarm delivered expectedElapsed=${path[1]} actualElapsed=$entry")
-                                observeSession("maintenance")
+                                reconcile("maintenance", monitorTick = true)
                             }
                             SessionMonitor.AUTO_RESUME -> {
                                 if (monitor.validResumeAlarm(path[0], path[1])) {
-                                    monitor.evaluation(periodic = false)?.let { reconcile("automatic resume alarm", auto = it) }
+                                    monitor.evaluation(periodic = false)?.let { reconcile("automatic resume alarm", requestedAuto = it) }
                                 } else diagnostics.add("Ignored stale automatic-resume wakeup")
                             }
                             SessionMonitor.STAY_PAUSED -> if (monitor.enabled()) stayPaused(path[0], path[1], fromNotice = true)
@@ -363,14 +334,57 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
         automaticFence.incrementAndGet()
         monitor.suppress("Stay paused")
-        return reconcile("stay paused", observation = Operation(Outcome.SUCCESS, observed = mode.observe()))
+        return reconcile("stay paused", observationOnly = true)
     }
 
-    private fun reconcile(source: String, event: AlarmEvent? = null, resume: Boolean = false, guard: List<String>? = null,
-        observation: Operation? = null, auto: ResumeRequest? = null): Map<String, Any?> {
+    private fun reconcile(
+        source: String,
+        event: AlarmEvent? = null,
+        resume: Boolean = false,
+        guard: List<String>? = null,
+        observationOnly: Boolean = false,
+        monitorTick: Boolean = false,
+        requestedAuto: ResumeRequest? = null,
+    ): Map<String, Any?> {
         val rows = db.schedules()
         val rules = rules(rows)
-        val planner = SchedulePlanner(Clock.systemDefaultZone())
+        val now = Instant.now()
+        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules, now)
+        val saved = loadSession()
+        val state = if (source == Intent.ACTION_TIME_CHANGED && saved.retryAt != null) {
+            saved.copy(retryAt = now).also(::saveSession)
+        } else saved
+        val scheduleEdited = source == "schedule edit" || source == "schedule edit recovery"
+        val window = monitor.window
+        val established = window?.continues(plan, now, edit = scheduleEdited) == true
+        val confirmedWindow = established && window?.eligible == true
+        var readOnly = observationOnly || monitorTick
+        var checkedSetting: Boolean? = null
+        var periodicAuto: ResumeRequest? = null
+        if (monitorTick) {
+            val cutoff = monitor.advance(now)
+            val due = source == "maintenance" && monitor.due()
+            if (!foreground && !(established && monitor.monitoring() &&
+                    (cutoff || due || monitor.continuous() && observerService != null))
+            ) {
+                updateMonitor(state, plan, now, source, fresh = false)
+                return emptyMap()
+            }
+            checkedSetting = mode.observe()
+            monitor.sampled(now, checkedSetting, source)
+            if (due) periodicAuto = monitor.evaluation(periodic = true)
+
+            // Quiet background samples need no schedule registration or UI snapshot.
+            if (!foreground && periodicAuto == null) {
+                val current = SchedulerEngine(port(source, null, checkedSetting, hasSample = true)).reconcile(
+                    state, plan, now, alarmsReady = false, confirmedWindow = confirmedWindow,
+                    observationOnly = true,
+                )
+                updateMonitor(current, plan, now, source)
+                return emptyMap()
+            }
+        } else if (observationOnly) checkedSetting = mode.observe()
+
         val authorized = mode.authorizedBefore()
         if (mode.checkingRoot()) deferredWhileCheckingRoot = true
         val exact = alarms.hasExactAccess()
@@ -380,8 +394,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
             if (!exact || authorization?.second == false) alarms.invalidateRecovery()
             authorization = access
         }
-        val now = Instant.now()
-        val plan = planner.plan(rules, now)
         val previous = loadArmed()
         val registered = previous.associateBy { it.id to it.edge }
         val armed = if (exact && authorized) plan.nextEdges.mapNotNull { transition ->
@@ -403,16 +415,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "expected=${old.at} generation=${old.generation?.take(8)} accepted=${alarms.cancel(old)}")
         }
         val ready = exact && authorized && armed.size == plan.nextEdges.size
-        val saved = loadSession()
-        val state = if (source == Intent.ACTION_TIME_CHANGED && saved.retryAt != null) {
-            saved.copy(retryAt = now).also(::saveSession)
-        } else saved
-        val scheduleEdited = source == "schedule edit" || source == "schedule edit recovery"
         val rebase = scheduleEdited || source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
         var outcome: Operation? = null
-        var checkedSetting: Boolean? = null
         var resumeNow = resume
-        var readOnly = observation
         var beforeWrite: (() -> Operation?)? = null
         if (source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, "schedule edit",
                 "schedule edit recovery")) {
@@ -429,10 +434,12 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 monitor.cancelResume(source)
             }
         }
+        val auto = requestedAuto ?: periodicAuto
         if (auto != null) {
-            val sample = if (observation == null) mode.observe() else observation.observed
+            val sample = if (readOnly) checkedSetting else mode.observe()
             val checkAt = Instant.now()
-            readOnly = Operation(Outcome.SUCCESS, observed = sample)
+            checkedSetting = sample
+            readOnly = true
             when {
                 !monitor.canEvaluate(state, plan, checkAt) || !ready || mode.busy() || sample == null ->
                     monitor.cancelResume("session, permission, setting or command unavailable")
@@ -442,7 +449,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     monitor.evaluated(auto, launched = false, reason = "already ON", finished = true)
                     checkedSetting = true
                     resumeNow = true
-                    readOnly = null
+                    readOnly = false
                 }
                 !port(source, null).armRestoration(plan.nextOff) || !hasResumeTime(plan.nextOff, Instant.now()) ->
                     monitor.cancelResume("protected OFF deadline unavailable")
@@ -465,7 +472,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     monitor.evaluated(auto, launched = true, reason = "handed to scheduler")
                     checkedSetting = false
                     resumeNow = true
-                    readOnly = null
+                    readOnly = false
                 }
             }
         }
@@ -491,24 +498,20 @@ internal class SchedulerRuntime private constructor(private val context: Context
             checkedSetting = sample
             diagnostics.add("Resume accepted session=${guard[0]}")
         }
-        val engine = SchedulerEngine(
-            port(source, event, checkedSetting, beforeWrite, state.takeIf { beforeWrite != null }) { result ->
+        val engine = SchedulerEngine(port(source, event, checkedSetting, hasSample = readOnly || checkedSetting != null,
+            beforeWrite = beforeWrite, previousPause = state.takeIf { beforeWrite != null }) { result ->
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         })
-        val current = if (readOnly != null) {
-            engine.trackScheduledOff(state.copy(observed = readOnly.observed), plan, now, ready)
-        } else engine.reconcile(state, plan, now, ready, rebaseOverride = rebase,
-            resume = resumeNow, scheduleEdited = scheduleEdited)
+        var current = engine.reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resumeNow,
+            scheduleEdited = scheduleEdited, confirmedWindow = confirmedWindow,
+            observationOnly = readOnly)
+        if (readOnly) current = engine.trackScheduledOff(current, plan, now, ready)
         if (current.owned != state.owned || current.manualUntil != state.manualUntil || resumeNow) {
             diagnostics.add("Reconcile source=$source desired=${plan.active.isNotEmpty()} setting=${current.observed} " +
                 "owned=${current.owned} pause=${current.overrideReason} until=${current.manualUntil} restore=${plan.nextOff}")
         }
-        runCatching {
-            if (resumeNow && (current.pendingOn || !current.interrupted())) monitor.cancelResume("explicit or automatic resume")
-            monitor.update(current, plan, now, source, current.observed)
-            configureObserver()
-        }.onFailure { diagnostics.add("Observation configuration failed type=${it.javaClass.simpleName}") }
+        updateMonitor(current, plan, now, source, resume = resumeNow)
         scheduleSettlement(current.command)
         if (event != null && outcome == null && !mode.busy() && current.command?.waiting != true) {
             val result = when {
@@ -582,6 +585,21 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return updatedSnapshot
     }
 
+    private fun updateMonitor(
+        state: SessionState,
+        plan: SchedulePlan,
+        now: Instant,
+        source: String,
+        fresh: Boolean = true,
+        resume: Boolean = false,
+    ) {
+        runCatching {
+            if (resume && (state.pendingOn || !state.interrupted())) monitor.cancelResume("explicit or automatic resume")
+            monitor.update(state, plan, now, source, state.observed, fresh)
+            configureObserver()
+        }.onFailure { diagnostics.add("Observation configuration failed type=${it.javaClass.simpleName}") }
+    }
+
     private fun manual(enable: Boolean, takeOver: Boolean = false, recover: Boolean = false): Map<String, Any?> {
         val now = Instant.now()
         val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
@@ -596,10 +614,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return reconcile("manual") + ("operation" to operation.wire())
     }
 
-    private fun port(source: String, event: AlarmEvent?, checkedSetting: Boolean? = null,
+    private fun port(source: String, event: AlarmEvent?, checkedSetting: Boolean? = null, hasSample: Boolean = false,
         beforeWrite: (() -> Operation?)? = null, previousPause: SessionState? = null, onResult: (Operation) -> Unit = {}): SchedulerPort = object : SchedulerPort {
         override fun save(state: SessionState) = saveSession(state)
-        override fun observe() = checkedSetting ?: mode.observe()
+        override fun observe() = if (hasSample) checkedSetting else mode.observe()
         override fun execute(command: ModeCommand): Operation {
             val id = command.id
             val submitted = SystemClock.elapsedRealtime()
@@ -637,7 +655,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     val current = loadSession()
                     if (guard != null && previousPause != null && current.command?.id == id && result.outcome == Outcome.SKIPPED) {
                         saveSession(previousPause.copy(observed = result.observed))
-                        if (!previousPause.owned) port(source, event).armRestoration(null)
+                        if (!previousPause.owned) port(source, event).armRestoration(previousPause.scheduledOffAt)
                         port(source, event).armRetry(previousPause.retryAt)
                         diagnostics.add("Automatic ON skipped before write id=$id reason=${result.reason} off=${plan.nextOff}")
                     } else SchedulerEngine(port(source, event)).complete(current, id, result, plan, now)

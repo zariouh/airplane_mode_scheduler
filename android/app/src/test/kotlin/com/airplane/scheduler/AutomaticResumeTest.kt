@@ -63,6 +63,7 @@ class AutomaticResumeTest {
         assertFalse(window.canEvaluate(ResumePolicy.TIMED, 4, paused, plan, now))
         for (state in listOf(paused.copy(pendingOn = true), paused.copy(retryCount = 1),
             paused.copy(overrideReason = OverrideReason.RECOVERY),
+            paused.copy(overrideReason = OverrideReason.UNCONFIRMED_OFF), paused.copy(owned = false),
             paused.copy(command = ModeCommand("auto", true, now, CommandPhase.STALLED)))) {
             assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, state, plan, now))
         }

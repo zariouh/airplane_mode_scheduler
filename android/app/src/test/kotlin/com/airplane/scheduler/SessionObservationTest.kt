@@ -15,30 +15,17 @@ class SessionObservationTest {
     private val owned = SessionState(owned = true, observed = true)
     private fun windowAt(n: Int) = w.advance(1000 + minute(n), at(n).toEpochMilli(), boot)
 
-    @Test fun observationOnlyPausesConfirmedSchedulerOnAndKeepsRestoration() {
-        val paused = owned.observeInterruption(false, plan, true)
-        assertTrue(paused.owned)
-        assertEquals(end, paused.manualUntil)
-        assertEquals(OverrideReason.ANDROID_OFF, paused.overrideReason)
-        assertSame(paused, paused.observeInterruption(false, plan, true))
-        for (invalid in listOf(owned.copy(owned = false), owned.copy(retryCount = 1),
-            owned.copy(pendingOn = true), owned.copy(command = ModeCommand("off", false, start)),
-            owned.copy(command = ModeCommand("on", true, start, CommandPhase.UNCERTAIN)))) {
-            assertSame(invalid, invalid.observeInterruption(false, plan, true))
-        }
-        assertSame(owned, owned.observeInterruption(false, plan, false))
-        assertSame(owned, owned.observeInterruption(false, plan.copy(active = emptySet()), true))
-    }
-
     @Test fun samplesAt20AndAfterCutoffHaveIdenticalNonWritingPolicy() {
         for (n in listOf(20, 90, 210)) {
             val monitor = windowAt(n)
+            val port = SchedulerEngineTest.FakePort()
             assertEquals(n >= 90, monitor.periodic)
-            assertEquals(end, owned.observeInterruption(false, plan, monitor.continues(plan, at(n))).manualUntil)
+            val pause = SchedulerEngine(port).reconcile(owned, plan, at(n), true,
+                confirmedWindow = monitor.continues(plan, at(n)), observationOnly = true)
+            assertEquals(end, pause.manualUntil)
+            assertTrue(pause.interrupted())
+            assertTrue(port.actions.isEmpty())
         }
-        // An intervening OFF then ON is indistinguishable from uninterrupted ON.
-        assertSame(owned, owned.observeInterruption(true, plan, true))
-        assertSame(owned, owned.observeInterruption(null, plan, true))
     }
 
     @Test fun cutoffAndDelayedMaintenanceAreAnchoredToFirstConfirmationAcrossClockChanges() {
@@ -58,7 +45,7 @@ class SessionObservationTest {
     }
 
     @Test fun resumeGuardsSessionPauseExpiryAndCommandsRegardlessOfOwnership() {
-        val paused = owned.observeInterruption(false, plan, true)
+        val paused = owned.copy(observed = false, manualUntil = end, overrideReason = OverrideReason.ANDROID_OFF)
         for (n in listOf(50, 150)) {
             val monitor = windowAt(n).copy(interruption = "off")
             assertTrue(monitor.accepts(w.id, "off", paused, plan, at(n)))

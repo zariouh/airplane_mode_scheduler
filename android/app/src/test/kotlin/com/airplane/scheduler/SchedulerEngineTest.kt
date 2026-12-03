@@ -185,8 +185,71 @@ class SchedulerEngineTest {
         val state = SchedulerEngine(port).reconcile(saved, active, now, true)
         assertTrue(state.owned)
         assertEquals(end, state.manualUntil)
-        assertEquals(OverrideReason.ANDROID_OFF, state.overrideReason)
+        assertEquals(OverrideReason.UNCONFIRMED_OFF, state.overrideReason)
+        assertFalse(state.interrupted())
         assertEquals(listOf("restore"), port.actions)
+    }
+
+    @Test fun confirmedUnexpectedOffUsesTheSameDecisionForObservationsAndReconciliation() {
+        val saved = SessionState(owned = true, observed = true)
+        for (observationOnly in listOf(true, false)) {
+            val port = FakePort()
+            val engine = SchedulerEngine(port)
+            val paused = engine.reconcile(saved, active, now, true,
+                confirmedWindow = true, observationOnly = observationOnly)
+            assertEquals(1, port.reads)
+            assertEquals(OverrideReason.ANDROID_OFF, paused.overrideReason)
+            assertTrue(paused.interrupted())
+            assertTrue(paused.owned)
+            assertEquals(end, paused.manualUntil)
+            val writes = port.saves
+            val duplicate = engine.reconcile(paused, active, now, true,
+                confirmedWindow = true, observationOnly = observationOnly)
+            assertEquals(paused, duplicate)
+            assertEquals(2, port.reads)
+            assertEquals(writes, port.saves)
+            assertTrue(port.actions.none { it.startsWith("toggle:") })
+            if (observationOnly) assertTrue(port.actions.isEmpty())
+            else assertEquals(end, port.restorationAt)
+        }
+    }
+
+    @Test fun offWithoutOwnershipCannotCreateASchedulerInterruption() {
+        val port = FakePort()
+        val engine = SchedulerEngine(port)
+        val saved = SessionState(observed = true, scheduledOffAt = end)
+        val held = engine.reconcile(saved, active, now, true, confirmedWindow = true, observationOnly = true)
+        assertEquals(OverrideReason.UNCONFIRMED_OFF, held.overrideReason)
+        assertFalse(held.interrupted())
+        assertFalse(held.copy(overrideReason = OverrideReason.ANDROID_OFF).interrupted())
+        assertEquals(end, held.scheduledOffAt)
+        assertTrue(port.actions.isEmpty())
+    }
+
+    @Test fun observationFencesDoNotEraseOwnershipOrTreatAnUnknownSampleAsAnInterruption() {
+        val saved = SessionState(owned = true, observed = true)
+        val port = FakePort(actual = null)
+        val engine = SchedulerEngine(port)
+        assertNull(engine.reconcile(saved, active, now, true, confirmedWindow = true,
+            observationOnly = true).observed)
+        assertEquals(0, port.saves)
+        port.actual = false
+        for (state in listOf(saved.copy(command = ModeCommand("on", true, now)),
+            saved.copy(command = ModeCommand("settling", true, now, CommandPhase.SETTLING)),
+            saved.copy(command = ModeCommand("uncertain", false, now, CommandPhase.UNCERTAIN)),
+            saved.copy(pendingOn = true), saved.copy(retryAt = now.plusSeconds(2)),
+            saved.copy(retryCount = 1))) {
+            val sampled = engine.reconcile(state, active, now, true,
+                confirmedWindow = true, observationOnly = true)
+            assertTrue(sampled.owned)
+            assertNull(sampled.manualUntil)
+            assertEquals(state.command, sampled.command)
+        }
+        val stale = engine.reconcile(saved, active, end, true, confirmedWindow = true, observationOnly = true)
+        assertNull(stale.manualUntil)
+        val completed = engine.reconcile(stale, ended, end, true, confirmedWindow = false)
+        assertFalse(completed.interrupted())
+        assertTrue(port.actions.none { it == "toggle:true" })
     }
 
     @Test fun exactAccessLostDuringOwnedWindowRestoresEarly() {
@@ -483,7 +546,7 @@ class SchedulerEngineTest {
         }
     }
 
-    private class FakePort(var actual: Boolean? = false) : SchedulerPort {
+    internal class FakePort(var actual: Boolean? = false) : SchedulerPort {
         val actions = mutableListOf<String>()
         val recorded = mutableListOf<Operation>()
         var on = Operation(Outcome.SUCCESS, observed = true)
@@ -496,8 +559,19 @@ class SchedulerEngineTest {
             private set
         var stateAtToggle: SessionState? = null
 
-        override fun save(state: SessionState) { saved = state }
-        override fun observe() = actual
+        var reads = 0
+            private set
+        var saves = 0
+            private set
+
+        override fun save(state: SessionState) {
+            saves++
+            saved = state
+        }
+        override fun observe(): Boolean? {
+            reads++
+            return actual
+        }
         override fun execute(command: ModeCommand): Operation {
             val enable = command.target
             stateAtToggle = saved

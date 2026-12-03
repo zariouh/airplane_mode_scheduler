@@ -44,7 +44,8 @@ class PeriodicSessionIntegrationTest {
         val end = now.plusSeconds(3600)
         val plan = SchedulePlan(setOf("night"), emptyList(), null, end)
         monitor.confirmed("denied", plan, now)
-        val paused = SessionState(owned = true, observed = true).observeInterruption(false, plan, true)
+        val paused = SessionState(owned = true, observed = false, manualUntil = end,
+            overrideReason = OverrideReason.ANDROID_OFF)
         monitor.update(paused, plan, now, "foreground", false)
         assertEquals(end, paused.manualUntil)
         assertTrue(paused.owned)
