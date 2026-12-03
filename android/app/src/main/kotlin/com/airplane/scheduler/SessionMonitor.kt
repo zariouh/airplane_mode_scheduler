@@ -232,12 +232,26 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val repair = source == Intent.ACTION_BOOT_COMPLETED || source == Intent.ACTION_MY_PACKAGE_REPLACED ||
             old?.boot?.let { it != boot } == true
         val usedStandard = usesStandard()
-        configureContent(state, old?.contentArmed == true, repair, delivery)
-        if (!usedStandard && usesStandard()) advance(now) // Fall back using the original budget.
-        configureService(continuous() && !state.pendingOn && state.overrideReason != OverrideReason.RECOVERY && state.retryCount == 0)
-        schedule()
+        configureStandard(state)
         scheduleResume()
         render(state, setting)
+        if (delivery != null) {
+            val request = window?.resumeRequest?.pause
+            log("Content observation result setting=$setting classification=${state.overrideReason} " +
+                "resumeCreated=${request != null && request != old?.resumeRequest?.pause}")
+        }
+        // A same-ID replacement releases the old job's execution lifetime. All
+        // classification, Resume alarm and notification work is complete before it.
+        configureContent(state, old?.contentArmed == true, repair, delivery)
+        if (!usedStandard && usesStandard()) {
+            advance(now)
+            configureStandard(state)
+        }
+    }
+
+    private fun configureStandard(state: SessionState) {
+        configureService(continuous() && !state.pendingOn && state.overrideReason != OverrideReason.RECOVERY && state.retryCount == 0)
+        schedule()
     }
 
     private fun wantsContent(w: ObservationWindow, state: SessionState) =
@@ -254,8 +268,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun discardContent(delivery: ContentDelivery) {
         if (!delivery.stopped && currentContent() == delivery.ticket) {
-            cancelContent("no eligible session")
             window?.takeIf { it.id == delivery.ticket.session }?.let { save(it.copy(contentArmed = false)) }
+            log("Content observation finished without rearm: no eligible session")
         }
     }
 
@@ -275,7 +289,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val pending = runCatching { currentContent() }
         val ticket = pending.getOrNull()
         if (w == null || !wantsContent(w, state)) {
-            if (ticket != null || wasArmed) cancelContent("session no longer needs Android observation")
+            if (delivery != null) log("Content observation finished without rearm: session no longer needs observation")
+            else if (ticket != null || wasArmed) cancelContent("session no longer needs Android observation")
             if (w?.contentArmed == true) save(w.copy(contentArmed = false))
             return
         }
@@ -303,7 +318,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         // No retry loop and no concurrent observers. A queued content callback can
         // no longer qualify once this session has fallen back.
         save(w.copy(contentArmed = false, contentFailure = failure))
-        cancelContent(failure)
+        if (!rearming) cancelContent(failure)
         log("Standard detection fallback session=${w.id} reason=$failure")
     }
 

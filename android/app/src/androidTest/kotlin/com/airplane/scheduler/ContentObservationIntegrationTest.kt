@@ -204,7 +204,9 @@ class ContentObservationIntegrationTest {
             allow = false
             testMonitor.update(state, plan, now, "fixture", true, delivery = delivery)
             assertEquals("rearm failed (rejected)", testMonitor.window?.contentFailure)
-            assertNull(ticket())
+            assertFalse(delivery.replaced)
+            // A real JobService finishes this generation after the fallback setup.
+            jobs.cancel(SessionContentJob.ID)
             assertEquals(metadata.getLong("cutoff"), testMonitor.window?.cutoff)
             assertEquals(3, attempts)
         } finally {

@@ -394,11 +394,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             val current = SchedulerEngine(port(source, null, setting, hasSample = true)).reconcile(
                 state, plan, sampledAt, alarmsReady = false, confirmedWindow = confirmedWindow, observationOnly = true,
             )
+            diagnostics.add("Content observation reconciliation owned=${current.owned} " +
+                "protectedOff=${alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at}")
             updateMonitor(current, plan, sampledAt, source, content = content)
-            val request = monitor.window?.resumeRequest?.pause
-            diagnostics.add("Content observation result setting=$setting classification=${current.overrideReason} " +
-                "resumeCreated=${request != null && request != window?.resumeRequest?.pause} " +
-                "owned=${current.owned} protectedOff=${alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at}")
             return emptyMap()
         }
         var readOnly = observationOnly || monitorTick
