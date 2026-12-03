@@ -107,6 +107,10 @@ def main():
     if kind == "natural":
         # One quiet wait allows the normal screen-off transitions to run.
         time.sleep(64)
+    elif kind == "stock":
+        # Stock AOSP light idle normally starts after about four minutes. Do not
+        # force an idle phase or override any timeout for this run.
+        time.sleep(270)
     starting = power_state()
     pre_change_pid = shell("pidof", PACKAGE, check=False)
     snapshot("before")
@@ -114,7 +118,7 @@ def main():
         assert starting.splitlines()[0] == "IDLE", starting
         quiet = 900 if os.environ.get("ANDROID_API") == "36" else 720
     else:
-        quiet = 375
+        quiet = 630 if kind == "stock" else 375
     mark = mark_change()
     collect(kind, mark, quiet, starting, pre_change_pid)
 
