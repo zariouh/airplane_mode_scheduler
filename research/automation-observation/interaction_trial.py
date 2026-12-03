@@ -4,7 +4,7 @@ import time
 import xml.etree.ElementTree as ET
 
 from extended_trial import capture_platform_log, power_state, prepare
-from trial import PACKAGE, device_ms, events, eventually, quick_settings_tile, record, set_airplane, shell, state
+from trial import OUTPUT, PACKAGE, device_ms, events, eventually, quick_settings_tile, record, set_airplane, shell, state
 
 
 def center(node):
@@ -13,8 +13,11 @@ def center(node):
 
 
 def lab_ui():
+    shell("rm -f /sdcard/lab-ui.xml")
     shell("uiautomator dump /sdcard/lab-ui.xml", timeout=16)
-    return list(ET.fromstring(shell("cat", "/sdcard/lab-ui.xml")).iter("node"))
+    xml = shell("cat", "/sdcard/lab-ui.xml")
+    (OUTPUT / "lab-ui.xml").write_text(xml)
+    return list(ET.fromstring(xml).iter("node"))
 
 
 def verify_lab():
@@ -34,7 +37,10 @@ def verify_lab():
     assert delivered, "lab did not receive the airplane-mode change"
     shell(f"am start -W -n '{lab}'")
     nodes = lab_ui()
-    assert any("event=content_job" in node.get("text", "") for node in nodes), "lab log did not show its job"
+    refresh = next(node for node in nodes if node.get("text", "").lower() == "refresh log")
+    shell("input", "tap", *center(refresh))
+    nodes = lab_ui()
+    assert any("Latest callback at" in node.get("text", "") for node in nodes), "lab log did not show its job"
     button = next(node for node in nodes if node.get("text", "").lower() == "stop trial")
     shell("input", "tap", *center(button))
     assert "Could not find job" in shell(

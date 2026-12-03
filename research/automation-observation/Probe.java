@@ -115,6 +115,7 @@ public final class Probe {
         private static final long TRIAL_MS = 2L * 60 * 60 * 1000;
         private static final int LOG_LIMIT = 40;
         private TextView status;
+        private TextView history;
 
         private static boolean installed(Context context) {
             return "com.airplane.research.lab".equals(context.getPackageName());
@@ -164,6 +165,8 @@ public final class Probe {
             TextView description = new TextView(this);
             description.setText("Read-only, content-triggered detection. Arm the trial, then change airplane mode in Android Quick Settings. The lab cannot switch radios, change schedules, or start a service.");
             pane.addView(description);
+            status = new TextView(this);
+            pane.addView(status);
             action(pane, "Arm a new two-hour trial", () -> {
                 if (boot(this) < 0) {
                     record(this, "Android boot count unavailable. Trial not armed.");
@@ -185,9 +188,9 @@ public final class Probe {
             action(pane, "Refresh log", this::refresh);
             action(pane, "Copy log", () -> getSystemService(ClipboardManager.class)
                     .setPrimaryClip(ClipData.newPlainText("Observation log", trial(this).getString("log", ""))));
-            status = new TextView(this);
-            status.setTextIsSelectable(true);
-            pane.addView(status);
+            history = new TextView(this);
+            history.setTextIsSelectable(true);
+            pane.addView(history);
             setContentView(scroll);
         }
 
@@ -209,7 +212,16 @@ public final class Probe {
             if (!active) scheduler.cancel(CONTENT);
             String label = active && scheduler.getPendingJob(CONTENT) != null
                     ? "Content-only trial armed" : "Trial inactive";
-            status.setText(label + "\n\n" + trial(this).getString("log", ""));
+            String log = trial(this).getString("log", "");
+            String[] lines = log.split("\n");
+            for (int i = lines.length - 1; i >= 0; i--) {
+                if (lines[i].contains("event=content_job")) {
+                    label += "\nLatest callback at " + lines[i].substring(0, lines[i].indexOf(" | "));
+                    break;
+                }
+            }
+            status.setText(label);
+            history.setText(log);
         }
     }
 
