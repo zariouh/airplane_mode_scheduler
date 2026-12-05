@@ -59,6 +59,12 @@ class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
     final response = method == 'snapshot'
         ? await request.timeout(const Duration(seconds: 12))
         : await request;
+    // A newly invalid duration returns review information without a mutation.
+    if (method == 'temporaryApply' &&
+        response['temporaryPreview'] is Map &&
+        !response.containsKey('schedules')) {
+      return response;
+    }
     final snapshot = SchedulerSnapshot(response);
     _accept(snapshot);
     return response;

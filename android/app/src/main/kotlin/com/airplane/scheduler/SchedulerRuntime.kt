@@ -187,7 +187,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     val id = db.enablePreset(preset, prefs.getString(LEGACY_QUICK_SLEEP_ID, null), Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
                 }
-                "temporaryPreview" -> temporaryChange(args).preview
+                "temporaryPreview" -> previewTemporary(args)
                 "temporaryApply" -> applyTemporary(args)
                 "manual" -> manual(args["enabled"] as Boolean)
                 "recoverConnectivity" -> manual(false, recover = true)
@@ -321,13 +321,23 @@ internal class SchedulerRuntime private constructor(private val context: Context
             mode.busy() || state.pendingOn || state.command?.waiting == true || state.command?.phase == CommandPhase.SETTLING)
     }
 
+    private fun previewTemporary(args: Map<*, *>): Map<String, Any?> = try {
+        temporaryChange(args).preview
+    } catch (error: TemporaryDurationUnavailable) {
+        error.preview
+    }
+
     private fun applyTemporary(args: Map<*, *>): Map<String, Any?> {
         val timing = temporaryPlan(db.schedules(), Instant.now())
         if (timing.quickExpired || timing.quickClockShift != 0L) {
             val snapshot = reconcile("temporary timing review")
-            return snapshot + ("temporaryPreview" to temporaryChange(args).preview)
+            return snapshot + ("temporaryPreview" to previewTemporary(args))
         }
-        val change = temporaryChange(args, timing)
+        val change = try {
+            temporaryChange(args, timing)
+        } catch (error: TemporaryDurationUnavailable) {
+            return mapOf("temporaryPreview" to error.preview)
+        }
         if (change.preview["token"] != args["token"]) {
             return reconcile("temporary review", observationOnly = true) + ("temporaryPreview" to change.preview)
         }
@@ -771,7 +781,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "nextSessionEnd" to plan.nextSessionEnd?.toEpochMilli(),
-            "quickSession" to timing.temporary.quick?.let { mapOf("id" to it.id, "end" to it.end.toEpochMilli()) },
+            "quickSession" to timing.temporary.quick?.let { mapOf("id" to it.id, "end" to it.end.toEpochMilli(),
+                "maxExtension" to it.maxExtensionMinutes) },
             "upcomingOccurrences" to timing.upcoming(),
             "occurrenceExceptions" to timing.exceptions(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),

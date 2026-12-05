@@ -87,6 +87,8 @@ class SchedulerSnapshot {
       ),
       observed = data['observed'] as bool?,
       quickEnd = _time((data['quickSession'] as Map?)?['end']),
+      maxQuickExtension =
+          (data['quickSession'] as Map?)?['maxExtension'] as int?,
       upcomingOccurrences = (data['upcomingOccurrences'] as Map? ?? const {})
           .map(
             (id, occurrence) =>
@@ -156,6 +158,7 @@ class SchedulerSnapshot {
   final Map<String, String> _presetScheduleIds;
   final bool? observed;
   final DateTime? quickEnd;
+  final int? maxQuickExtension;
   final Map<String, ScheduledOccurrence> upcomingOccurrences;
   final Map<String, List<ScheduledOccurrence>> occurrenceExceptions;
   final DateTime? nextOn;
@@ -229,12 +232,16 @@ class ScheduledOccurrence {
     : date = data['date'] as String,
       start = DateTime.fromMillisecondsSinceEpoch(data['start'] as int),
       end = DateTime.fromMillisecondsSinceEpoch(data['end'] as int),
+      maxDelay =
+          data['maxDelay'] as int? ??
+          ((data['end'] as int) - (data['start'] as int) - 1) ~/ 60000,
       adjusted = SchedulerSnapshot._time(data['adjusted']),
       skipped = data['skip'] == true;
 
   final String date;
   final DateTime start;
   final DateTime end;
+  final int maxDelay;
   final DateTime? adjusted;
   final bool skipped;
 }

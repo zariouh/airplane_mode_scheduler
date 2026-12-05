@@ -220,8 +220,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ? null
                 : () => _temporary(
                     TemporaryAction.skip,
-                    schedule,
-                    snapshot.upcomingOccurrences[schedule.id],
+                    schedule: schedule,
+                    occurrence: snapshot.upcomingOccurrences[schedule.id],
                   ),
             onDelay:
                 _busy ||
@@ -230,14 +230,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ? null
                 : () => _temporary(
                     TemporaryAction.delay,
-                    schedule,
-                    snapshot.upcomingOccurrences[schedule.id],
+                    schedule: schedule,
+                    occurrence: snapshot.upcomingOccurrences[schedule.id],
                   ),
             exceptions: snapshot.occurrenceExceptions[schedule.id] ?? const [],
             onUndo: _busy
                 ? null
-                : (change) =>
-                      _temporary(TemporaryAction.undo, schedule, change),
+                : (change) => _temporary(
+                    TemporaryAction.undo,
+                    schedule: schedule,
+                    occurrence: change,
+                  ),
           ),
           const SizedBox(height: Space.sm),
         ],
@@ -390,7 +393,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             recoveryPause ||
                             snapshot.transitionPending
                         ? null
-                        : () => _temporary(TemporaryAction.extend),
+                        : () => _temporary(
+                            TemporaryAction.extend,
+                            maxExtension: snapshot.maxQuickExtension,
+                          ),
                     child: const Text('Extend session'),
                   ),
                   TextButton(
@@ -409,10 +415,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _temporary(
-    TemporaryAction action, [
+    TemporaryAction action, {
     Schedule? schedule,
     ScheduledOccurrence? occurrence,
-  ]) async {
+    int? maxExtension,
+  }) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
@@ -424,6 +431,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           scheduleId: schedule?.id,
           scheduleName: schedule?.name,
           occurrence: occurrence,
+          maxExtension: maxExtension,
           preview: (arguments) => ref
               .read(schedulerServiceProvider)
               .call('temporaryPreview', arguments),

@@ -45,7 +45,10 @@ internal data class SchedulePlan(
 }
 
 internal data class ScheduleOccurrence(val date: LocalDate, val start: Instant, val end: Instant) {
-    fun wire() = mapOf("date" to date.toString(), "start" to start.toEpochMilli(), "end" to end.toEpochMilli())
+    val maxDelayMinutes get() = java.time.Duration.between(start, end).minusNanos(1).toMinutes().toInt()
+
+    fun wire() = mapOf("date" to date.toString(), "start" to start.toEpochMilli(), "end" to end.toEpochMilli(),
+        "maxDelay" to maxDelayMinutes)
 }
 
 internal class SchedulePlanner(private val clock: Clock) {

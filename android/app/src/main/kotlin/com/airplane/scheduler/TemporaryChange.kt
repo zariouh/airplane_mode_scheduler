@@ -41,6 +41,10 @@ internal data class TemporaryChange(
     val adopt: Boolean = false,
 )
 
+/** A fresh duration limit can invalidate a choice without authorizing an apply. */
+internal class TemporaryDurationUnavailable(val preview: Map<String, Any?>) :
+    IllegalArgumentException(preview["validation"] as String)
+
 internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed: Boolean?,
     ready: Boolean, busy: Boolean): TemporaryChange {
     val action = args["action"] as? String
@@ -58,12 +62,11 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
             "extend" -> {
                 require(old != null) { "This Quick session has ended." }
                 require(ready) { "Finish setup to protect the new ending time." }
-                require(minutes != null && minutes in 1..MAX_QUICK_MINUTES) { "Choose 1 minute to 24 hours." }
-                val end = old.endElapsed + minutes * 60_000L
-                require(end - old.startElapsed <= MAX_QUICK_MINUTES * 60_000L) {
-                    "A Quick session can last up to 24 hours in total."
+                if (minutes == null || minutes !in 1..old.maxExtensionMinutes) {
+                    throw TemporaryDurationUnavailable(mapOf("durationLimit" to old.maxExtensionMinutes,
+                        "validation" to "A Quick session can last up to 24 hours in total."))
                 }
-                old.copy(endElapsed = end)
+                old.copy(endElapsed = old.endElapsed + minutes * 60_000L)
             }
             else -> {
                 require(old == null) { "A Quick session already exists. Use Extend session." }
@@ -90,6 +93,7 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
             "token" to token, "quickEnd" to own?.toEpochMilli(), "effectiveEnd" to effective?.toEpochMilli(),
             "adopt" to adopt, "resume" to resume, "alreadyOn" to (observed == true),
             "remaining" to remaining, "paused" to paused, "keepsManual" to (state.keepOn && observed == true),
+            "durationLimit" to if (action == "extend") old?.maxExtensionMinutes else MAX_QUICK_MINUTES,
         )
         return TemporaryChange(updated, combined, "quick $action", "Quick session", own ?: old?.end, preview, protect, resume, adopt)
     }
@@ -110,10 +114,14 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
     val replacement = when (action) {
         "skip" -> OccurrenceException(rule.id, rule.revision, date, null)
         "delay" -> {
-            require(minutes != null && minutes in occurrenceDelays) { "Choose a delay from the list." }
-            OccurrenceException(rule.id, rule.revision, date, minutes).also {
-                require(it.adjust(occurrence) != null) { "This delay would use the whole session. You can skip it instead." }
+            val limit = occurrence.maxDelayMinutes
+            if (minutes == null || minutes !in 1..limit) {
+                val reason = if (limit == 0) "This session is too short to delay."
+                    else "Choose a delay from 1 to $limit minutes."
+                throw TemporaryDurationUnavailable(occurrence.wire() + mapOf(
+                    "durationLimit" to limit, "validation" to reason))
             }
+            OccurrenceException(rule.id, rule.revision, date, minutes)
         }
         else -> null
     }
@@ -131,6 +139,7 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
     val preview = occurrence.wire() + mapOf(
         "token" to token, "adjusted" to adjusted?.toEpochMilli(), "other" to other,
         "startsNow" to startsNow, "effectiveEnd" to combined.nextOff?.toEpochMilli(), "changesActiveEnd" to protect,
+        "durationLimit" to occurrence.maxDelayMinutes, "delayMinutes" to replacement?.delay,
     )
     return TemporaryChange(updated, combined, "exception $action", rule.name, occurrence.start, preview, protect)
 }

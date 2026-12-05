@@ -21,7 +21,7 @@ void main() {
       for (final brightness in ThemeMode.values.where(
         (mode) => mode != ThemeMode.system,
       ))
-        (palette, brightness, 'quick'),
+        for (final scene in ['quick', 'delay']) (palette, brightness, scene),
     for (final scene in [
       'schedules',
       'empty',
@@ -33,7 +33,11 @@ void main() {
       'end',
       'menu',
       'skip',
-      'delay',
+      'delay-short',
+      'delay-custom',
+      'delay-overnight',
+      'delay-invalid',
+      'delay-refresh',
       'skipped',
       'delayed',
       'setup',
@@ -46,7 +50,10 @@ void main() {
     testWidgets('render ${palette.name} ${brightness.name} $scene', (
       tester,
     ) async {
-      final narrow = scene.startsWith('custom') || palette == Palette.mint;
+      final narrow =
+          scene.startsWith('custom') ||
+          scene == 'delay-custom' ||
+          palette == Palette.mint;
       tester.view.physicalSize = narrow
           ? const Size(320, 730)
           : scene == 'active'
@@ -57,6 +64,9 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = narrow ? 1.65 : 1;
       tester.platformDispatcher.alwaysUse24HourFormatTestValue =
           brightness == ThemeMode.light;
+      tester.platformDispatcher.localesTestValue = brightness == ThemeMode.light
+          ? const [Locale('en', 'GB')]
+          : const [Locale('en', 'US')];
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPadding);
@@ -64,10 +74,24 @@ void main() {
       final fixture = TemporaryFixture(
         empty: scene == 'empty',
         active: ['active', 'extend', 'end', 'paused'].contains(scene),
-        overlap: ['overlap', 'extend', 'end'].contains(scene),
+        overlap: [
+          'overlap',
+          'extend',
+          'end',
+          'delay-overnight',
+        ].contains(scene),
         setup: scene == 'setup',
         recovery: scene == 'recovery',
         paused: scene == 'paused',
+        starts: ['delay-short', 'delay-custom', 'delay-invalid'].contains(scene)
+            ? DateTime(2026, 12, 12, 16, 29)
+            : null,
+        length: switch (scene) {
+          'delay-short' || 'delay-invalid' => 30,
+          'delay-custom' => 15,
+          'delay' => 180,
+          _ => null,
+        },
         exception: switch (scene) {
           'skipped' => 'skip',
           'delayed' => 'delay',
@@ -104,7 +128,9 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
-      if (['menu', 'skip', 'delay'].contains(scene)) {
+      if (scene == 'menu' ||
+          scene == 'skip' ||
+          scene.startsWith('delay') && scene != 'delayed') {
         await openTemporaryMenu(tester);
         if (scene != 'menu') {
           await tester.tap(
@@ -115,11 +141,28 @@ void main() {
           await tester.pumpAndSettle();
         }
       }
+      if (scene == 'delay-custom' || scene == 'delay-invalid') {
+        await tester.tap(find.text('Custom delay'));
+        await tester.pumpAndSettle();
+        final minutes = find.widgetWithText(TextField, 'Minutes');
+        await tester.ensureVisible(minutes);
+        await tester.pumpAndSettle();
+        await tester.enterText(minutes, scene == 'delay-custom' ? '5' : '30');
+        await tester.pumpAndSettle();
+      }
+      if (scene == 'delay-refresh') {
+        fixture.deferPreviews = true;
+        await tester.tap(find.text('15 minutes'));
+        await tester.pumpAndSettle();
+      }
       if (scene == 'delayed' || scene == 'skipped') {
         await tester.ensureVisible(find.text('Undo'));
         await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
+      if (scene == 'quick' && brightness == ThemeMode.light) {
+        expect(find.text('22:30'), findsOneWidget);
+      }
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       await tester.runAsync(() async {
@@ -132,6 +175,10 @@ void main() {
         ).writeAsBytesSync(bytes);
         rendered.dispose();
       });
+      if (scene == 'delay-refresh') {
+        fixture.completePreview(15, action: 'delay');
+        await tester.pumpAndSettle();
+      }
     });
   }
 }

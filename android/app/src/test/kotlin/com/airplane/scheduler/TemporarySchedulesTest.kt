@@ -117,4 +117,59 @@ class TemporarySchedulesTest {
                 .change(args("delay", 15), SessionState(), false, true, false)
         }
     }
+
+    @Test fun shortOccurrenceAcceptsAnyPositiveWholeMinuteDelayThatLeavesTime() {
+        val short = timing(rules = listOf(night.copy(end = LocalTime.of(22, 30))))
+        for (minutes in listOf(5, 15, 29)) {
+            val change = short.change(args("delay", minutes), SessionState(), false, true, false)
+            assertEquals(29, change.preview["durationLimit"])
+            assertEquals(now.plusSeconds((30 + minutes) * 60L), change.plan.nextOn)
+            assertEquals(now.plusSeconds(3600), change.plan.nextSessionEnd)
+        }
+        for (minutes in listOf(-5, 0, 30, 60, 120)) {
+            val failure = assertThrows(TemporaryDurationUnavailable::class.java) {
+                short.change(args("delay", minutes), SessionState(), false, true, false)
+            }
+            assertEquals(29, failure.preview["durationLimit"])
+            assertNull(failure.preview["token"])
+        }
+    }
+
+    @Test fun delayLimitUsesRealInstantsAcrossDstAndChangesWithTheScheduleRevision() {
+        val date = LocalDate.parse("2026-03-29")
+        val at = Instant.parse("2026-03-28T23:00:00Z")
+        val berlin = ZoneId.of("Europe/Berlin")
+        val spring = night.copy(start = LocalTime.of(1, 45), end = LocalTime.of(3, 15),
+            days = setOf(DayOfWeek.SUNDAY))
+        val berlinPlanner = SchedulePlanner(Clock.fixed(at, berlin))
+        val input = args("delay", 29) + ("date" to date.toString())
+        val schedule = TemporaryPlan(listOf(spring), TemporarySchedules(), berlinPlanner, berlin, at, elapsed, 3)
+        val change = schedule.change(input, SessionState(), false, true, false)
+        assertEquals(29, change.preview["durationLimit"])
+        assertEquals(Instant.parse("2026-03-29T01:14:00Z"), change.plan.nextOn)
+        assertEquals(Instant.parse("2026-03-29T01:15:00Z"), change.plan.nextSessionEnd)
+        val changed = schedule.copy(recurring = listOf(spring.copy(revision = "edited")))
+            .change(input, SessionState(), false, true, false)
+        assertNotEquals(change.preview["token"], changed.preview["token"])
+        val utcPlanner = SchedulePlanner(Clock.fixed(at, zone))
+        val utc = schedule.copy(planner = utcPlanner, zone = zone)
+            .change(input, SessionState(), false, true, false)
+        assertEquals(89, utc.preview["durationLimit"])
+        assertNotEquals(change.preview["token"], utc.preview["token"])
+    }
+
+    @Test fun extensionLimitComesFromTheOriginalQuickStart() {
+        val almostFull = timing(rules = emptyList()).change(args("start", MAX_QUICK_MINUTES - 5),
+            SessionState(), false, true, false).data
+        val extension = timing(data = almostFull, rules = emptyList())
+        val failure = assertThrows(TemporaryDurationUnavailable::class.java) {
+            extension.change(args("extend", 15), SessionState(), true, true, false)
+        }
+        assertEquals(5, failure.preview["durationLimit"])
+        assertNull(failure.preview["token"])
+        val valid = extension.change(args("extend", 5), SessionState(), true, true, false)
+        assertEquals(now.plusSeconds(24 * 3600), valid.plan.nextOff)
+        assertEquals(almostFull.quick?.id, valid.data.quick?.id)
+        assertTrue(valid.protect)
+    }
 }

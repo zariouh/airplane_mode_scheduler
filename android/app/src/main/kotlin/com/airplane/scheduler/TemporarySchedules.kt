@@ -10,7 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val MAX_QUICK_MINUTES = 24 * 60
-internal val occurrenceDelays = setOf(15, 30, 60, 120)
 
 internal data class QuickSession(
     val id: String,
@@ -20,6 +19,7 @@ internal data class QuickSession(
     val startWall: Instant,
 ) {
     val end: Instant get() = startWall.plusMillis(endElapsed - startElapsed)
+    val maxExtensionMinutes get() = MAX_QUICK_MINUTES - ((endElapsed - startElapsed) / 60_000L).toInt()
 
     fun active(bootCount: Int, elapsed: Long) = boot == bootCount && bootCount >= 0 &&
         elapsed >= startElapsed && elapsed < endElapsed
@@ -42,7 +42,7 @@ internal data class OccurrenceException(
     val delay: Int?,
 ) {
     fun adjust(occurrence: ScheduleOccurrence): Instant? =
-        delay?.let { occurrence.start.plusSeconds(it * 60L) }?.takeIf { it < occurrence.end }
+        delay?.takeIf { it in 1..occurrence.maxDelayMinutes }?.let { occurrence.start.plusSeconds(it * 60L) }
 
     fun wire(occurrence: ScheduleOccurrence) = occurrence.wire() +
         mapOf("adjusted" to adjust(occurrence)?.toEpochMilli(), "skip" to (delay == null))
