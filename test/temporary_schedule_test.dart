@@ -6,6 +6,7 @@ import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
 import 'package:airplane_mode_scheduler/widgets/duration_choice.dart';
+import 'package:airplane_mode_scheduler/widgets/temporary_schedule_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -882,6 +883,88 @@ void main() {
         isTrue,
       );
       expect(find.byType(TextField), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Android animation frames control centering while Flutter reports the target inset',
+    (tester) async {
+      final frames = StreamController<int?>(sync: true);
+      addTearDown(frames.close);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 820);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+      final end = fixtureDay.millisecondsSinceEpoch;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<bool>(
+                context: context,
+                useSafeArea: false,
+                builder: (_) => TemporaryScheduleDialog(
+                  action: TemporaryAction.start,
+                  imeFrames: frames.stream,
+                  preview: (_) async => {
+                    'token': 'preview',
+                    'quickEnd': end,
+                    'effectiveEnd': end,
+                  },
+                  apply: (_) async => {},
+                ),
+              ),
+              child: const Text('Open dialog'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open dialog'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      await tester.tap(field('Minutes'));
+      await tester.pumpAndSettle();
+
+      frames.add(0);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      for (final inset in [0, 75, 150, 225, 300]) {
+        frames.add(inset);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getCenter(dialogSurface).dy,
+          closeTo((820 - inset) / 2, .001),
+        );
+      }
+      frames.add(null);
+      await tester.pump();
+      expect(tester.getCenter(dialogSurface).dy, 260);
+      expect(field('Minutes').hitTestable(), findsOneWidget);
+      expect(confirmation('Start session').hitTestable(), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back to presets'));
+      await tester.pump();
+      frames.add(300);
+      for (final inset in [300, 225, 150, 75, 0]) {
+        frames.add(inset);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getCenter(dialogSurface).dy,
+          closeTo((820 - inset) / 2, .001),
+        );
+        expect(find.byType(TextField), findsNWidgets(2));
+      }
+      frames.add(null);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(dialogSurface).dy, 410);
+      expect(
+        tester.widget<DurationChoice>(choice('30 minutes')).selected,
+        isTrue,
+      );
+      tester.view.resetViewInsets();
+      await tester.pump();
+      expect(tester.getCenter(dialogSurface).dy, 410);
     },
   );
 

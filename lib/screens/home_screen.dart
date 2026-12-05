@@ -426,6 +426,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       await showDialog<bool>(
         context: context,
         barrierDismissible: false,
+        useSafeArea: false,
         builder: (context) => TemporaryScheduleDialog(
           action: action,
           scheduleId: schedule?.id,

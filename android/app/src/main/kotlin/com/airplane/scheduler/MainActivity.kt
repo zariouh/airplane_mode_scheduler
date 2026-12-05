@@ -29,6 +29,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val scheduler = SchedulerRuntime.get(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        EventChannel(messenger, "com.airplane.scheduler/dialog-ime-frames")
+            .setStreamHandler(DialogImeFrames { window.decorView })
         MethodChannel(messenger, "com.airplane.scheduler/setup", StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
             try {

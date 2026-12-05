@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole, lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../design/theme.dart';
 import '../services/scheduler_service.dart';
@@ -39,6 +41,7 @@ class TemporaryScheduleDialog extends StatefulWidget {
     this.scheduleName,
     this.occurrence,
     this.maxExtension,
+    this.imeFrames,
   });
 
   final TemporaryAction action;
@@ -48,6 +51,7 @@ class TemporaryScheduleDialog extends StatefulWidget {
   final String? scheduleName;
   final ScheduledOccurrence? occurrence;
   final int? maxExtension;
+  final Stream<int?>? imeFrames;
 
   @override
   State<TemporaryScheduleDialog> createState() =>
@@ -80,6 +84,9 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   ({double start, double end})? _modeHeight;
   Size? _modeViewport;
   int _modeRevision = 0;
+  StreamSubscription<int?>? _imeSubscription;
+  int? _imeFrame;
+  bool _imeAnimating = false;
   late TemporaryAction _action = widget.action;
   late int _limit = switch (widget.action) {
     TemporaryAction.delay => widget.occurrence?.maxDelay ?? 0,
@@ -141,12 +148,31 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     if (_action.hasDuration) {
       _selected = [30, 15].where((minutes) => minutes <= _limit).firstOrNull;
       if (_selected == null && _limit > 0) _openCustom();
+      final frames =
+          widget.imeFrames ??
+          (Platform.isAndroid
+              ? const EventChannel(
+                  'com.airplane.scheduler/dialog-ime-frames',
+                ).receiveBroadcastStream().cast<int?>()
+              : null);
+      _imeSubscription = frames?.listen(
+        _onImeFrame,
+        onError: (Object _) {
+          if (!mounted) return;
+          setState(() {
+            _imeAnimating = false;
+            _imeFrame = null;
+          });
+          _syncKeyboard();
+        },
+      );
     }
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    unawaited(_imeSubscription?.cancel());
     _modeAnimation.dispose();
     _scroll.dispose();
     _hours.dispose();
@@ -157,7 +183,31 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    _syncKeyboard();
+  }
+
+  int get _flutterImeInset =>
+      (MediaQuery.viewInsetsOf(context).bottom *
+              MediaQuery.devicePixelRatioOf(context))
+          .round();
+
+  bool get _keyboardMovingOrVisible =>
+      _imeAnimating || (_imeFrame ?? _flutterImeInset) > 0;
+
+  void _onImeFrame(int? inset) {
+    if (!mounted) return;
+    setState(() {
+      _imeAnimating = inset != null;
+      if (inset != null) _imeFrame = inset;
+    });
+    _syncKeyboard();
+  }
+
+  void _syncKeyboard() {
+    // The embedding and the event channel can deliver the final inset on
+    // different frames. Keep the last inset until both sources agree.
+    if (!_imeAnimating && _imeFrame == _flutterImeInset) _imeFrame = null;
+    final keyboardVisible = _keyboardMovingOrVisible;
     if (_modeHeight != null &&
         (keyboardVisible ||
             _modeViewport != MediaQuery.sizeOf(context) ||
@@ -168,9 +218,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     }
     if (_returningToPresets && !keyboardVisible) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted ||
-            !_returningToPresets ||
-            MediaQuery.viewInsetsOf(context).bottom > 0) {
+        if (!mounted || !_returningToPresets || _keyboardMovingOrVisible) {
           return;
         }
         _returningToPresets = false;
@@ -304,7 +352,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
 
   void _backToPresets() {
     FocusScope.of(context).unfocus();
-    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+    if (_keyboardMovingOrVisible) {
       // Let the IME finish closing before switching back to the centered pane.
       setState(() => _returningToPresets = true);
       return;
@@ -848,11 +896,16 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
           MediaQuery.paddingOf(context).horizontal -
           2 * (inset + Space.section),
     );
-    return PopScope(
+    final media = MediaQuery.of(context);
+    final frame = _imeFrame;
+    final bottom = frame == null ? null : frame / media.devicePixelRatio;
+    // Use the same intermediate inset for the safe area and the dialog.
+    // Older Android versions continue to use Flutter's normal metrics.
+    final dialog = PopScope(
       canPop: !_custom,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || !_custom || _busy) return;
-        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+        if (_keyboardMovingOrVisible) {
           FocusScope.of(context).unfocus();
         } else {
           _backToPresets();
@@ -948,6 +1001,17 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
           ),
         ),
       ),
+    );
+    return MediaQuery(
+      data: bottom == null
+          ? media
+          : media.copyWith(
+              viewInsets: media.viewInsets.copyWith(bottom: bottom),
+              padding: media.padding.copyWith(
+                bottom: math.max(0.0, media.viewPadding.bottom - bottom),
+              ),
+            ),
+      child: SafeArea(child: dialog),
     );
   }
 }
