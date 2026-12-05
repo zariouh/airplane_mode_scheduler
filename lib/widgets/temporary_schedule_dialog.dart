@@ -247,6 +247,41 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     );
   }
 
+  List<Widget> _durationChoices(bool twoColumns) {
+    final presets = [
+      for (final entry in _presets.entries)
+        _choice(
+          _action == TemporaryAction.extend
+              ? 'Add ${entry.value}'
+              : entry.value,
+          entry.key,
+        ),
+    ];
+    final rows = [
+      if (twoColumns)
+        for (var index = 0; index < presets.length; index += 2)
+          Row(
+            children: [
+              Expanded(child: presets[index]),
+              const SizedBox(width: Space.sm),
+              Expanded(child: presets[index + 1]),
+            ],
+          )
+      else
+        ...presets,
+      _choice(
+        _action == TemporaryAction.delay ? 'Custom delay' : 'Custom duration',
+        null,
+      ),
+    ];
+    return [
+      for (final (index, row) in rows.indexed) ...[
+        if (index > 0) const SizedBox(height: Space.sm),
+        row,
+      ],
+    ];
+  }
+
   Widget _input(String label, TextEditingController controller) => TextField(
     controller: controller,
     enabled: !_busy,
@@ -499,9 +534,6 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     );
     final scaler = MediaQuery.textScalerOf(context);
     final twoColumns = contentWidth >= scaler.scale(232);
-    final choiceWidth = twoColumns
-        ? (contentWidth - Space.sm) / 2
-        : contentWidth;
     final sideBySideInputs = contentWidth >= scaler.scale(144);
     return AlertDialog(
       scrollable: true,
@@ -531,29 +563,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
               const SizedBox(height: Space.panel),
             ],
             if (_action.hasDuration) ...[
-              Wrap(
-                spacing: Space.sm,
-                runSpacing: Space.sm,
-                children: [
-                  for (final entry in _presets.entries)
-                    SizedBox(
-                      width: choiceWidth,
-                      child: _choice(
-                        _action == TemporaryAction.extend
-                            ? 'Add ${entry.value}'
-                            : entry.value,
-                        entry.key,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: Space.sm),
-              _choice(
-                _action == TemporaryAction.delay
-                    ? 'Custom delay'
-                    : 'Custom duration',
-                null,
-              ),
+              ..._durationChoices(twoColumns),
               if (_selected == null && _limit > 0) ...[
                 const SizedBox(height: Space.row),
                 if (sideBySideInputs)

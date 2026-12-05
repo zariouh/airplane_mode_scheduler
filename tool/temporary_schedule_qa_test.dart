@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:airplane_mode_scheduler/design/theme.dart';
+import 'package:airplane_mode_scheduler/widgets/duration_choice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,8 @@ void main() {
       'recovery',
     ])
       (Palette.violet, ThemeMode.dark, scene),
+    for (final scene in ['quick-narrow', 'delay-narrow'])
+      (Palette.mint, ThemeMode.dark, scene),
   ];
   for (final (palette, brightness, scene) in configurations) {
     testWidgets('render ${palette.name} ${brightness.name} $scene', (
@@ -53,7 +56,7 @@ void main() {
       final narrow =
           scene.startsWith('custom') ||
           scene == 'delay-custom' ||
-          palette == Palette.mint;
+          scene.endsWith('-narrow');
       tester.view.physicalSize = narrow
           ? const Size(320, 730)
           : scene == 'active'
@@ -105,7 +108,13 @@ void main() {
         appearance: (palette: palette, mode: brightness),
         captureKey: key,
       );
-      if (['quick', 'custom', 'custom-review', 'overlap'].contains(scene)) {
+      if ([
+        'quick',
+        'quick-narrow',
+        'custom',
+        'custom-review',
+        'overlap',
+      ].contains(scene)) {
         await tester.tap(find.text('Quick session'));
         await tester.pumpAndSettle();
       }
@@ -153,6 +162,20 @@ void main() {
       if (scene == 'delay-refresh') {
         fixture.deferPreviews = true;
         await tester.tap(find.text('15 minutes'));
+        await tester.pumpAndSettle();
+      }
+      if (scene.endsWith('-narrow')) {
+        final preset = find.widgetWithText(DurationChoice, '15 minutes');
+        final custom = find.widgetWithText(
+          DurationChoice,
+          scene == 'quick-narrow' ? 'Custom duration' : 'Custom delay',
+        );
+        expect(tester.getSize(preset).width, tester.getSize(custom).width);
+        await tester.ensureVisible(
+          find.text(
+            scene == 'quick-narrow' ? '10:30 PM' : 'Only this session changes.',
+          ),
+        );
         await tester.pumpAndSettle();
       }
       if (scene == 'delayed' || scene == 'skipped') {
