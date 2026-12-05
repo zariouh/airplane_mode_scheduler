@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 9a24f70a3cd42223848b6b7cbb331c5318bf041a
+  SOURCE_COMMIT: ea2faa365715f9b3600e974025d324e8ae9403a4
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   VERSION_NAME: '1.11.0'
