@@ -134,9 +134,16 @@ class TemporaryFixture extends SchedulerService {
   Map<String, Object?> _preview(Map<String, Object?> args) {
     final action = args['action'];
     final minutes = args['minutes'] as int? ?? 30;
-    final quickEnd = fixtureDay
-        .add(Duration(minutes: minutes))
-        .millisecondsSinceEpoch;
+    final activeQuick = data['quickSession'] as Map?;
+    final previousEnd = action == 'extend'
+        ? (activeQuick?['end'] as int?)
+        : null;
+    final quickEnd =
+        (previousEnd == null
+                ? fixtureDay
+                : DateTime.fromMillisecondsSinceEpoch(previousEnd))
+            .add(Duration(minutes: minutes))
+            .millisecondsSinceEpoch;
     return {
       'token': '$action:$minutes',
       if (action == 'start' || action == 'extend') ...{
@@ -425,6 +432,7 @@ void main() {
       isNull,
     );
     expect(service.changes.single.$2['minutes'], 15);
+    expect(find.text('11:00 PM'), findsOneWidget);
   });
 
   testWidgets(
