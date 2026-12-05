@@ -250,6 +250,12 @@ Future<void> openDelay(WidgetTester tester) async {
 Finder choice(String label) => find.widgetWithText(DurationChoice, label);
 Finder confirmation(String label) => find.widgetWithText(FilledButton, label);
 Finder field(String label) => find.widgetWithText(TextField, label);
+final dialogSurface = find.descendant(
+  of: find.byType(Dialog),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is Material && widget.type == MaterialType.card,
+  ),
+);
 
 void main() {
   testWidgets(
@@ -656,13 +662,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(choice('Custom duration'));
         await tester.pumpAndSettle();
-        final dialog = find.descendant(
-          of: find.byType(Dialog),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is Material && widget.type == MaterialType.card,
-          ),
-        );
-        final top = tester.getTopLeft(dialog).dy;
+        final original = tester.getRect(dialogSurface);
+        expect(original.center.dy, closeTo(viewport.height / 2, .01));
         final titleRow = find
             .ancestor(
               of: find.byTooltip('Back to presets'),
@@ -686,8 +687,9 @@ void main() {
         ]) {
           tester.view.viewInsets = FakeViewPadding(bottom: inset);
           await tester.pump(const Duration(milliseconds: 16));
-          final frame = tester.getRect(dialog);
-          expect(frame.top, closeTo(top, .01));
+          final frame = tester.getRect(dialogSurface);
+          expect(frame.center.dy, closeTo((viewport.height - inset) / 2, .01));
+          expect(frame.center.dx, original.center.dx);
           expect(frame.bottom, lessThanOrEqualTo(viewport.height - inset));
           expect(
             tester.widget<TextField>(field('Hours')).focusNode!.hasFocus,
@@ -695,9 +697,11 @@ void main() {
           );
           expect(tester.takeException(), isNull);
         }
+        expect(tester.getRect(dialogSurface), original);
         tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
         await tester.pumpAndSettle();
         final action = confirmation('Start session');
+        final date = find.text('Sat, Dec 12');
         await tester.ensureVisible(action);
         await tester.pumpAndSettle();
         expect(action.hitTestable(), findsOneWidget);
@@ -705,13 +709,152 @@ void main() {
           tester.getBottomLeft(action).dy,
           lessThan(viewport.height - keyboard),
         );
+        await tester.ensureVisible(date);
+        await tester.pumpAndSettle();
+        expect(date.hitTestable(), findsOneWidget);
         expect(
-          tester.getBottomLeft(find.text('Sat, Dec 12')).dy,
+          tester.getBottomLeft(date).dy,
           lessThan(tester.getTopLeft(action).dy),
         );
       },
     );
   }
+
+  for (final (action, customChoice, title) in [
+    ('Quick session', 'Custom duration', 'Custom duration'),
+    ('Extend session', 'Custom duration', 'Custom extension'),
+    ('Delay next start', 'Custom delay', 'Custom delay'),
+  ]) {
+    testWidgets('$action changes height on one centered dialog surface', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 850);
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      final service = TemporaryFixture(active: action == 'Extend session');
+      await mountTemporary(tester, service);
+      if (action == 'Delay next start') {
+        await openDelay(tester);
+      } else {
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+      final surface = tester.element(dialogSurface);
+      final route = ModalRoute.of(surface);
+      final original = tester.getRect(dialogSurface);
+      expect(original.center, const Offset(195, 429));
+      await tester.tap(choice(customChoice));
+      await tester.pump();
+      expect(find.text(title), findsOneWidget);
+      expect(find.byType(DurationChoice), findsNothing);
+      expect(tester.getRect(dialogSurface), original);
+      final frames = <Rect>[];
+      for (var index = 0; index < 12; index++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.element(dialogSurface), same(surface));
+        expect(ModalRoute.of(surface), same(route));
+        expect(tester.takeException(), isNull);
+        frames.add(tester.getRect(dialogSurface));
+      }
+      final custom = frames.last;
+      expect(custom.height, lessThan(original.height));
+      expect(
+        frames.any(
+          (bounds) =>
+              bounds.height > custom.height && bounds.height < original.height,
+        ),
+        isTrue,
+      );
+      for (final frame in frames) {
+        expect(frame.center.dy, closeTo(original.center.dy, .001));
+        expect(frame.center.dx, original.center.dx);
+        expect(frame.width, original.width);
+      }
+      for (var index = 1; index < frames.length; index++) {
+        expect(
+          frames[index].height,
+          lessThanOrEqualTo(frames[index - 1].height),
+        );
+      }
+      await tester.tap(find.byTooltip('Back to presets'));
+      await tester.pump();
+      expect(
+        tester.getSize(dialogSurface).height,
+        closeTo(custom.height, .001),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 65));
+      final expanding = tester.getRect(dialogSurface);
+      expect(
+        expanding.height,
+        inExclusiveRange(custom.height, original.height),
+      );
+      expect(expanding.center.dy, closeTo(original.center.dy, .001));
+      expect(expanding.center.dx, original.center.dx);
+      expect(tester.element(dialogSurface), same(surface));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(dialogSurface), original);
+      expect(
+        service.changes.every((entry) => entry.$1 == 'temporaryPreview'),
+        isTrue,
+      );
+    });
+  }
+
+  testWidgets(
+    'rapidly reversing the mode transition starts at the currently displayed bounds',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 850);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await mountTemporary(tester, TemporaryFixture());
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      final preset = tester.getRect(dialogSurface);
+      await tester.tap(choice('Custom duration'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 48));
+      final intermediate = tester.getRect(dialogSurface);
+      expect(intermediate.height, lessThan(preset.height));
+      await tester.tap(find.byTooltip('Back to presets'));
+      await tester.pump();
+      expect(
+        tester.getSize(dialogSurface).height,
+        closeTo(intermediate.height, .001),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(dialogSurface), preset);
+      expect(
+        tester.widget<DurationChoice>(choice('30 minutes')).selected,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('reduced motion switches panes immediately', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await mountTemporary(tester, TemporaryFixture());
+    await tester.tap(find.text('Quick session'));
+    await tester.pumpAndSettle();
+    final preset = tester.getRect(dialogSurface);
+    await tester.tap(choice('Custom duration'));
+    await tester.pump();
+    final custom = tester.getRect(dialogSurface);
+    expect(custom.height, lessThan(preset.height));
+    expect(custom.center, preset.center);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getRect(dialogSurface), custom);
+    await tester.tap(find.byTooltip('Back to presets'));
+    await tester.pump();
+    expect(tester.getRect(dialogSurface), preset);
+  });
 
   testWidgets(
     'the custom back arrow waits for the closing inset to reach zero',
@@ -751,12 +894,7 @@ void main() {
       await tester.pumpAndSettle();
       service.completePreview(30);
       await tester.pumpAndSettle();
-      final dialog = find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.type == MaterialType.card,
-        ),
-      );
+      final dialog = dialogSurface;
       final button = confirmation('Start session');
       final before = (tester.getRect(dialog), tester.getRect(button));
       for (final label in ['15 minutes', '1 hour']) {
@@ -822,7 +960,7 @@ void main() {
       service.completePreview(15);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
     },
   );
 

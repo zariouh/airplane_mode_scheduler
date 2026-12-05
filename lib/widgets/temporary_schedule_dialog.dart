@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show SemanticsRole, lerpDouble;
 
 import 'package:flutter/material.dart';
 
@@ -53,7 +54,8 @@ class TemporaryScheduleDialog extends StatefulWidget {
       _TemporaryScheduleDialogState();
 }
 
-class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
+class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
+    with SingleTickerProviderStateMixin {
   static const _presets = {
     15: '15 minutes',
     30: '30 minutes',
@@ -62,6 +64,22 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   };
   final _hours = TextEditingController();
   final _minutes = TextEditingController();
+  final _scroll = ScrollController();
+  final _surface = GlobalKey();
+  final _content = GlobalKey();
+  final _footer = GlobalKey();
+  late final _modeAnimation =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 180),
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          setState(() => _modeHeight = null);
+        }
+      });
+  ({double start, double end})? _modeHeight;
+  Size? _modeViewport;
+  int _modeRevision = 0;
   late TemporaryAction _action = widget.action;
   late int _limit = switch (widget.action) {
     TemporaryAction.delay => widget.occurrence?.maxDelay ?? 0,
@@ -129,6 +147,8 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
 
   @override
   void dispose() {
+    _modeAnimation.dispose();
+    _scroll.dispose();
     _hours.dispose();
     _minutes.dispose();
     super.dispose();
@@ -138,9 +158,24 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_modeHeight != null &&
+        (keyboardVisible ||
+            _modeViewport != MediaQuery.sizeOf(context) ||
+            MediaQuery.disableAnimationsOf(context))) {
+      _modeRevision++;
+      _modeAnimation.stop();
+      _modeHeight = null;
+    }
     if (_returningToPresets && !keyboardVisible) {
-      _returningToPresets = false;
-      _showPresets();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !_returningToPresets ||
+            MediaQuery.viewInsetsOf(context).bottom > 0) {
+          return;
+        }
+        _returningToPresets = false;
+        _showPresets();
+      });
     }
   }
 
@@ -278,14 +313,40 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   }
 
   void _showPresets() {
-    setState(() => _custom = false);
+    _changeMode(() => _custom = false);
+  }
+
+  void _changeMode(VoidCallback change) {
+    final revision = ++_modeRevision;
+    final start = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : _surface.currentContext?.size?.height;
+    _modeViewport = MediaQuery.sizeOf(context);
+    _modeAnimation.stop();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      change();
+      _modeHeight = start == null ? null : (start: start, end: start);
+    });
     unawaited(_load());
+    if (start == null) return;
+    // Measure the incoming pane in the real scroll view. Only switching modes
+    // animates the viewport. IME frames and preview updates use normal layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _modeRevision) return;
+      final size = _content.currentContext?.size?.height;
+      final footer = _footer.currentContext?.size?.height;
+      final surface = _surface.currentContext?.findRenderObject() as RenderBox?;
+      if (size == null || footer == null || surface == null) return;
+      final end = math.min(size + footer, surface.constraints.maxHeight);
+      setState(() => _modeHeight = (start: start, end: end));
+      _modeAnimation.forward(from: 0);
+    });
   }
 
   void _choose(int? value) {
     if (value == null) {
-      setState(_openCustom);
-      unawaited(_load());
+      _changeMode(_openCustom);
       return;
     }
     if (value == _selected) {
@@ -653,30 +714,11 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     Text(MaterialLocalizations.of(context).formatFullDate(start)),
   ];
 
-  Widget _customDialog(double contentWidth, DateTime? start) {
+  Widget _customPane(double contentWidth, DateTime? start) {
     final theme = Theme.of(context);
-    final screenHeight = MediaQuery.sizeOf(context).height;
     final sideBySide =
         contentWidth >= MediaQuery.textScalerOf(context).scale(144);
-    final top = screenHeight < 480
-        ? Space.row
-        : math.min(screenHeight / 12, 3 * Space.section);
-    final footer = Padding(
-      padding: const EdgeInsets.fromLTRB(
-        Space.panel,
-        Space.sm,
-        Space.section,
-        Space.panel,
-      ),
-      child: OverflowBar(
-        spacing: Space.sm,
-        overflowSpacing: Space.xs,
-        alignment: MainAxisAlignment.end,
-        overflowAlignment: OverflowBarAlignment.end,
-        children: _actions(),
-      ),
-    );
-    final body = Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -738,41 +780,58 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
         ),
       ],
     );
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop || _busy) return;
-        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
-          FocusScope.of(context).unfocus();
-        } else {
-          _backToPresets();
-        }
-      },
-      child: Dialog(
-        alignment: Alignment.topCenter,
-        // Android already interpolates the IME insets. Apply those frames
-        // directly and keep the top anchor independent of the keyboard.
-        insetAnimationDuration: Duration.zero,
-        insetPadding: EdgeInsets.fromLTRB(
-          Space.section,
-          top,
-          Space.section,
-          Space.row,
-        ),
-        constraints: BoxConstraints.tightFor(
-          width: contentWidth + 2 * Space.section,
-        ),
-        clipBehavior: Clip.antiAlias,
-        // One scroll surface keeps the fields mounted through each inset
-        // frame. The footer follows the content in short viewports.
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [body, footer],
+  }
+
+  Widget _presetPane(double contentWidth, DateTime? start) {
+    final theme = Theme.of(context);
+    final twoColumns =
+        contentWidth >= MediaQuery.textScalerOf(context).scale(232);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.section,
+            Space.section,
+            Space.section,
+            0,
+          ),
+          child: Semantics(
+            header: true,
+            namesRoute: true,
+            child: Text(
+              _action.heading,
+              style:
+                  theme.dialogTheme.titleTextStyle ??
+                  theme.textTheme.headlineSmall,
+            ),
           ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            Space.section,
+            Space.panel,
+            Space.section,
+            Space.panel,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (start != null) ...[
+                ..._scheduleDate(start),
+                const SizedBox(height: Space.panel),
+              ],
+              if (_action.hasDuration) ...[
+                ..._durationChoices(twoColumns),
+                const SizedBox(height: Space.panel),
+                if (_limit > 0) _choicePreview(contentWidth),
+              ] else
+                ..._details(),
+              ..._problemDetails(),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -789,43 +848,106 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           MediaQuery.paddingOf(context).horizontal -
           2 * (inset + Space.section),
     );
-    if (_custom) return _customDialog(contentWidth, start);
-    final twoColumns =
-        contentWidth >= MediaQuery.textScalerOf(context).scale(232);
-    return AlertDialog(
-      scrollable: true,
-      constraints: BoxConstraints.tightFor(
-        width: contentWidth + 2 * Space.section,
-      ),
-      insetPadding: const EdgeInsets.all(inset),
-      contentPadding: const EdgeInsets.fromLTRB(
-        Space.section,
-        Space.panel,
-        Space.section,
-        Space.panel,
-      ),
-      title: Text(_action.heading),
-      content: SizedBox(
-        width: contentWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (start != null) ...[
-              ..._scheduleDate(start),
-              const SizedBox(height: Space.panel),
-            ],
-            if (_action.hasDuration) ...[
-              ..._durationChoices(twoColumns),
-              const SizedBox(height: Space.panel),
-              if (_limit > 0) _choicePreview(contentWidth),
-            ] else
-              ..._details(),
-            ..._problemDetails(),
-          ],
+    return PopScope(
+      canPop: !_custom,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || !_custom || _busy) return;
+        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+          FocusScope.of(context).unfocus();
+        } else {
+          _backToPresets();
+        }
+      },
+      child: Dialog(
+        alignment: Alignment.center,
+        // Follow Android's inset frames directly. The height tween is reserved
+        // for switching panes and never runs alongside the keyboard.
+        insetAnimationDuration: Duration.zero,
+        insetPadding: const EdgeInsets.all(inset),
+        constraints: BoxConstraints.tightFor(
+          width: contentWidth + 2 * Space.section,
+        ),
+        clipBehavior: Clip.antiAlias,
+        semanticsRole: SemanticsRole.alertDialog,
+        child: Semantics(
+          identifier: 'temporary-schedule-dialog',
+          container: true,
+          explicitChildNodes: true,
+          child: AnimatedBuilder(
+            animation: _modeAnimation,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compactViewport =
+                    constraints.maxHeight <
+                    MediaQuery.textScalerOf(context).scale(175);
+                final actions = Padding(
+                  key: _footer,
+                  padding: _custom
+                      ? const EdgeInsets.fromLTRB(
+                          Space.panel,
+                          Space.sm,
+                          Space.section,
+                          Space.panel,
+                        )
+                      : const EdgeInsets.fromLTRB(
+                          Space.section,
+                          0,
+                          Space.section,
+                          Space.section,
+                        ),
+                  child: OverflowBar(
+                    spacing: Space.sm,
+                    overflowSpacing: Space.xs,
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    children: _actions(),
+                  ),
+                );
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: SingleChildScrollView(
+                        controller: _scroll,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              key: _content,
+                              child: _custom
+                                  ? _customPane(contentWidth, start)
+                                  : _presetPane(contentWidth, start),
+                            ),
+                            if (compactViewport) actions,
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (!compactViewport) actions,
+                  ],
+                );
+              },
+            ),
+            builder: (context, child) {
+              final height = _modeHeight;
+              return SizedBox(
+                key: _surface,
+                height: height == null
+                    ? null
+                    : lerpDouble(
+                        height.start,
+                        height.end,
+                        Curves.easeOutCubic.transform(_modeAnimation.value),
+                      ),
+                child: child,
+              );
+            },
+          ),
         ),
       ),
-      actions: _actions(),
     );
   }
 }

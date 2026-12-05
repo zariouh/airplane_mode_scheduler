@@ -33,6 +33,8 @@ void main() {
       'custom-empty',
       'custom-invalid',
       'custom-extend',
+      'transition-in',
+      'transition-out',
       'overlap',
       'active',
       'extend',
@@ -124,9 +126,21 @@ void main() {
         captureKey: key,
       );
       if (['quick', 'quick-narrow', 'overlap'].contains(scene) ||
+          scene.startsWith('transition-') ||
           scene.startsWith('custom') && scene != 'custom-extend') {
         await tester.tap(find.text('Quick session'));
         await tester.pumpAndSettle();
+      }
+      if (scene.startsWith('transition-')) {
+        await tester.tap(find.text('Custom duration'));
+        await tester.pump();
+        if (scene == 'transition-out') {
+          await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Back to presets'));
+          await tester.pump();
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 70));
       }
       if (scene.startsWith('custom') && scene != 'custom-extend') {
         await tester.tap(find.text('Custom duration'));
@@ -141,7 +155,7 @@ void main() {
           tester.view.viewInsets = const FakeViewPadding(bottom: 235);
           addTearDown(tester.view.resetViewInsets);
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Start session'));
+          await tester.ensureVisible(find.text('Sat, Dec 12'));
         }
         await tester.pumpAndSettle();
       }
@@ -181,7 +195,7 @@ void main() {
           tester.view.viewInsets = const FakeViewPadding(bottom: 265);
           addTearDown(tester.view.resetViewInsets);
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Delay start'));
+          await tester.ensureVisible(find.text('Only this session changes.'));
         } else {
           await tester.testTextInput.receiveAction(TextInputAction.done);
         }

@@ -141,7 +141,7 @@ jobs:
           }
           GRADLE
 
-      - name: Exercise session monitoring on disposable API 35 and 36 emulators
+      - name: Exercise session monitoring and record the dialog on the API 35 emulator
         run: |
           # The build uses the pinned SDK installed above. Free the unused base-image
           # SDK on this ephemeral runner for the emulator's system and userdata images.
@@ -149,6 +149,20 @@ jobs:
           if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
           sudo apt-get -o Acquire::Retries=3 update
           bash tool/test_session_emulator.sh
+
+      - name: Stage Android dialog recording for visual review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-dialog-recording
+          path: |
+            ${{ runner.temp }}/draft-assets/${{ env.IME_EVIDENCE }}.mp4
+            ${{ runner.temp }}/draft-assets/${{ env.IME_EVIDENCE }}.png
+            ${{ runner.temp }}/custom-duration-ime.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Exercise session monitoring on the API 36 emulator
+        run: |
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
           prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
@@ -211,6 +225,9 @@ jobs:
           files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
           if [[ -n "${IME_EVIDENCE:-}" ]]; then
             files+=("$IME_EVIDENCE.png")
+            if [[ -s "$IME_EVIDENCE.mp4" ]]; then
+              files+=("$IME_EVIDENCE.mp4")
+            fi
           fi
           if [[ "${EVIDENCE_ONLY:-false}" != true ]]; then
             python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
@@ -221,6 +238,7 @@ jobs:
             type=text/plain
             [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
             [[ "$file" != *.png ]] || type=image/png
+            [[ "$file" != *.mp4 ]] || type=video/mp4
             name=$(jq -rn --arg name "$file" '$name | @uri')
             gh api --method POST -H "Content-Type: $type" --input "$file" "$upload?name=$name" \
               --jq '{name,state,size,digest}'

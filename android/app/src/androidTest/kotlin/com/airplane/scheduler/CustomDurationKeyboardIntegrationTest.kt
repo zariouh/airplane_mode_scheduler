@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CustomDurationKeyboardIntegrationTest {
-    @Test fun realKeyboardOpensClosesAndLeavesTheDraftInTheSameDialog() {
+    @Test fun presetAndCustomPanesStayCenteredAroundTheRealKeyboard() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("customKeyboardFixture") == "true")
         require(Build.HARDWARE in setOf("ranchu", "goldfish") && Build.VERSION.SDK_INT >= 30)
         val instrument = InstrumentationRegistry.getInstrumentation()
@@ -36,7 +36,8 @@ class CustomDurationKeyboardIntegrationTest {
             .bufferedReader().use { it.readText() }
         shell("cmd connectivity airplane-mode disable")
         ui.serviceInfo = ui.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
         val activity = instrument.startActivitySync(
             Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -71,11 +72,29 @@ class CustomDurationKeyboardIntegrationTest {
             shell("input tap ${rect.centerX()} ${rect.centerY()}")
         }
         fun fields() = appNodes().filter { it.isEditable && it.isVisibleToUser }.sortedBy { bounds(it).left }
+        fun dialogBounds() = bounds(await("temporary scheduling dialog surface") {
+            appNodes().firstOrNull {
+                it.viewIdResourceName?.substringAfterLast('/') == "temporary-schedule-dialog" && it.isVisibleToUser
+            }
+        })
         val decor = activity.window.decorView
         fun visibleIme(): Boolean {
             var visible = false
             instrument.runOnMainSync { visible = decor.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }
             return visible
+        }
+        fun keyboardTop(): Int {
+            var top = 0
+            instrument.runOnMainSync {
+                top = activity.windowManager.currentWindowMetrics.bounds.bottom -
+                    (decor.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0)
+            }
+            return top
+        }
+        fun sameCenter(first: Rect, second: Rect) {
+            assertEquals("Dialog width", first.width(), second.width())
+            assertEquals("Dialog horizontal center", first.centerX(), second.centerX())
+            assertTrue("Dialog centers differ: $first, $second", abs(first.centerY() - second.centerY()) <= 3)
         }
         val samples = mutableListOf<Pair<Long, Int>>()
         val started = SystemClock.uptimeMillis()
@@ -87,10 +106,16 @@ class CustomDurationKeyboardIntegrationTest {
         instrument.runOnMainSync { decor.viewTreeObserver.addOnPreDrawListener(listener) }
         try {
             tap(await("Quick session") { labelled("Quick session") })
-            tap(await("Custom duration choice") { labelled("Custom duration") })
+            val customChoice = await("Custom duration choice") { labelled("Custom duration") }
+            ui.waitForIdle(150, 4000)
+            val presets = dialogBounds()
+            tap(customChoice)
             val initialFields = await("Hours and Minutes") { fields().takeIf { it.size == 2 } }
+            ui.waitForIdle(150, 4000)
+            val custom = dialogBounds()
+            sameCenter(presets, custom)
+            assertTrue("Custom pane should be shorter: $presets, $custom", custom.height() < presets.height())
             assertEquals(listOf("0", "30"), initialFields.map { it.text.toString() })
-            val before = bounds(initialFields.last())
             tap(initialFields.last())
             await("visible Android IME") { true.takeIf { visibleIme() } }
             ui.waitForIdle(120, 4000)
@@ -98,7 +123,12 @@ class CustomDurationKeyboardIntegrationTest {
                 fields().firstOrNull { it.isFocused }
             }
             val open = bounds(focused)
-            assertTrue("Minutes moved from $before to $open", abs(before.top - open.top) <= 3)
+            val keyboard = dialogBounds()
+            assertTrue("Dialog should move into the available viewport: $custom, $keyboard", keyboard.centerY() < custom.centerY())
+            assertEquals(custom.centerX(), keyboard.centerX())
+            assertEquals(custom.width(), keyboard.width())
+            assertTrue("Dialog and focused field must fit above the IME", keyboard.bottom <= keyboardTop() && keyboard.contains(open))
+            assertTrue(keyboard.contains(bounds(await("visible Start session") { labelled("Start session") })))
             val image = checkNotNull(ui.takeScreenshot())
             File(context.getExternalFilesDir(null), "custom-duration-ime.png").outputStream().use {
                 assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
@@ -111,9 +141,16 @@ class CustomDurationKeyboardIntegrationTest {
                 fields().takeIf { it.size == 2 }
             }
             assertEquals(listOf("0", "30"), closed.map { it.text.toString() })
-            assertTrue(abs(before.top - bounds(closed.last()).top) <= 3)
+            val restored = dialogBounds()
+            sameCenter(custom, restored)
+            tap(closed.last())
+            await("reopened Android IME") { true.takeIf { visibleIme() } }
+            ui.waitForIdle(120, 4000)
             tap(await("Back to presets") { labelled("Back to presets") })
+            await("IME closed by the dialog back arrow") { true.takeIf { !visibleIme() } }
             await("restored presets") { labelled("15 minutes") }
+            ui.waitForIdle(150, 4000)
+            sameCenter(presets, dialogBounds())
             assertTrue(fields().isEmpty())
             tap(await("Cancel") { labelled("Cancel") })
             await("Schedules") { labelled("Schedules") }
@@ -121,9 +158,10 @@ class CustomDurationKeyboardIntegrationTest {
             instrument.runOnMainSync { decor.viewTreeObserver.removeOnPreDrawListener(listener) }
             File(context.getExternalFilesDir(null), "custom-duration-ime.txt").writeText(
                 "Real Android IME on API ${Build.VERSION.SDK_INT}\n" +
-                    "Minutes field top (pixels) before/open/closed: ${before.top}/${open.top}/${bounds(closed.last()).top}\n" +
+                    "Dialog bounds (pixels), presets/custom/IME/closed: $presets / $custom / $keyboard / $restored\n" +
+                    "Focused Minutes bounds with IME: $open\n" +
                     samples.joinToString(prefix = "IME inset frames (uptime ms, px): ", separator = ", ") { "${it.first}:${it.second}" } +
-                    "\nBack restored presets. Cancel created no Quick session.\n",
+                    "\nBack closed the IME and restored presets. Cancel created no Quick session.\n",
             )
         } finally {
             instrument.runOnMainSync {

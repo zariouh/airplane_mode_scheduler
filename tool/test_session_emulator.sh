@@ -104,8 +104,17 @@ fi
 prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 ime_prefix="Custom-duration-keyboard-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 "$adb" shell settings put secure show_ime_with_hard_keyboard 1
+"$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 50 \
+    /sdcard/custom-duration-transition.mp4 &
+recording=$!
 run_tests custom-duration-keyboard.txt -e customKeyboardFixture true \
     -e class com.airplane.scheduler.CustomDurationKeyboardIntegrationTest
+"$adb" shell pkill -INT -x screenrecord || true
+# Stopping the recorder can return SIGINT after it finishes writing the MP4.
+wait "$recording" || true
+if ! "$adb" pull /sdcard/custom-duration-transition.mp4 "$output/$ime_prefix.mp4"; then
+    printf 'The emulator recorder did not produce an MP4. The keyboard test and screenshot still ran.\n'
+fi
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.png "$output/$ime_prefix.png"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.txt "$RUNNER_TEMP/custom-duration-ime.txt"
 cat "$RUNNER_TEMP/custom-duration-ime.txt"
