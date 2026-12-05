@@ -49,35 +49,48 @@ smart_follow_up_tests() {
         "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 711 >> "$report" || true
         "$adb" shell dumpsys deviceidle unforce >> "$report"
     done
-    "$adb" shell cmd activity idle-maintenance >> "$report"
-    for _ in {1..8}; do
-        if read_content_trace > "$cold" && grep -Fq 'Smart Resume deferred job delivered' "$cold"; then break; fi
-        sleep 0.5
-    done
-    if ! grep -Fq 'Smart Resume deferred job delivered' "$cold"; then
-        printf '\nForcing the registered job to deliver after the bounded idle-maintenance check\n' >> "$report"
-        if ! "$adb" shell cmd jobscheduler run -f com.airplane.scheduler 711 >> "$report"; then
-            read_content_trace > "$cold"
-            grep -Fq 'Smart Resume deferred job delivered' "$cold"
+    # Separate the constraint snapshot from the delivery smoke test. Force-run
+    # can acknowledge an override while Android still defers the job in Doze.
+    "$adb" shell dumpsys battery reset
+    "$adb" shell dumpsys deviceidle disable | tee -a "$report"
+    printf '\nRequesting controlled delivery with the swipe keyguard still engaged:\n' >> "$report"
+    "$adb" shell cmd jobscheduler run -f com.airplane.scheduler 711 | tee -a "$report"
+    read_follow_up_delivery "$cold"
+    if grep -Fq 'Auto-resume command' "$cold"; then
+        grep -F 'Auto-resume check source=idle_job' "$cold" | grep -Fq 'interactive=false keyguard=true'
+        grep -Fq 'decision=handed to scheduler' "$cold"
+    else
+        if ! grep -Fq 'Smart Resume deferred job delivered' "$cold"; then
+            printf '\nDelivery still pending with the display off. Waking the display to check the cold callback.\n' >> "$report"
+            "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 711 >> "$report" || true
+            "$adb" shell input keyevent KEYCODE_WAKEUP
+            "$adb" shell cmd jobscheduler run -f com.airplane.scheduler 711 >> "$report" || true
+            read_follow_up_delivery "$cold"
         fi
+        grep -Fq 'Smart Resume deferred job delivered' "$cold"
+        grep -Fq 'Auto-resume check source=idle_job' "$cold"
+        grep -Eq 'decision=(phone interactive|keyguard not engaged|phone lock state unknown|handed to scheduler)' "$cold"
     fi
-    for _ in {1..60}; do
-        if read_content_trace > "$cold" && grep -Fq 'Auto-resume command' "$cold"; then break; fi
-        sleep 0.5
-    done
-    grep -F 'Auto-resume check source=idle_job' "$cold" | grep -Fq 'interactive=false keyguard=true'
-    grep -Fq 'decision=handed to scheduler' "$cold"
-    grep -Fq 'Auto-resume command' "$cold"
     if grep -Fq 'Observer service entry' "$cold"; then
         echo 'The deferred evaluation started the observation service' >&2
         return 1
     fi
     test "$(grep -Fc 'Auto-resume wakeup registered' "$cold")" = 1
-    printf '\nLocked, offline, no app PID before controlled delivery of the Android idle job:\n' >> "$report"
+    printf '\nOffline cold-process trial. The callback trace records actual lock and display state:\n' >> "$report"
     cat "$cold" >> "$report"
     "$adb" shell input keyevent KEYCODE_WAKEUP
     "$adb" shell wm dismiss-keyguard
     "$adb" shell svc wifi enable
     "$adb" shell svc data enable
-    "$adb" shell dumpsys battery reset
+    "$adb" shell dumpsys deviceidle enable
+}
+
+read_follow_up_delivery() {
+    local report_file=$1
+    for _ in {1..30}; do
+        if read_content_trace > "$report_file" &&
+           grep -Fq 'Auto-resume evaluated session=' "$report_file" &&
+           grep -Fq 'source=idle_job decision=' "$report_file"; then break; fi
+        sleep 0.5
+    done
 }

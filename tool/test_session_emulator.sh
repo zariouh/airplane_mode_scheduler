@@ -40,6 +40,10 @@ cleanup() {
             python3 -c 'import sys, xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext(".//string[@name=\"boundedDiagnosticTrace\"]", ""))' || true
         "$adb" shell am get-standby-bucket com.airplane.scheduler || true
         "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 || true
+        "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 711 || true
+        if [[ -f "$RUNNER_TEMP/hybrid-evidence-$api.txt" ]]; then
+            tail -45 "$RUNNER_TEMP/hybrid-evidence-$api.txt"
+        fi
         "$adb" shell dumpsys jobscheduler com.airplane.scheduler | awk '/\/.*#710/ {remaining=48} remaining > 0 {print; remaining--}' | tail -100 || true
         df -h "$ANDROID_AVD_HOME"
     fi
