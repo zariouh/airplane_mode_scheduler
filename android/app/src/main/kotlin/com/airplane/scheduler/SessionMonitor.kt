@@ -68,23 +68,28 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun changePolicy(next: ResumePolicy, minutes: Int) {
         if (next == policy() && minutes == delay()) return
         val reason = if (next != policy()) "Resume policy changed" else "minimum Resume delay changed"
-        check(prefs.edit().putString("interruptionPolicy", next.wire).putInt("interruptionDelay", minutes).commit())
-        cancelResume(reason)
+        val w = window
+        val edit = prefs.edit().putString("interruptionPolicy", next.wire).putInt("interruptionDelay", minutes)
+        if (w?.resumeRequest != null) log("Auto-resume cancelled reason=$reason session=${w.id}")
+        save(w?.copy(resumeRequest = null), edit)
+        scheduleResume()
     }
 
     fun changeFollowUp(next: SmartFollowUp) {
         if (next == followUp()) return
-        check(prefs.edit().putString("smartResumeFollowUp", next.wire).commit())
         val w = window
         val request = w?.resumeRequest?.takeIf { it.policy == ResumePolicy.SMART }
-        if (w != null && request != null) {
-            val updated = when {
+        val updated = w?.let {
+            val adjusted = when {
+                request == null -> w.resumeRequest
                 next == SmartFollowUp.STANDARD -> request.standard()
                 request.evaluations == 0 -> request.copy(followUp = next)
                 else -> request // Keep any Standard follow-up already underway.
             }
-            save(w.copy(resumeRequest = updated))
+            w.copy(resumeRequest = adjusted)
         }
+        // Store the preference and invalidate its old generation in one transaction.
+        save(updated, prefs.edit().putString("smartResumeFollowUp", next.wire))
         log("Smart Resume follow-up selected=${next.wire} effective=${effectiveFollowUp()} session=${w?.id}")
     }
 
@@ -260,8 +265,11 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         SystemClock.elapsedRealtime() < it.cutoff && System.currentTimeMillis() < it.end &&
         it.interruption == null && it.eligible && monitoring() } == true
 
-    private fun save(value: ObservationWindow?) {
-        if (value == window) return
+    private fun save(value: ObservationWindow?, edit: SharedPreferences.Editor? = null) {
+        if (value == window) {
+            if (edit != null) check(edit.commit())
+            return
+        }
         val json = value?.let { w -> JSONObject().put("id", w.id).put("at", w.confirmedAt)
             .put("boot", w.boot).put("cutoff", w.cutoff).put("periodic", w.periodic)
             .put("next", w.nextCheck).put("end", w.end).put("members", JSONArray(w.members.toList()))
@@ -270,7 +278,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             .put("resumeRequest", w.resumeRequest?.encode()).put("autoAttempted", w.autoAttempted)
             .put("stayPaused", w.stayPaused).put("eligible", w.eligible)
             .put("contentArmed", w.contentArmed).put("contentFailure", w.contentFailure) }
-        check(prefs.edit().putString(KEY, json?.toString()).commit())
+        check((edit ?: prefs.edit()).putString(KEY, json?.toString()).commit())
         window = value
     }
 
