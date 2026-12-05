@@ -196,16 +196,22 @@ internal class AirplaneModeManager(private val context: Context) {
             null -> return Operation(Outcome.UNSUPPORTED, "This device has no supported bounded root transport", observe())
         }
         val readStart = SystemClock.elapsedRealtime()
-        trace("readback start")
+        val readUptime = SystemClock.uptimeMillis()
+        fun readTiming(): String {
+            val elapsed = SystemClock.elapsedRealtime() - readStart
+            val awake = SystemClock.uptimeMillis() - readUptime
+            return "elapsedMs=$elapsed uptimeMs=$awake elapsedMinusUptimeMs=${(elapsed - awake).coerceAtLeast(0)}"
+        }
+        trace("readback start elapsed=$readStart uptime=$readUptime")
         val samples = mutableListOf(observe())
-        trace("readback sample=${samples.last()}")
+        trace("readback sample=${samples.last()} ${readTiming()}")
         while (notifyOk && samples.size < 5 && !(samples.size >= 2 && samples.takeLast(2).all { it == enable })) {
             Thread.sleep(150)
             samples.add(observe())
-            trace("readback sample=${samples.last()}")
+            trace("readback sample=${samples.last()} ${readTiming()}")
         }
         val confirmed = samples.size >= 2 && samples.takeLast(2).all { it == enable }
-        trace("readback finish durationMs=${SystemClock.elapsedRealtime() - readStart} confirmed=$confirmed radios=unverified")
+        trace("readback finish durationMs=${SystemClock.elapsedRealtime() - readStart} ${readTiming()} confirmed=$confirmed radios=unverified")
         val result = verifyToggle(enable, write.isSuccess, notifyOk, samples.last())
         return if (result.outcome == Outcome.SUCCESS && !confirmed) {
             Operation(Outcome.PARTIAL, "The Android setting did not settle", samples.last())
