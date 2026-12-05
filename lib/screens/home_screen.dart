@@ -458,7 +458,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         end != null &&
         end.isAfter(now) &&
         until.isAfter(now) &&
-        snapshot.statuses.containsValue('active') &&
+        (snapshot.statuses.containsValue('active') ||
+            snapshot.quickEnd != null && snapshot.restorationOwned) &&
         snapshot.statuses.values.every(
           (status) =>
               status == 'active' || status == 'armed' || status == 'inactive',

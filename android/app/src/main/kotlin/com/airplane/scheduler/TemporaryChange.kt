@@ -119,7 +119,7 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
     }
     val updated = temporary.copy(exceptions = temporary.exceptions - listOfNotNull(existing).toSet() + listOfNotNull(replacement))
     val combined = plan(updated)
-    val startsNow = action == "undo" && combined.active.isNotEmpty() && previous.active.isEmpty() && observed != true && !paused
+    val startsNow = action == "undo" && rule.id in combined.active && observed != true && !paused
     if (startsNow) require(ready && !busy && observed == false) { "Finish setup and wait for pending changes before restoring this occurrence." }
     val protect = startsNow || combined.active.isNotEmpty() && previous.nextOff != combined.nextOff
     if (protect) require(combined.nextOff != null) { "This change would leave no protected ending time." }

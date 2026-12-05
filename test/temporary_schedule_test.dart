@@ -203,6 +203,26 @@ Future<void> openTemporaryMenu(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('a paused standalone Quick session explains manual Resume', (
+    tester,
+  ) async {
+    final service = TemporaryFixture(empty: true, active: true, paused: true)
+      ..data['manualUntil'] = DateTime.now()
+          .add(const Duration(hours: 1))
+          .millisecondsSinceEpoch
+      ..data['nextOff'] = DateTime.now()
+          .add(const Duration(hours: 1))
+          .millisecondsSinceEpoch;
+    await mountTemporary(tester, service);
+    expect(
+      find.text('Resuming now turns airplane mode back on.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Resume now'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scheduling is still paused.'), findsOneWidget);
+  });
+
   testWidgets(
     'Quick duration selection previews overlap and requires approval',
     (tester) async {
