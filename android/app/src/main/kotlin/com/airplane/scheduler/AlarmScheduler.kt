@@ -40,6 +40,11 @@ internal class AlarmScheduler(private val context: Context) {
     fun register(transition: Transition, generation: String): Boolean {
         val rule = transition.rule
         val uri = AlarmIdentity.schedule(context, rule.id, transition.edge, generation, transition.at)
+        if (transition.edge == Edge.OFF && rule.elapsedOff != null) return runCatching {
+            if (!hasExactAccess()) return false
+            manager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, rule.elapsedOff,
+                requireNotNull(pending(intent(uri), 0)))
+        }.isSuccess
         return setExact(intent(uri), transition.at)
     }
 
@@ -49,7 +54,8 @@ internal class AlarmScheduler(private val context: Context) {
         return current && legacy
     }
 
-    fun setRecovery(type: String, at: Instant?, allowInexact: Boolean = false): Boolean {
+    fun setRecovery(type: String, at: Instant?, allowInexact: Boolean = false,
+        writeTogether: ((android.content.SharedPreferences.Editor) -> Unit)? = null): Boolean {
         val old = expectedRecovery(type)
         if (at == null) {
             val cancelled = old == null || cancel(intent(AlarmIdentity.recovery(context, type, old)))
@@ -59,7 +65,9 @@ internal class AlarmScheduler(private val context: Context) {
         }
         val deadline = Instant.ofEpochMilli(at.toEpochMilli())
         if (deadline <= Instant.now()) return false
-        if (old?.at == deadline && type in verified) return true
+        if (old?.at == deadline && type in verified) {
+            return writeTogether == null || prefs.edit().also(writeTogether).commit()
+        }
         val occurrence = if (old?.at == deadline) old else RecoveryOccurrence(type, UUID.randomUUID().toString(), deadline)
         val intent = intent(AlarmIdentity.recovery(context, type, occurrence))
         val registered = if (type == RESTORE || type == RETRY) setAlarmClock(intent, deadline) else setExact(intent, deadline)
@@ -67,7 +75,9 @@ internal class AlarmScheduler(private val context: Context) {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, deadline.toEpochMilli(), requireNotNull(pending(intent, 0)))
         }.isSuccess
         if (!accepted) return false
-        if (!prefs.edit().putString("alarm.$type.id", occurrence.id).putLong("alarm.$type.at", deadline.toEpochMilli()).commit()) {
+        val edit = prefs.edit().putString("alarm.$type.id", occurrence.id).putLong("alarm.$type.at", deadline.toEpochMilli())
+        writeTogether?.invoke(edit)
+        if (!edit.commit()) {
             if (occurrence != old) cancel(intent)
             return false
         }

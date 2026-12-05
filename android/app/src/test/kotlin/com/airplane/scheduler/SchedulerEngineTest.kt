@@ -22,6 +22,19 @@ class SchedulerEngineTest {
         assertTrue(port.stateAtToggle!!.pendingOn)
     }
 
+    @Test fun explicitQuickAdoptionTakesOwnershipOnlyWithProtectedOff() {
+        val prior = SessionState(observed = true, keepOn = true)
+        val port = FakePort(actual = true)
+        port.restorationWorks = false
+        assertEquals(prior, SchedulerEngine(port).reconcile(prior, active, now, true, adoptObservedOn = true))
+        port.restorationWorks = true
+        val adopted = SchedulerEngine(port).reconcile(prior, active, now, true, adoptObservedOn = true)
+        assertTrue(adopted.owned)
+        assertFalse(adopted.keepOn)
+        assertEquals(end, adopted.scheduledOffAt)
+        assertFalse(port.actions.any { it.startsWith("toggle") })
+    }
+
     @Test fun partialRegistrationAndWatchdogFailureBlockAutomaticOn() {
         val port = FakePort()
         SchedulerEngine(port).reconcile(SessionState(), active, now, false)

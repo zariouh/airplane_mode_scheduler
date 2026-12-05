@@ -308,6 +308,19 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         log("Observation established session=$id confirmed=$now cutoffElapsed=${w.cutoff}")
     }
 
+    fun continueAcrossQuickEnd(before: SchedulePlan, after: SchedulePlan, now: Instant) {
+        val current = window ?: return
+        // A surviving recurring member bridges the same effective session.
+        if (current.continues(before, now) && before.active.any(after.active::contains)) {
+            save(current.copy(members = current.members + after.active))
+        }
+    }
+
+    fun projectQuickClock(id: String, shift: Long) {
+        val current = window?.takeIf { id in it.members } ?: return
+        save(current.copy(confirmedAt = current.confirmedAt + shift, end = current.end + shift))
+    }
+
     fun advance(now: Instant): Boolean {
         val old = window ?: return false
         // The Standard anchor stays dormant while Android owns the subscription.

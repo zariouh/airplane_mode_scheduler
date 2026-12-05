@@ -157,11 +157,23 @@ class _HistoryEntryState extends State<_HistoryEntry> {
   Widget build(BuildContext context) {
     final entry = widget.entry;
     final target = entry['enable'] == 1 ? 'on' : 'off';
-    final title = switch (entry['outcome']) {
-      'success' => 'Airplane mode turned $target',
-      'skipped' => 'No change needed',
-      _ => 'Couldn’t confirm airplane mode $target',
+    final temporary = switch (entry['source']) {
+      'quick start' => 'Quick session start requested',
+      'quick extend' => 'Quick session extension saved',
+      'quick end' => 'Quick session end requested',
+      'quick complete' => 'Quick session completed',
+      'exception skip' => 'Schedule occurrence skipped',
+      'exception delay' => 'Schedule start delayed',
+      'exception undo' => 'Temporary change undone',
+      _ => null,
     };
+    final title =
+        temporary ??
+        switch (entry['outcome']) {
+          'success' => 'Airplane mode turned $target',
+          'skipped' => 'No change needed',
+          _ => 'Couldn’t confirm airplane mode $target',
+        };
     final recorded = formatTransition(
       context,
       DateTime.fromMillisecondsSinceEpoch(entry['executedAt'] as int),
@@ -195,16 +207,17 @@ class _HistoryEntryState extends State<_HistoryEntry> {
         trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
         details: [
           if (_expanded) ...[
-            if (name != null) Text(source),
+            if (name != null && temporary == null) Text(source),
             if (entry['scheduledAt'] case final int timestamp)
               Text(
                 'Scheduled for ${formatTransition(context, DateTime.fromMillisecondsSinceEpoch(timestamp), relative: true)}',
               ),
-            Text(switch (entry['observed']) {
-              0 => 'Android reported airplane mode off.',
-              1 => 'Android reported airplane mode on.',
-              _ => 'Android did not confirm the setting.',
-            }),
+            if (temporary == null)
+              Text(switch (entry['observed']) {
+                0 => 'Android reported airplane mode off.',
+                1 => 'Android reported airplane mode on.',
+                _ => 'Android did not confirm the setting.',
+              }),
             if (entry['reason'] case final String reason)
               Text(reason, style: Theme.of(context).textTheme.bodySmall),
           ],

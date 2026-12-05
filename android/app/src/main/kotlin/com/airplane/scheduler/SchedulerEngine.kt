@@ -78,6 +78,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         scheduleEdited: Boolean = false,
         confirmedWindow: Boolean = false,
         observationOnly: Boolean = false,
+        adoptObservedOn: Boolean = false,
     ): SessionState {
         val observed = port.observe()
         if (observationOnly) {
@@ -164,6 +165,15 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             }
         }
 
+        if (adoptObservedOn && observed == true && !state.owned && plan.active.isNotEmpty()) {
+            val end = plan.nextOff
+            if (alarmsReady && end != null && port.armRestoration(end)) {
+                return state.copy(owned = true, keepOn = false, manualUntil = null,
+                    overrideReason = null, scheduledOffAt = end).also(port::save)
+            }
+            port.record(true, Operation(Outcome.FAILED, "A restorable end alarm could not be registered", observed))
+            return previous
+        }
         if (!resume) state = applyUnexpectedOff(previous, state, plan, now, confirmedWindow)
         persist(previous, state)
 

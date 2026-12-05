@@ -555,7 +555,10 @@ void main() {
     expect(find.text('Scheduling paused'), findsOneWidget);
     expect(find.text(resumeOnMessage), findsOneWidget);
     expect(find.textContaining('switch-off'), findsNothing);
+    await reveal(tester, find.text('Paused'));
     expect(find.text('Paused'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Resume now').hitTestable(), -120);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Resume now'));
     await tester.pumpAndSettle();
     expect(service.requests, contains('resumeAutomation'));
@@ -989,6 +992,7 @@ void main() {
     final title = find.text('A longer overnight schedule title');
     final time = find.text('A note that also needs room to wrap');
     final disabled = find.text('Disabled');
+    await reveal(tester, disabled);
     expect(tester.getTopLeft(time).dx, tester.getTopLeft(title).dx);
     expect(tester.getTopLeft(disabled).dx, tester.getTopLeft(title).dx);
     expect(tester.takeException(), isNull);
@@ -1045,7 +1049,7 @@ void main() {
         'statuses': {'legacy-id': 'inactive'},
       });
       await openApp(tester, service);
-      await tester.ensureVisible(find.byTooltip('Options for Old schedule'));
+      await reveal(tester, find.byTooltip('Options for Old schedule'));
       await tester.tap(find.byTooltip('Options for Old schedule'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit schedule'));

@@ -18,9 +18,9 @@ env:
   SOURCE_COMMIT: 269c0e7537d2fdba13209eba08bbfdc071f1ba16
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.11.0'
-  ARM64_VERSION_CODE: '2020'
-  # Public certificate fingerprint verified from the delivered 1.10.0 APK.
+  VERSION_NAME: '1.12.0'
+  ARM64_VERSION_CODE: '2021'
+  # Public certificate fingerprint verified from the delivered 1.11.0 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
@@ -151,7 +151,8 @@ jobs:
           bash tool/test_session_emulator.sh
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
           prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
+          cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
+              "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
 
       - name: Sign, build and test the ARM64 release variant
         if: env.EVIDENCE_ONLY != 'true'

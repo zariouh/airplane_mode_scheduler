@@ -15,6 +15,10 @@ class ScheduleCard extends StatelessWidget {
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
+    this.onSkip,
+    this.onDelay,
+    this.exceptions = const [],
+    this.onUndo,
   });
 
   final Schedule schedule;
@@ -23,6 +27,10 @@ class ScheduleCard extends StatelessWidget {
   final ValueChanged<bool>? onToggle;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onSkip;
+  final VoidCallback? onDelay;
+  final List<ScheduledOccurrence> exceptions;
+  final ValueChanged<ScheduledOccurrence>? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -117,19 +125,38 @@ class ScheduleCard extends StatelessWidget {
                       enabled: onEdit != null,
                       clipBehavior: Clip.antiAlias,
                       onSelected: (choice) {
-                        if (choice == 'edit') {
-                          onEdit?.call();
-                        } else {
-                          onDelete?.call();
+                        switch (choice) {
+                          case 'skip':
+                            onSkip?.call();
+                          case 'delay':
+                            onDelay?.call();
+                          case 'edit':
+                            onEdit?.call();
+                          case 'delete':
+                            onDelete?.call();
                         }
                       },
-                      itemBuilder: (context) => const [
-                        _ScheduleMenuItem(
+                      itemBuilder: (context) => [
+                        if (onSkip != null)
+                          const _ScheduleMenuItem(
+                            'skip',
+                            'Skip next session',
+                            Icons.event_busy_outlined,
+                          ),
+                        if (onDelay != null)
+                          const _ScheduleMenuItem(
+                            'delay',
+                            'Delay next start',
+                            Icons.update,
+                          ),
+                        if (onSkip != null || onDelay != null)
+                          const PopupMenuDivider(),
+                        const _ScheduleMenuItem(
                           'edit',
                           'Edit schedule',
                           Icons.edit_outlined,
                         ),
-                        _ScheduleMenuItem(
+                        const _ScheduleMenuItem(
                           'delete',
                           'Delete schedule',
                           Icons.delete_outline,
@@ -139,6 +166,35 @@ class ScheduleCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                for (final change in exceptions)
+                  Row(
+                    children: [
+                      Icon(
+                        change.skipped
+                            ? Icons.event_busy_outlined
+                            : Icons.update,
+                        size: Space.panel,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Text(
+                          change.skipped
+                              ? 'Next session skipped · ${formatDay(context, change.start, relative: false)}'
+                              : 'Next session · ${formatSession(context, change.adjusted ?? change.start, change.end)}',
+                          style: AppTypography.meta.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: onUndo == null
+                            ? null
+                            : () => onUndo!(change),
+                        child: const Text('Undo'),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),

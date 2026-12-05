@@ -26,6 +26,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
+    private val boot by lazy { android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1) }
     private val db by lazy { DatabaseHelper(context) }
     private val alarms = AlarmScheduler(context)
     private val mode = AirplaneModeManager(context)
@@ -164,7 +165,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             control(method, result)
             return
         }
-        enqueue(method, result, safetyRecovery = method !in setOf("interruptionDetection", "smartResumeFollowUp")) {
+        enqueue(method, result, safetyRecovery = method !in setOf("interruptionDetection", "smartResumeFollowUp", "temporaryPreview")) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
                 "saveSchedule" -> edit {
@@ -186,6 +187,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     val id = db.enablePreset(preset, prefs.getString(LEGACY_QUICK_SLEEP_ID, null), Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
                 }
+                "temporaryPreview" -> temporaryChange(args).preview
+                "temporaryApply" -> applyTemporary(args)
                 "manual" -> manual(args["enabled"] as Boolean)
                 "recoverConnectivity" -> manual(false, recover = true)
                 "keepAirplaneOn" -> manual(true, takeOver = true)
@@ -209,8 +212,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "diagnosticReport" -> {
                     val state = loadSession()
                     val deadline = alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at ?: state.scheduledOffAt
+                    val timing = temporaryPlan(db.schedules(), Instant.now())
+                    val next = timing.plan()
                     mapOf("report" to (diagnostics.report(state, mode.observe()) +
                         "\nProtected OFF deadline=$deadline" +
+                        "\nQuick session=${timing.temporary.quick?.id} quickEnd=${timing.temporary.quick?.end} " +
+                        "effectiveOff=${next.nextOff} nextOn=${next.nextOn} nextEnd=${next.nextSessionEnd} " +
+                        "oneTimeChanges=${timing.temporary.exceptions.map { "${it.schedule.hashCode()}/${it.date}/${it.delay ?: "skip"}" }}\n" +
                         "\nProcess setting reads=${mode.reads.get()} root switching jobs=${mode.jobs.get()} " +
                         "observation wake locks=0 last monitor read=${time("sessionReadAt")} " +
                         "setting=${prefs.getString("sessionReadValue", "unknown")}\n" +
@@ -280,6 +288,72 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val response = action()
         setRecovery(AlarmScheduler.MUTATION, null)
         return response
+    }
+
+    private fun temporaryPlan(rows: List<Map<String, Any?>>, now: Instant, clean: Boolean = false): TemporaryPlan {
+        val clock = Clock.systemDefaultZone()
+        val planner = SchedulePlanner(clock)
+        val recurring = rules(rows)
+        val elapsed = SystemClock.elapsedRealtime()
+        val stored = TemporarySchedules.read(prefs)
+        val valid = stored.valid(recurring, planner, now, boot, elapsed)
+        val shift = if (stored.quick != null && valid.quick != null) {
+            valid.quick.startWall.toEpochMilli() - stored.quick.startWall.toEpochMilli()
+        } else 0L
+        if (clean && valid != stored) {
+            check(prefs.edit().also(valid::write).commit())
+            if (shift != 0L) monitor.projectQuickClock(requireNotNull(valid.quick).id, shift)
+            if (stored.quick != null && valid.quick == null) {
+                val reason = if (stored.quick.boot != boot) "Ended after reboot because elapsed timing could not be retained."
+                    else "The selected duration elapsed. Connectivity restoration is tracked separately."
+                temporaryHistory("quick complete", "Quick session", stored.quick.end, reason)
+            }
+            diagnostics.add("Temporary schedules cleaned expiredQuick=${stored.quick != null && valid.quick == null} " +
+                "oneTimeChanges=${valid.exceptions.size}")
+        }
+        return TemporaryPlan(recurring, valid, planner, clock.zone, now, elapsed, boot, shift,
+            quickExpired = stored.quick != null && valid.quick == null)
+    }
+
+    private fun temporaryChange(args: Map<*, *>, timing: TemporaryPlan = temporaryPlan(db.schedules(), Instant.now())): TemporaryChange {
+        val state = loadSession()
+        return timing.change(args, state, mode.observe(), mode.authorizedBefore() && alarms.hasExactAccess(),
+            mode.busy() || state.pendingOn || state.command?.waiting == true || state.command?.phase == CommandPhase.SETTLING)
+    }
+
+    private fun applyTemporary(args: Map<*, *>): Map<String, Any?> {
+        val timing = temporaryPlan(db.schedules(), Instant.now())
+        if (timing.quickExpired || timing.quickClockShift != 0L) {
+            val snapshot = reconcile("temporary timing review")
+            return snapshot + ("temporaryPreview" to temporaryChange(args).preview)
+        }
+        val change = temporaryChange(args, timing)
+        if (change.preview["token"] != args["token"]) {
+            return reconcile("temporary review", observationOnly = true) + ("temporaryPreview" to change.preview)
+        }
+        // Use the existing mutation alarm and keep the old OFF until both the
+        // replacement is registered and its temporary data is committed with it.
+        return edit {
+            val saved = if (change.protect) {
+                alarms.setRecovery(AlarmScheduler.RESTORE, requireNotNull(change.plan.nextOff),
+                    writeTogether = change.data::write)
+            } else prefs.edit().also(change.data::write).commit()
+            require(saved) { "Couldn’t protect the new ending time. Your original schedule is still in place." }
+            if (timing.temporary.quick != null && change.data.quick == null) {
+                monitor.continueAcrossQuickEnd(timing.plan(), change.plan, timing.now)
+            }
+            temporaryHistory(change.history, change.name, change.scheduledAt, "Change accepted by the scheduler.")
+            diagnostics.add("Temporary schedule change action=${change.history} quickEnd=${change.data.quick?.end} " +
+                "effectiveOff=${change.plan.nextOff} protectedOff=${alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at}")
+            reconcile("temporary window", resume = change.resume, adoptObservedOn = change.adopt)
+        }
+    }
+
+    private fun temporaryHistory(source: String, name: String, at: Instant?, reason: String) {
+        val now = Instant.now()
+        val event = AlarmEvent("temporary", name, Edge.OFF, "", at ?: now)
+        runCatching { db.addHistory(event, false, Operation(Outcome.SKIPPED, reason), now, source) }
+            .onFailure { diagnostics.add("Temporary activity history unavailable type=${it.javaClass.simpleName}") }
     }
 
     fun onBroadcast(intent: Intent, pending: BroadcastReceiver.PendingResult) {
@@ -383,9 +457,18 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "expected=$occurrenceAt generation=${generation?.take(8)} delivered=$deliveredAt")
             return
         }
-        val rule = rules(db.schedules()).firstOrNull { it.id == event.id }
-        val accepted = (path.size == 3 || occurrenceAt == event.at) &&
-            validDelivery(generation, event.generation, event, rule, deliveredAt)
+        val raw = TemporarySchedules.read(prefs)
+        val timing = temporaryPlan(db.schedules(), deliveredAt)
+        val quick = raw.quick?.takeIf { it.id == event.id }
+        val rule = timing.recurring.firstOrNull { it.id == event.id }
+        val matched = if (quick != null) {
+            event.edge == Edge.OFF && generation != null && generation == event.generation &&
+                event.revision == quick.rule(timing.zone).revision && boot == quick.boot && timing.elapsed >= quick.endElapsed
+        } else {
+            validDelivery(generation, event.generation, event, rule, deliveredAt) &&
+                timing.plan(raw.copy(quick = null), event.at.minusMillis(1)).nextEdges.any(event::matches)
+        }
+        val accepted = (path.size == 3 || occurrenceAt == event.at) && matched
         diagnostics.add("Schedule delivery schedule=${event.id.hashCode()} edge=${event.edge} expected=$occurrenceAt " +
             "delivered=$deliveredAt generation=${generation?.take(8)} current=${event.generation?.take(8)} " +
             "currentExpected=${event.at} accepted=$accepted")
@@ -395,7 +478,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     private fun stayPaused(session: String?, pause: String?, fromNotice: Boolean = false): Map<String, Any?> {
         val now = Instant.now()
-        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
+        val plan = temporaryPlan(db.schedules(), now).plan()
         val state = loadSession()
         val window = monitor.window
         if (window == null || session != window.id || pause == null || pause != window.interruption ||
@@ -422,16 +505,22 @@ internal class SchedulerRuntime private constructor(private val context: Context
         autoDeliveryElapsed: Long = SystemClock.elapsedRealtime(),
         autoDeliveryAt: Instant = Instant.now(),
         deferred: DeferredResumeDelivery? = null,
+        adoptObservedOn: Boolean = false,
     ): Map<String, Any?> {
         val rows = db.schedules()
-        val rules = rules(rows)
         val now = Instant.now()
-        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules, now)
-        val saved = loadSession()
+        val timing = temporaryPlan(rows, now, clean = true)
+        val rules = timing.rules
+        val plan = timing.plan()
+        val prior = loadSession()
+        val saved = if (timing.quickClockShift != 0L && prior.manualUntil != null &&
+            timing.temporary.quick?.id in plan.active) {
+            prior.copy(manualUntil = plan.nextOff ?: prior.manualUntil.plusMillis(timing.quickClockShift)).also(::saveSession)
+        } else prior
         val state = if (source == Intent.ACTION_TIME_CHANGED && saved.retryAt != null) {
             saved.copy(retryAt = now).also(::saveSession)
         } else saved
-        val scheduleEdited = source == "schedule edit" || source == "schedule edit recovery"
+        val scheduleEdited = source in setOf("schedule edit", "schedule edit recovery", "temporary window")
         val window = monitor.window
         val established = window?.continues(plan, now, edit = scheduleEdited) == true
         val confirmedWindow = established && window?.eligible == true
@@ -519,8 +608,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         var outcome: Operation? = null
         var resumeNow = resume
         var beforeWrite: (() -> Operation?)? = null
-        if (source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, "schedule edit",
-                "schedule edit recovery")) {
+        if (scheduleEdited || source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) {
             val old = monitor.window
             // Relevant edits include revisions to an active member, even when its end stays fixed.
             val revised = plan.active.any { id ->
@@ -528,7 +616,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 val after = rules.firstOrNull { it.id == id }?.revision
                 before != null && before != after
             }
-            if (source !in setOf("schedule edit", "schedule edit recovery") ||
+            if (!scheduleEdited ||
                 old?.let { it.members != plan.active || it.end != plan.nextOff?.toEpochMilli() } == true || revised) {
                 automaticFence.incrementAndGet()
                 monitor.cancelResume(source)
@@ -638,7 +726,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
         })
         var current = if (detectionChange) state else engine.reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resumeNow,
             scheduleEdited = scheduleEdited, confirmedWindow = confirmedWindow,
-            observationOnly = readOnly)
+            observationOnly = readOnly, adoptObservedOn = adoptObservedOn)
+        if (adoptObservedOn && !state.owned && current.owned && !established) {
+            monitor.confirmed("adopt:${timing.temporary.quick?.id}", plan, now)
+        }
         if (readOnly) current = engine.trackScheduledOff(current, plan, now, ready)
         if (current.owned != state.owned || current.manualUntil != state.manualUntil || resumeNow) {
             diagnostics.add("Reconcile source=$source desired=${plan.active.isNotEmpty()} setting=${current.observed} " +
@@ -680,6 +771,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "schedules" to rows, "statuses" to statuses, "observed" to current.observed,
             "nextOn" to plan.nextOn?.toEpochMilli(), "nextOff" to plan.nextOff?.toEpochMilli(),
             "nextSessionEnd" to plan.nextSessionEnd?.toEpochMilli(),
+            "quickSession" to timing.temporary.quick?.let { mapOf("id" to it.id, "end" to it.end.toEpochMilli()) },
+            "upcomingOccurrences" to timing.upcoming(),
+            "occurrenceExceptions" to timing.exceptions(),
             "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
             "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
                 current.retryCount > 0 && current.command == null)),
@@ -736,7 +830,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     private fun manual(enable: Boolean, takeOver: Boolean = false, recover: Boolean = false): Map<String, Any?> {
         val now = Instant.now()
-        val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), now)
+        val plan = temporaryPlan(db.schedules(), now).plan()
         val (after, operation) = SchedulerEngine(port("manual", null))
             .manual(loadSession(), plan, now, enable, takeOver, recover)
         diagnostics.add("Manual action target=$enable handover=$takeOver recovery=$recover result=${operation.outcome}")
@@ -784,8 +878,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         return@enqueue emptyMap()
                     }
                     val now = Instant.now()
-                    val rows = runCatching { rules(db.schedules()) }.getOrElse { emptyList() }
-                    val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rows, now)
+                    val plan = runCatching { temporaryPlan(db.schedules(), now).plan() }
+                        .getOrElse { SchedulePlan(emptySet(), emptyList(), null, null) }
                     val current = loadSession()
                     if (guard != null && previousPause != null && current.command?.id == id && result.outcome == Outcome.SKIPPED) {
                         saveSession(previousPause.copy(observed = result.observed))
@@ -949,7 +1043,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         check(edit.commit()) { "Could not save connectivity ownership" }
         if (establish) runCatching {
             val at = confirmed.startedAt // finish() sets this to actual confirmed completion.
-            val plan = SchedulePlanner(Clock.systemDefaultZone()).plan(rules(db.schedules()), at)
+            val plan = temporaryPlan(db.schedules(), at).plan()
             monitor.confirmed(confirmed.id, plan, at)
         }.onFailure { diagnostics.add("Could not persist observation start type=${it.javaClass.simpleName}") }
     }

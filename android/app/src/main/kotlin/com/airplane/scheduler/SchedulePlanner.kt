@@ -14,9 +14,11 @@ internal data class ScheduleRule(
     val end: LocalTime,
     val days: Set<DayOfWeek>,
     val revision: String,
+    val fixed: ScheduleOccurrence? = null,
+    val elapsedOff: Long? = null,
 ) {
     init {
-        require(id.isNotBlank() && name.isNotBlank() && days.isNotEmpty() && start != end)
+        require(id.isNotBlank() && name.isNotBlank() && (fixed != null || days.isNotEmpty() && start != end))
     }
 }
 
@@ -42,17 +44,22 @@ internal data class SchedulePlan(
     val nextBoundary: Instant? get() = nextEdges.minOfOrNull { it.at }
 }
 
+internal data class ScheduleOccurrence(val date: LocalDate, val start: Instant, val end: Instant) {
+    fun wire() = mapOf("date" to date.toString(), "start" to start.toEpochMilli(), "end" to end.toEpochMilli())
+}
+
 internal class SchedulePlanner(private val clock: Clock) {
-    fun plan(rules: List<ScheduleRule>, now: Instant = clock.instant()): SchedulePlan {
-        val today = now.atZone(clock.zone).toLocalDate()
-        // A previous-day window can still be active. Two weeks include a full
-        // weekly cycle beyond the next start, even across a DST transition.
+    fun plan(rules: List<ScheduleRule>, now: Instant = clock.instant(),
+        exceptions: List<OccurrenceException> = emptyList()): SchedulePlan {
+        val byOccurrence = exceptions.associateBy { it.schedule to it.date }
         val windows = rules.flatMap { rule ->
-            (-1L..15L).mapNotNull { offset ->
-                val date = today.plusDays(offset)
-                if (date.dayOfWeek in rule.days) window(rule, date) else null
+            occurrences(rule, now).mapNotNull { occurrence ->
+                val exception = byOccurrence[rule.id to occurrence.date]?.takeIf { it.revision == rule.revision }
+                val start = if (exception == null) occurrence.start else exception.adjust(occurrence) ?: return@mapNotNull null
+                Transition(rule, Edge.ON, start) to Transition(rule, Edge.OFF, occurrence.end)
             }
         }
+        val today = now.atZone(clock.zone).toLocalDate()
         val transitions = windows.flatMap { listOf(it.first, it.second) }
             .filter { it.at > now }
             .sortedWith(compareBy({ it.at }, { it.rule.id }, { it.edge }))
@@ -77,12 +84,31 @@ internal class SchedulePlanner(private val clock: Clock) {
         return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff, nextSessionEnd)
     }
 
-    private fun window(rule: ScheduleRule, date: LocalDate): Pair<Transition, Transition>? {
+    fun nextOccurrence(rule: ScheduleRule, now: Instant): ScheduleOccurrence? =
+        occurrences(rule, now).firstOrNull { it.start > now }
+
+    fun overlaps(rules: List<ScheduleRule>, except: String, start: Instant, end: Instant,
+        exceptions: List<OccurrenceException>): Boolean = rules.any { rule ->
+        rule.id != except && occurrences(rule, start).any { window ->
+            val exception = exceptions.firstOrNull { it.schedule == rule.id && it.date == window.date && it.revision == rule.revision }
+            val effective = if (exception == null) window.start else exception.adjust(window)
+            effective != null && effective < end && window.end > start
+        }
+    }
+
+    private fun occurrences(rule: ScheduleRule, now: Instant): List<ScheduleOccurrence> {
+        rule.fixed?.let { return listOf(it) }
+        val today = now.atZone(clock.zone).toLocalDate()
+        return (-1L..15L).mapNotNull { offset -> occurrence(rule, today.plusDays(offset)) }
+    }
+
+    fun occurrence(rule: ScheduleRule, date: LocalDate): ScheduleOccurrence? {
+        if (date.dayOfWeek !in rule.days) return null
         val endDate = if (rule.end < rule.start) date.plusDays(1) else date
         val start = resolve(date, rule.start, clock.zone, Edge.ON)
         val end = resolve(endDate, rule.end, clock.zone, Edge.OFF)
         if (end <= start) return null
-        return Transition(rule, Edge.ON, start) to Transition(rule, Edge.OFF, end)
+        return ScheduleOccurrence(date, start, end)
     }
 
     private fun resolve(date: LocalDate, time: LocalTime, zone: ZoneId, edge: Edge): Instant {

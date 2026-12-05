@@ -89,9 +89,16 @@ fixture_process() {
 }
 source tool/test_content_emulator.sh
 source tool/test_smart_follow_up_emulator.sh
+temporary_tests() {
+    prepare_content_fixture
+    run_tests "temporary-$api.txt" -e temporaryFixture true \
+        -e class com.airplane.scheduler.TemporarySchedulesIntegrationTest
+    read_content_trace >> "$RUNNER_TEMP/temporary-$api.txt"
+}
 if [[ "$api" != 35 ]]; then
     content_tests
     smart_follow_up_tests
+    temporary_tests
     exit 0
 fi
 run_tests android-tests.txt
@@ -127,4 +134,6 @@ content_tests
 cat "$RUNNER_TEMP/content-evidence-$api.txt" >> "$output/$prefix.txt"
 smart_follow_up_tests
 cat "$RUNNER_TEMP/hybrid-evidence-$api.txt" >> "$output/$prefix.txt"
+temporary_tests
+cat "$RUNNER_TEMP/temporary-$api.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"

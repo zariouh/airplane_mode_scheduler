@@ -86,6 +86,19 @@ class SchedulerSnapshot {
         data['presetScheduleIds'] as Map? ?? const {},
       ),
       observed = data['observed'] as bool?,
+      quickEnd = _time((data['quickSession'] as Map?)?['end']),
+      upcomingOccurrences = (data['upcomingOccurrences'] as Map? ?? const {})
+          .map(
+            (id, occurrence) =>
+                MapEntry(id as String, ScheduledOccurrence(occurrence as Map)),
+          ),
+      occurrenceExceptions = (data['occurrenceExceptions'] as Map? ?? const {})
+          .map(
+            (id, changes) => MapEntry(id as String, [
+              for (final change in changes as List)
+                ScheduledOccurrence(change as Map),
+            ]),
+          ),
       nextOn = _time(data['nextOn']),
       nextOff = _time(data['nextOff']),
       nextSessionEnd = _time(data['nextSessionEnd']),
@@ -142,6 +155,9 @@ class SchedulerSnapshot {
   final Map<String, String> statuses;
   final Map<String, String> _presetScheduleIds;
   final bool? observed;
+  final DateTime? quickEnd;
+  final Map<String, ScheduledOccurrence> upcomingOccurrences;
+  final Map<String, List<ScheduledOccurrence>> occurrenceExceptions;
   final DateTime? nextOn;
   final DateTime? nextOff;
   final DateTime? nextSessionEnd;
@@ -206,6 +222,21 @@ class SchedulerSnapshot {
 
   static DateTime? _time(Object? value) =>
       value is int ? DateTime.fromMillisecondsSinceEpoch(value) : null;
+}
+
+class ScheduledOccurrence {
+  ScheduledOccurrence(Map data)
+    : date = data['date'] as String,
+      start = DateTime.fromMillisecondsSinceEpoch(data['start'] as int),
+      end = DateTime.fromMillisecondsSinceEpoch(data['end'] as int),
+      adjusted = SchedulerSnapshot._time(data['adjusted']),
+      skipped = data['skip'] == true;
+
+  final String date;
+  final DateTime start;
+  final DateTime end;
+  final DateTime? adjusted;
+  final bool skipped;
 }
 
 class SchedulerService {

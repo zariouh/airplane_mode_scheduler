@@ -16,6 +16,7 @@ import '../widgets/product_layout.dart';
 import '../widgets/preset_row.dart';
 import '../widgets/schedule_card.dart';
 import '../widgets/system_airplane_settings.dart';
+import '../widgets/temporary_schedule_dialog.dart';
 import 'add_schedule_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
@@ -178,6 +179,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ],
+        if (snapshot.quickEnd == null) ...[
+          const SizedBox(height: Space.row),
+          Panel(
+            onTap: _busy || needsRecoveryHelp || snapshot.transitionPending
+                ? null
+                : () => _temporary(TemporaryAction.start),
+            child: const AlignedRow(
+              icon: Icons.timer_outlined,
+              title: 'Quick session',
+              subtitle: 'Turn on for a set duration',
+              trailing: Icon(Icons.chevron_right),
+              centerTrailing: true,
+            ),
+          ),
+        ],
         const SectionTitle('Your schedules'),
         if (snapshot.schedules.isEmpty)
           const EmptyState(
@@ -197,6 +213,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       unawaited(_change('setEnabled', schedule.id, enabled)),
             onEdit: _busy ? null : () => unawaited(_edit(schedule)),
             onDelete: _busy ? null : () => unawaited(_delete(schedule)),
+            onSkip:
+                _busy ||
+                    !schedule.isEnabled ||
+                    snapshot.upcomingOccurrences[schedule.id] == null
+                ? null
+                : () => _temporary(
+                    TemporaryAction.skip,
+                    schedule,
+                    snapshot.upcomingOccurrences[schedule.id],
+                  ),
+            onDelay:
+                _busy ||
+                    !schedule.isEnabled ||
+                    snapshot.upcomingOccurrences[schedule.id] == null
+                ? null
+                : () => _temporary(
+                    TemporaryAction.delay,
+                    schedule,
+                    snapshot.upcomingOccurrences[schedule.id],
+                  ),
+            exceptions: snapshot.occurrenceExceptions[schedule.id] ?? const [],
+            onUndo: _busy
+                ? null
+                : (change) =>
+                      _temporary(TemporaryAction.undo, schedule, change),
           ),
           const SizedBox(height: Space.sm),
         ],
@@ -283,6 +324,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         'A schedule needs attention',
       _ when observed == null => null,
       _
+          when snapshot.quickEnd != null &&
+              snapshot.restorationOwned &&
+              observed == true =>
+        'Quick session active',
+      _
           when snapshot.scheduleWantsOn &&
               snapshot.restorationOwned &&
               observed == true =>
@@ -329,10 +375,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const Text('You control when airplane mode turns off.'),
             ] else if (until == null && snapshot.scheduleWantsOn && end == null)
               const Text('These schedules have no shared end time.'),
+            if (snapshot.quickEnd case final quickEnd?) ...[
+              if (end != quickEnd || until != null)
+                Text(
+                  'Quick session ends ${formatTransition(context, quickEnd, relative: true)}.',
+                ),
+              Wrap(
+                spacing: Space.sm,
+                children: [
+                  TextButton(
+                    onPressed:
+                        _busy ||
+                            error ||
+                            recoveryPause ||
+                            snapshot.transitionPending
+                        ? null
+                        : () => _temporary(TemporaryAction.extend),
+                    child: const Text('Extend session'),
+                  ),
+                  TextButton(
+                    onPressed: _busy || snapshot.transitionPending
+                        ? null
+                        : () => _temporary(TemporaryAction.end),
+                    child: const Text('End session'),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _temporary(
+    TemporaryAction action, [
+    Schedule? schedule,
+    ScheduledOccurrence? occurrence,
+  ]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => TemporaryScheduleDialog(
+          action: action,
+          scheduleId: schedule?.id,
+          scheduleName: schedule?.name,
+          occurrence: occurrence,
+          preview: (arguments) => ref
+              .read(schedulerServiceProvider)
+              .call('temporaryPreview', arguments),
+          apply: (arguments) => ref
+              .read(scheduleProvider.notifier)
+              .update('temporaryApply', arguments),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   List<Widget> _pauseDetails(
