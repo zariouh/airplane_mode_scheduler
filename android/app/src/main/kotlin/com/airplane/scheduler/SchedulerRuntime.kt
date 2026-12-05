@@ -307,7 +307,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         when (source) {
                             SessionMonitor.CHECK -> if (monitor.validDelivery(path[0], path[1])) {
                                 diagnostics.add("Observation alarm delivered expectedElapsed=${path[1]} actualElapsed=$entry")
-                                reconcile("maintenance", monitorTick = true)
+                                reconcile("maintenance", monitorTick = true,
+                                    autoDeliveryElapsed = entry, autoDeliveryAt = deliveredAt)
                             }
                             SessionMonitor.AUTO_RESUME -> {
                                 if (monitor.validResumeAlarm(path[0], path[1])) {
@@ -535,8 +536,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
         val auto = requestedAuto ?: periodicAuto
         if (auto != null) {
-            val trigger = if (requestedAuto != null) autoTrigger else if (auto.managed) ResumeTrigger.OPPORTUNITY
-                else ResumeTrigger.OBSERVATION
+            val trigger = when {
+                requestedAuto != null -> autoTrigger
+                auto.managed && auto.evaluations > 0 -> ResumeTrigger.OPPORTUNITY
+                else -> ResumeTrigger.OBSERVATION
+            }
             val sample = if (readOnly) checkedSetting else mode.observe()
             val checkAt = Instant.now()
             checkedSetting = sample
