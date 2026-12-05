@@ -38,14 +38,28 @@ class TemporaryFixture extends SchedulerService {
       'schedules': empty
           ? []
           : [
-              {...legacySchedule, 'name': night, 'isEnabled': 1},
+              {
+                ...legacySchedule,
+                'name': night,
+                'description': '',
+                'daysOfWeek': '[false,false,false,false,false,true,false]',
+                'isEnabled': 1,
+              },
             ],
       'statuses': empty
           ? <String, String>{}
           : {fixtureId: active ? 'active' : 'armed'},
       'upcomingOccurrences': empty ? {} : {fixtureId: occurrence},
-      'nextOn': empty ? null : occurrence['start'],
-      'nextSessionEnd': empty ? null : occurrence['end'],
+      'nextOn': empty
+          ? null
+          : fixtureDay
+                .add(Duration(days: active ? 7 : 0))
+                .millisecondsSinceEpoch,
+      'nextSessionEnd': empty
+          ? null
+          : originalEnd
+                .add(Duration(days: active ? 7 : 0))
+                .millisecondsSinceEpoch,
       if (recovery) 'restorationFailed': true,
       if (active) ...{
         'scheduleWantsOn': true,
@@ -88,6 +102,17 @@ class TemporaryFixture extends SchedulerService {
               },
             ],
           };
+    data['nextOn'] = fixtureDay
+        .add(
+          Duration(
+            days: action == 'skip' ? 7 : 0,
+            minutes: action == 'delay' ? delay : 0,
+          ),
+        )
+        .millisecondsSinceEpoch;
+    data['nextSessionEnd'] = originalEnd
+        .add(Duration(days: action == 'skip' ? 7 : 0))
+        .millisecondsSinceEpoch;
   }
 
   Map<String, Object?> _preview(Map<String, Object?> args) {

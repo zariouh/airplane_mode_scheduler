@@ -26,6 +26,7 @@ void main() {
       'schedules',
       'empty',
       'custom',
+      'custom-review',
       'overlap',
       'active',
       'extend',
@@ -45,7 +46,7 @@ void main() {
     testWidgets('render ${palette.name} ${brightness.name} $scene', (
       tester,
     ) async {
-      final narrow = scene == 'custom' || palette == Palette.mint;
+      final narrow = scene.startsWith('custom') || palette == Palette.mint;
       tester.view.physicalSize = narrow
           ? const Size(320, 730)
           : scene == 'active'
@@ -80,17 +81,19 @@ void main() {
         appearance: (palette: palette, mode: brightness),
         captureKey: key,
       );
-      if (['quick', 'custom', 'overlap'].contains(scene)) {
+      if (['quick', 'custom', 'custom-review', 'overlap'].contains(scene)) {
         await tester.tap(find.text('Quick session'));
         await tester.pumpAndSettle();
       }
-      if (scene == 'custom') {
+      if (scene.startsWith('custom')) {
         await tester.tap(find.text('Custom duration'));
         await tester.pumpAndSettle();
         await tester.enterText(find.widgetWithText(TextField, 'Hours'), '1');
         await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '20');
-        tester.view.viewInsets = const FakeViewPadding(bottom: 215);
-        addTearDown(tester.view.resetViewInsets);
+        if (scene == 'custom') {
+          tester.view.viewInsets = const FakeViewPadding(bottom: 215);
+          addTearDown(tester.view.resetViewInsets);
+        }
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.widgetWithText(TextField, 'Minutes'));
         await tester.pumpAndSettle();
