@@ -7,6 +7,7 @@ import '../design/theme.dart';
 import '../services/scheduler_service.dart';
 import '../utils/format_transition.dart';
 import 'duration_choice.dart';
+import 'duration_fields.dart';
 import 'product_layout.dart';
 
 enum TemporaryAction {
@@ -59,8 +60,6 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     60: '1 hour',
     120: '2 hours',
   };
-  static final _durationField = RegExp(r'^[0-9]{0,2}$');
-
   final _hours = TextEditingController();
   final _minutes = TextEditingController();
   late TemporaryAction _action = widget.action;
@@ -71,6 +70,9 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   };
 
   int? _selected;
+  bool _custom = false;
+  bool _initializedCustom = false;
+  bool _returningToPresets = false;
   int _revision = 0;
   (TemporaryAction, int?)? _lastRequest;
   Map<Object?, Object?>? _displayed;
@@ -80,23 +82,47 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   bool _retry = false;
   bool _busy = false;
 
-  int? get _duration {
-    if (!_action.hasDuration || _selected != null) return _selected;
-    if (!_durationField.hasMatch(_hours.text) ||
-        !_durationField.hasMatch(_minutes.text)) {
-      return null;
-    }
-    final hours = int.tryParse(_hours.text) ?? 0;
-    final minutes = int.tryParse(_minutes.text) ?? 0;
-    return minutes < 60 ? hours * 60 + minutes : null;
+  int? get _enteredDuration {
+    final hours = int.tryParse(_hours.text);
+    final minutes = int.tryParse(_minutes.text);
+    if (hours == null || minutes == null) return null;
+    return hours * 60 + minutes;
   }
+
+  String? get _inputError {
+    final minutes = int.tryParse(_minutes.text);
+    if (minutes != null && minutes > 59) return '0–59 minutes';
+    return switch (_enteredDuration) {
+      0 => 'Enter at least 1 min',
+      final duration? when duration > _limit => _limitLabel,
+      _ => null,
+    };
+  }
+
+  String get _limitLabel => switch (_action) {
+    TemporaryAction.delay => 'Maximum delay: $_limit min',
+    TemporaryAction.extend => 'Maximum extension: $_limit min',
+    _ => 'Maximum 24 hours',
+  };
+
+  int? get _duration => !_custom
+      ? _selected
+      : _inputError == null
+      ? _enteredDuration
+      : null;
+
+  String get _customTitle => switch (_action) {
+    TemporaryAction.delay => 'Custom delay',
+    TemporaryAction.extend => 'Custom extension',
+    _ => 'Custom duration',
+  };
 
   @override
   void initState() {
     super.initState();
     if (_action.hasDuration) {
       _selected = [30, 15].where((minutes) => minutes <= _limit).firstOrNull;
-      if (_selected == null && _limit > 0) _minutes.text = '1';
+      if (_selected == null && _limit > 0) _openCustom();
     }
     unawaited(_load());
   }
@@ -108,6 +134,16 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_returningToPresets && !keyboardVisible) {
+      _returningToPresets = false;
+      _showPresets();
+    }
+  }
+
   String? _validation(int? duration) {
     if (!_action.hasDuration) return null;
     if (_limit < 1) {
@@ -115,34 +151,30 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           ? 'This session is too short to delay.'
           : 'This Quick session is already at its 24-hour limit.';
     }
-    if (duration != null && duration >= 1 && duration <= _limit) return null;
-    if (_action == TemporaryAction.start) {
-      return 'Enter 1 minute to 24 hours, with minutes from 0 to 59.';
-    }
-    if (duration == null) {
-      return 'Use whole numbers, with minutes from 0 to 59.';
-    }
-    return _limit == 1
-        ? 'Choose a duration of 1 minute.'
-        : _action == TemporaryAction.delay
-        ? 'Choose a delay from 1 to $_limit minutes.'
-        : 'You can add up to $_limit minutes.';
+    if (duration != null && duration > _limit) return _limitLabel;
+    return null;
   }
 
   Future<void> _load({bool retry = false}) async {
     final duration = _duration;
     final request = (_action, duration);
-    if (!retry && request == _lastRequest) return;
+    if (!retry && request == _lastRequest) {
+      // Different incomplete edits can share a null duration.
+      setState(() {});
+      return;
+    }
     _lastRequest = request;
     final revision = ++_revision;
     final problem = _validation(duration);
+    final canRequest =
+        problem == null && (!_action.hasDuration || duration != null);
     setState(() {
       _validated = null;
       _problem = problem;
-      _checking = problem == null;
+      _checking = canRequest;
       _retry = false;
     });
-    if (problem != null) return;
+    if (!canRequest) return;
 
     final arguments = <String, Object?>{
       'action': _action.name,
@@ -181,9 +213,10 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           : null;
     } else {
       _validated = null;
-      _problem =
-          preview['validation'] as String? ??
-          'Couldn’t verify the scheduling preview.';
+      _problem = _custom && _limit > 0 && _inputError != null
+          ? null
+          : preview['validation'] as String? ??
+                'Couldn’t verify the scheduling preview.';
     }
   }
 
@@ -222,17 +255,42 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     }
   }
 
+  void _openCustom() {
+    if (!_initializedCustom) {
+      final duration = _selected != null && _selected! <= _limit
+          ? _selected!
+          : 1;
+      _hours.text = (duration ~/ 60).toString();
+      _minutes.text = (duration % 60).toString();
+      _initializedCustom = true;
+    }
+    _custom = true;
+  }
+
+  void _backToPresets() {
+    FocusScope.of(context).unfocus();
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      // Let the IME finish closing before switching back to the centered pane.
+      setState(() => _returningToPresets = true);
+      return;
+    }
+    _showPresets();
+  }
+
+  void _showPresets() {
+    setState(() => _custom = false);
+    unawaited(_load());
+  }
+
   void _choose(int? value) {
+    if (value == null) {
+      setState(_openCustom);
+      unawaited(_load());
+      return;
+    }
     if (value == _selected) {
       if (_retry) unawaited(_load(retry: true));
       return;
-    }
-    if (_selected == null) FocusScope.of(context).unfocus();
-    if (value == null &&
-        _action == TemporaryAction.delay &&
-        _hours.text.isEmpty &&
-        _minutes.text.isEmpty) {
-      _minutes.text = (_selected ?? 1).toString();
     }
     setState(() => _selected = value);
     unawaited(_load());
@@ -242,7 +300,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     final available = (value ?? 1) <= _limit;
     return DurationChoice(
       label: label,
-      selected: available && _selected == value,
+      selected: available && value != null && _selected == value,
       onTap: available && !_busy ? () => _choose(value) : null,
     );
   }
@@ -282,23 +340,18 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     ];
   }
 
-  Widget _input(String label, TextEditingController controller) => TextField(
-    controller: controller,
-    enabled: !_busy,
-    keyboardType: TextInputType.number,
-    decoration: InputDecoration(labelText: label, isDense: true),
-    onChanged: (_) => unawaited(_load()),
-  );
-
   DateTime? _time(Object? raw) =>
       raw is int ? DateTime.fromMillisecondsSinceEpoch(raw) : null;
 
   String _clock(DateTime time) => TimeOfDay.fromDateTime(time).format(context);
 
   Widget _deadline(DateTime? end, double width) {
-    final clock = end == null ? '—' : _clock(end);
+    final clock = end == null ? '—:—' : _clock(end);
     final text = TextPainter(
-      text: TextSpan(text: clock, style: AppTypography.deadline),
+      text: TextSpan(
+        text: const TimeOfDay(hour: 23, minute: 59).format(context),
+        style: AppTypography.deadline,
+      ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
@@ -336,7 +389,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '${last ? '–\u00a0' : ''}${(time == null ? '—' : _clock(time)).replaceAll(' ', '\u00a0')}',
+          '${last ? '–\u00a0' : ''}${(time == null ? '—:—' : _clock(time)).replaceAll(' ', '\u00a0')}',
           style: style,
           textAlign: TextAlign.center,
         ),
@@ -367,7 +420,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
   }
 
   String _delayPhrase(int? minutes) {
-    if (minutes == null) return 'Delay preview';
+    if (minutes == null) return _previewStatus;
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
     return [
@@ -377,15 +430,26 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     ].join(' ');
   }
 
+  String get _previewStatus => _checking
+      ? 'Updating preview…'
+      : _problem != null
+      ? 'Preview unavailable'
+      : _action == TemporaryAction.delay
+      ? 'Enter delay'
+      : 'Enter duration';
+
   Widget _choicePreview(double contentWidth) {
     final colors = Theme.of(context).colorScheme;
-    final preview = _displayed;
+    final preview = _validated == null ? null : _displayed;
+    // An ordinary refresh can keep the dimensions of supplementary notes.
+    // Old warnings are hidden from view and accessibility until revalidated.
+    final contextPreview = _checking ? _displayed : preview;
     final end = _time(preview?['effectiveEnd']);
     final ongoing = _checking ? 'Updating schedule preview' : null;
     if (_action == TemporaryAction.delay) {
       final occurrence = widget.occurrence!;
-      final start = _time(preview?['start']) ?? occurrence.start;
-      final originalEnd = _time(preview?['end']) ?? occurrence.end;
+      final start = _time(_displayed?['start']) ?? occurrence.start;
+      final originalEnd = _time(_displayed?['end']) ?? occurrence.end;
       final adjusted = _time(preview?['adjusted']);
       final delay = adjusted?.difference(start).inMinutes;
       return Semantics(
@@ -419,12 +483,18 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
               'Only this session changes.',
               textAlign: TextAlign.center,
             ),
-            ..._overlapDetails(preview, end),
+            _previewNotes(
+              _overlapDetails(
+                contextPreview,
+                _time(contextPreview?['effectiveEnd']),
+              ),
+            ),
           ],
         ),
       );
     }
-    final own = _time(preview?['quickEnd']);
+    final own = _time(contextPreview?['quickEnd']);
+    final contextEnd = _time(contextPreview?['effectiveEnd']);
     return Semantics(
       label: ongoing,
       child: Column(
@@ -436,30 +506,41 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           ),
           _deadline(end, contentWidth),
           Text(
-            end == null ? '—' : formatDay(context, end),
+            end == null ? _previewStatus : formatDay(context, end),
             style: AppTypography.meta,
             textAlign: TextAlign.center,
           ),
-          if (own != null && end != null && own != end)
-            _note(
-              'Quick session ends ${formatTransition(context, own, relative: true)}. A recurring schedule extends airplane mode.',
-            ),
-          if (preview?['adopt'] == true)
-            _note(
-              'Starting gives Go Airplane control of the automatic turn-off.',
-            ),
-          if (preview?['resume'] == true)
-            _note(
-              'Starting resumes automation and can turn airplane mode back on immediately.',
-            ),
-          if (_action == TemporaryAction.extend && preview?['paused'] == true)
-            _note(
-              'Scheduling stays paused until you resume or the window ends.',
-            ),
+          _previewNotes([
+            if (own != null && contextEnd != null && own != contextEnd)
+              _note(
+                'Quick session ends ${formatTransition(context, own, relative: true)}. A recurring schedule extends airplane mode.',
+              ),
+            if (contextPreview?['adopt'] == true)
+              _note(
+                'Starting gives Go Airplane control of the automatic turn-off.',
+              ),
+            if (contextPreview?['resume'] == true)
+              _note(
+                'Starting resumes automation and can turn airplane mode back on immediately.',
+              ),
+            if (_action == TemporaryAction.extend &&
+                contextPreview?['paused'] == true)
+              _note(
+                'Scheduling stays paused until you resume or the window ends.',
+              ),
+          ]),
         ],
       ),
     );
   }
+
+  Widget _previewNotes(List<Widget> notes) => Visibility(
+    visible: !_checking,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: Column(children: notes),
+  );
 
   Widget _note(String message) => Padding(
     padding: const EdgeInsets.only(top: Space.sm),
@@ -519,6 +600,182 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
     ];
   }
 
+  List<Widget> _actions() => [
+    TextButton(
+      onPressed: _busy ? null : () => Navigator.pop(context),
+      child: const Text('Cancel'),
+    ),
+    FilledButton(
+      onPressed: _busy || _validated == null ? null : _confirm,
+      child: Text(_busy ? 'Saving…' : _action.confirm),
+    ),
+  ];
+
+  List<Widget> _problemDetails() => [
+    if (_problem case final message?)
+      Padding(
+        padding: const EdgeInsets.only(top: Space.sm),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            message,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      ),
+    if (_retry)
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          onPressed: () => unawaited(_load(retry: true)),
+          child: const Text('Retry preview'),
+        ),
+      ),
+    if (_action == TemporaryAction.delay && _limit < 1)
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          onPressed: () {
+            setState(() {
+              _custom = false;
+              _action = TemporaryAction.skip;
+              _displayed = null;
+            });
+            unawaited(_load());
+          },
+          child: const Text('Skip next session instead'),
+        ),
+      ),
+  ];
+
+  List<Widget> _scheduleDate(DateTime start) => [
+    Text(widget.scheduleName ?? '', style: AppTypography.title),
+    Text(MaterialLocalizations.of(context).formatFullDate(start)),
+  ];
+
+  Widget _customDialog(double contentWidth, DateTime? start) {
+    final theme = Theme.of(context);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final sideBySide =
+        contentWidth >= MediaQuery.textScalerOf(context).scale(144);
+    final top = screenHeight < 480
+        ? Space.row
+        : math.min(screenHeight / 12, 3 * Space.section);
+    final footer = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        Space.panel,
+        Space.sm,
+        Space.section,
+        Space.panel,
+      ),
+      child: OverflowBar(
+        spacing: Space.sm,
+        overflowSpacing: Space.xs,
+        alignment: MainAxisAlignment.end,
+        overflowAlignment: OverflowBarAlignment.end,
+        children: _actions(),
+      ),
+    );
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            Space.sm,
+            Space.row,
+            Space.section,
+            0,
+          ),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Back to presets',
+                onPressed: _busy || _returningToPresets ? null : _backToPresets,
+                icon: const BackButtonIcon(),
+              ),
+              const SizedBox(width: Space.xs),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  namesRoute: true,
+                  child: Text(
+                    _customTitle,
+                    style:
+                        theme.dialogTheme.titleTextStyle ??
+                        theme.textTheme.headlineSmall,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.section),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (start != null) ...[
+                const SizedBox(height: Space.sm),
+                ..._scheduleDate(start),
+              ],
+              // Leave room for the floating labels above the field outlines.
+              const SizedBox(height: Space.section + Space.sm),
+              DurationFields(
+                hours: _hours,
+                minutes: _minutes,
+                enabled: !_busy,
+                sideBySide: sideBySide,
+                onChanged: () => unawaited(_load()),
+                error: _inputError,
+                errorSpace: _limitLabel,
+              ),
+              const SizedBox(height: Space.row),
+              _choicePreview(contentWidth),
+              ..._problemDetails(),
+            ],
+          ),
+        ),
+      ],
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _busy) return;
+        if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+          FocusScope.of(context).unfocus();
+        } else {
+          _backToPresets();
+        }
+      },
+      child: Dialog(
+        alignment: Alignment.topCenter,
+        // Android already interpolates the IME insets. Apply those frames
+        // directly and keep the top anchor independent of the keyboard.
+        insetAnimationDuration: Duration.zero,
+        insetPadding: EdgeInsets.fromLTRB(
+          Space.section,
+          top,
+          Space.section,
+          Space.row,
+        ),
+        constraints: BoxConstraints.tightFor(
+          width: contentWidth + 2 * Space.section,
+        ),
+        clipBehavior: Clip.antiAlias,
+        // One scroll surface keeps the fields mounted through each inset
+        // frame. The footer follows the content in short viewports.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [body, footer],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final occurrence = widget.occurrence;
@@ -532,18 +789,15 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           MediaQuery.paddingOf(context).horizontal -
           2 * (inset + Space.section),
     );
-    final scaler = MediaQuery.textScalerOf(context);
-    final twoColumns = contentWidth >= scaler.scale(232);
-    final sideBySideInputs = contentWidth >= scaler.scale(144);
+    if (_custom) return _customDialog(contentWidth, start);
+    final twoColumns =
+        contentWidth >= MediaQuery.textScalerOf(context).scale(232);
     return AlertDialog(
       scrollable: true,
       constraints: BoxConstraints.tightFor(
         width: contentWidth + 2 * Space.section,
       ),
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: inset,
-        vertical: Space.section,
-      ),
+      insetPadding: const EdgeInsets.all(inset),
       contentPadding: const EdgeInsets.fromLTRB(
         Space.section,
         Space.panel,
@@ -558,80 +812,20 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (start != null) ...[
-              Text(widget.scheduleName ?? '', style: AppTypography.title),
-              Text(MaterialLocalizations.of(context).formatFullDate(start)),
+              ..._scheduleDate(start),
               const SizedBox(height: Space.panel),
             ],
             if (_action.hasDuration) ...[
               ..._durationChoices(twoColumns),
-              if (_selected == null && _limit > 0) ...[
-                const SizedBox(height: Space.row),
-                if (sideBySideInputs)
-                  Row(
-                    children: [
-                      Expanded(child: _input('Hours', _hours)),
-                      const SizedBox(width: Space.sm),
-                      Expanded(child: _input('Minutes', _minutes)),
-                    ],
-                  )
-                else ...[
-                  _input('Hours', _hours),
-                  const SizedBox(height: Space.sm),
-                  _input('Minutes', _minutes),
-                ],
-              ],
               const SizedBox(height: Space.panel),
               if (_limit > 0) _choicePreview(contentWidth),
             ] else
               ..._details(),
-            if (_problem case final message?)
-              Padding(
-                padding: const EdgeInsets.only(top: Space.sm),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    message,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              ),
-            if (_retry)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: () => unawaited(_load(retry: true)),
-                  child: const Text('Retry preview'),
-                ),
-              ),
-            if (_action == TemporaryAction.delay && _limit < 1)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _action = TemporaryAction.skip;
-                      _displayed = null;
-                    });
-                    unawaited(_load());
-                  },
-                  child: const Text('Skip next session instead'),
-                ),
-              ),
+            ..._problemDetails(),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _busy || _validated == null ? null : _confirm,
-          child: Text(_busy ? 'Saving…' : _action.confirm),
-        ),
-      ],
+      actions: _actions(),
     );
   }
 }

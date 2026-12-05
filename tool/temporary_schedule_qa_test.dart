@@ -22,12 +22,17 @@ void main() {
       for (final brightness in ThemeMode.values.where(
         (mode) => mode != ThemeMode.system,
       ))
-        for (final scene in ['quick', 'delay']) (palette, brightness, scene),
+        for (final scene in ['quick', 'delay', 'custom-review'])
+          (palette, brightness, scene),
     for (final scene in [
       'schedules',
       'empty',
       'custom',
-      'custom-review',
+      'custom-narrow',
+      'custom-narrow-rest',
+      'custom-empty',
+      'custom-invalid',
+      'custom-extend',
       'overlap',
       'active',
       'extend',
@@ -36,6 +41,7 @@ void main() {
       'skip',
       'delay-short',
       'delay-custom',
+      'delay-keyboard',
       'delay-overnight',
       'delay-invalid',
       'delay-refresh',
@@ -53,10 +59,7 @@ void main() {
     testWidgets('render ${palette.name} ${brightness.name} $scene', (
       tester,
     ) async {
-      final narrow =
-          scene.startsWith('custom') ||
-          scene == 'delay-custom' ||
-          scene.endsWith('-narrow');
+      final narrow = scene.endsWith('-narrow') || scene == 'custom-narrow-rest';
       tester.view.physicalSize = narrow
           ? const Size(320, 730)
           : scene == 'active'
@@ -76,7 +79,13 @@ void main() {
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       final fixture = TemporaryFixture(
         empty: scene == 'empty',
-        active: ['active', 'extend', 'end', 'paused'].contains(scene),
+        active: [
+          'active',
+          'extend',
+          'custom-extend',
+          'end',
+          'paused',
+        ].contains(scene),
         overlap: [
           'overlap',
           'extend',
@@ -86,12 +95,18 @@ void main() {
         setup: scene == 'setup',
         recovery: scene == 'recovery',
         paused: scene == 'paused',
-        starts: ['delay-short', 'delay-custom', 'delay-invalid'].contains(scene)
+        starts:
+            [
+              'delay-short',
+              'delay-custom',
+              'delay-keyboard',
+              'delay-invalid',
+            ].contains(scene)
             ? DateTime(2026, 12, 12, 16, 29)
             : null,
         length: switch (scene) {
           'delay-short' || 'delay-invalid' => 30,
-          'delay-custom' => 15,
+          'delay-custom' || 'delay-keyboard' => 15,
           'delay' => 180,
           _ => null,
         },
@@ -108,34 +123,37 @@ void main() {
         appearance: (palette: palette, mode: brightness),
         captureKey: key,
       );
-      if ([
-        'quick',
-        'quick-narrow',
-        'custom',
-        'custom-review',
-        'overlap',
-      ].contains(scene)) {
+      if (['quick', 'quick-narrow', 'overlap'].contains(scene) ||
+          scene.startsWith('custom') && scene != 'custom-extend') {
         await tester.tap(find.text('Quick session'));
         await tester.pumpAndSettle();
       }
-      if (scene.startsWith('custom')) {
+      if (scene.startsWith('custom') && scene != 'custom-extend') {
         await tester.tap(find.text('Custom duration'));
         await tester.pumpAndSettle();
-        await tester.enterText(find.widgetWithText(TextField, 'Hours'), '1');
-        await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '20');
-        if (scene == 'custom') {
-          tester.view.viewInsets = const FakeViewPadding(bottom: 215);
+        final minutes = find.widgetWithText(TextField, 'Minutes');
+        if (scene == 'custom-empty' || scene == 'custom-invalid') {
+          await tester.enterText(minutes, scene == 'custom-empty' ? '' : '60');
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        }
+        if (scene == 'custom' || scene == 'custom-narrow') {
+          await tester.enterText(minutes, '47');
+          tester.view.viewInsets = const FakeViewPadding(bottom: 235);
           addTearDown(tester.view.resetViewInsets);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Start session'));
         }
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.widgetWithText(TextField, 'Minutes'));
-        await tester.pumpAndSettle();
       }
-      if (scene == 'extend' || scene == 'end') {
+      if (scene == 'extend' || scene == 'custom-extend' || scene == 'end') {
         await tester.tap(
-          find.text(scene == 'extend' ? 'Extend session' : 'End session'),
+          find.text(scene == 'end' ? 'End session' : 'Extend session'),
         );
         await tester.pumpAndSettle();
+        if (scene == 'custom-extend') {
+          await tester.tap(find.text('Custom duration'));
+          await tester.pumpAndSettle();
+        }
       }
       if (scene == 'menu' ||
           scene == 'skip' ||
@@ -150,13 +168,23 @@ void main() {
           await tester.pumpAndSettle();
         }
       }
-      if (scene == 'delay-custom' || scene == 'delay-invalid') {
-        await tester.tap(find.text('Custom delay'));
-        await tester.pumpAndSettle();
+      if (['delay-custom', 'delay-keyboard', 'delay-invalid'].contains(scene)) {
+        if (find.byType(TextField).evaluate().isEmpty) {
+          await tester.tap(find.text('Custom delay'));
+          await tester.pumpAndSettle();
+        }
         final minutes = find.widgetWithText(TextField, 'Minutes');
         await tester.ensureVisible(minutes);
         await tester.pumpAndSettle();
-        await tester.enterText(minutes, scene == 'delay-custom' ? '5' : '30');
+        await tester.enterText(minutes, scene == 'delay-invalid' ? '30' : '5');
+        if (scene == 'delay-keyboard') {
+          tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+          addTearDown(tester.view.resetViewInsets);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Delay start'));
+        } else {
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        }
         await tester.pumpAndSettle();
       }
       if (scene == 'delay-refresh') {
@@ -164,7 +192,7 @@ void main() {
         await tester.tap(find.text('15 minutes'));
         await tester.pumpAndSettle();
       }
-      if (scene.endsWith('-narrow')) {
+      if (scene == 'quick-narrow' || scene == 'delay-narrow') {
         final preset = find.widgetWithText(DurationChoice, '15 minutes');
         final custom = find.widgetWithText(
           DurationChoice,

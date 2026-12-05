@@ -101,11 +101,21 @@ if [[ "$api" != 35 ]]; then
     temporary_tests
     exit 0
 fi
+prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+ime_prefix="Custom-duration-keyboard-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+"$adb" shell settings put secure show_ime_with_hard_keyboard 1
+run_tests custom-duration-keyboard.txt -e customKeyboardFixture true \
+    -e class com.airplane.scheduler.CustomDurationKeyboardIntegrationTest
+"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.png "$output/$ime_prefix.png"
+"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.txt "$RUNNER_TEMP/custom-duration-ime.txt"
+cat "$RUNNER_TEMP/custom-duration-ime.txt"
+"$adb" shell pm clear com.airplane.scheduler
+"$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+"$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 run_tests android-tests.txt
 fixture_process
 "$adb" shell cmd deviceidle tempwhitelist -d 120000 com.airplane.scheduler
 run_tests session-tests.txt -e sessionFixture true -e class com.airplane.scheduler.SessionNotificationIntegrationTest
-prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/native-session.png "$output/$prefix.png"
 # Independently verify that the screenshot pixels show the action before delivery.
 tesseract "$output/$prefix.png" stdout -l eng --psm 11 > "$RUNNER_TEMP/shade-ocr.txt"
@@ -113,7 +123,8 @@ tr '\n' ' ' < "$RUNNER_TEMP/shade-ocr.txt" | tr -s ' ' > "$RUNNER_TEMP/shade-lab
 grep -Fiq 'Scheduling paused' "$RUNNER_TEMP/shade-labels.txt"
 grep -Fiq 'Resume now' "$RUNNER_TEMP/shade-labels.txt"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
-cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
+cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" \
+    "$RUNNER_TEMP/custom-duration-keyboard.txt" "$RUNNER_TEMP/custom-duration-ime.txt" >> "$output/$prefix.txt"
 # Run the cold-periodic fixture in a separate process with clean application storage.
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
@@ -137,3 +148,4 @@ cat "$RUNNER_TEMP/hybrid-evidence-$api.txt" >> "$output/$prefix.txt"
 temporary_tests
 cat "$RUNNER_TEMP/temporary-$api.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"
+printf 'IME_EVIDENCE=%s\n' "$ime_prefix" >> "$GITHUB_ENV"

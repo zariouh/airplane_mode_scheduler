@@ -209,6 +209,9 @@ jobs:
           gh api "$endpoint" > release.json
           validate_draft < release.json
           files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          if [[ -n "${IME_EVIDENCE:-}" ]]; then
+            files+=("$IME_EVIDENCE.png")
+          fi
           if [[ "${EVIDENCE_ONLY:-false}" != true ]]; then
             python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
             files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")

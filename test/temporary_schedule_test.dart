@@ -249,6 +249,7 @@ Future<void> openDelay(WidgetTester tester) async {
 
 Finder choice(String label) => find.widgetWithText(DurationChoice, label);
 Finder confirmation(String label) => find.widgetWithText(FilledButton, label);
+Finder field(String label) => find.widgetWithText(TextField, label);
 
 void main() {
   testWidgets(
@@ -349,25 +350,22 @@ void main() {
       expect(find.text('15 min later'), findsOneWidget);
       await tester.tap(choice('Custom delay'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<DurationChoice>(choice('Custom delay')).selected,
-        isTrue,
-      );
+      expect(find.text('Custom delay'), findsOneWidget);
+      expect(find.byType(DurationChoice), findsNothing);
       expect(service.changes.length, 1);
       final input = find.widgetWithText(TextField, 'Minutes');
       await tester.enterText(input, '30');
       await tester.pumpAndSettle();
-      expect(find.text('Choose a delay from 1 to 29 minutes.'), findsOneWidget);
+      expect(find.text('Maximum delay: 29 min'), findsOneWidget);
+      expect(find.text('10:15\u00a0PM'), findsNothing);
+      expect(find.text('10:00\u00a0PM'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(confirmation('Delay start')).onPressed,
         isNull,
       );
       await tester.enterText(input, '1.5');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Use whole numbers, with minutes from 0 to 59.'),
-        findsOneWidget,
-      );
+      expect(tester.widget<TextField>(input).controller!.text, '30');
       expect(
         tester.widget<FilledButton>(confirmation('Delay start')).onPressed,
         isNull,
@@ -388,10 +386,9 @@ void main() {
       final service = TemporaryFixture(length: 12);
       await mountTemporary(tester, service);
       await openDelay(tester);
-      expect(
-        tester.widget<DurationChoice>(choice('Custom delay')).selected,
-        isTrue,
-      );
+      expect(find.byType(DurationChoice), findsNothing);
+      expect(tester.widget<TextField>(field('Hours')).controller!.text, '0');
+      expect(tester.widget<TextField>(field('Minutes')).controller!.text, '1');
       expect(service.changes.single.$2['minutes'], 1);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -435,6 +432,316 @@ void main() {
     expect(find.text('11:00 PM'), findsOneWidget);
   });
 
+  for (final (label, total) in [
+    ('15 minutes', 15),
+    ('30 minutes', 30),
+    ('1 hour', 60),
+    ('2 hours', 120),
+  ]) {
+    testWidgets('custom duration splits $label into hours and minutes', (
+      tester,
+    ) async {
+      final service = TemporaryFixture();
+      await mountTemporary(tester, service);
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice(label));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DurationChoice), findsNothing);
+      expect(
+        tester.widget<TextField>(field('Hours')).controller!.text,
+        '${total ~/ 60}',
+      );
+      expect(
+        tester.widget<TextField>(field('Minutes')).controller!.text,
+        '${total % 60}',
+      );
+      expect(
+        tester.widget<FilledButton>(confirmation('Start session')).onPressed,
+        isNotNull,
+      );
+      expect(service.changes.last.$2['minutes'], total);
+    });
+  }
+
+  testWidgets('custom extension and delay share preset conversion', (
+    tester,
+  ) async {
+    final service = TemporaryFixture(active: true);
+    await mountTemporary(tester, service);
+    await tester.tap(find.text('Extend session'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('Add 2 hours'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('Custom duration'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom extension'), findsOneWidget);
+    expect(tester.widget<TextField>(field('Hours')).controller!.text, '2');
+    expect(tester.widget<TextField>(field('Minutes')).controller!.text, '0');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await openDelay(tester);
+    await tester.tap(choice('1 hour'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('Custom delay'));
+    await tester.pumpAndSettle();
+    expect(find.text(night), findsWidgets);
+    expect(find.text('1 hr later'), findsOneWidget);
+    expect(tester.widget<TextField>(field('Hours')).controller!.text, '1');
+    expect(tester.widget<TextField>(field('Minutes')).controller!.text, '0');
+  });
+
+  testWidgets(
+    'custom back preserves the preset and draft and rejects an older custom response',
+    (tester) async {
+      final service = TemporaryFixture();
+      await mountTemporary(tester, service);
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('15 minutes'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      service.deferPreviews = true;
+      await tester.enterText(field('Minutes'), '27');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Back to presets'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DurationChoice>(choice('15 minutes')).selected,
+        isTrue,
+      );
+      service.completePreview(27);
+      await tester.pumpAndSettle();
+      expect(find.text('10:27 PM'), findsNothing);
+      expect(
+        tester.widget<FilledButton>(confirmation('Start session')).onPressed,
+        isNull,
+      );
+      service.completePreview(15);
+      await tester.pumpAndSettle();
+      expect(find.text('10:15 PM'), findsOneWidget);
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field('Minutes')).controller!.text, '27');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DurationChoice>(choice('15 minutes')).selected,
+        isTrue,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        service.changes.every((entry) => entry.$1 == 'temporaryPreview'),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'incomplete and invalid custom input use neutral placeholders and concise errors',
+    (tester) async {
+      final service = TemporaryFixture(overlap: true);
+      await mountTemporary(tester, service);
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      final button = confirmation('Start session');
+      final time = find.text('7:00 AM');
+      expect(time, findsOneWidget);
+      await tester.enterText(field('Minutes'), '');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter duration'), findsOneWidget);
+      expect(find.text('—:—'), findsOneWidget);
+      expect(time, findsNothing);
+      expect(find.textContaining('recurring schedule extends'), findsNothing);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.enterText(field('Hours'), '');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter duration'), findsOneWidget);
+      expect(find.text('Enter at least 1 min'), findsNothing);
+      await tester.enterText(field('Hours'), '0');
+      await tester.enterText(field('Minutes'), '0');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter at least 1 min'), findsOneWidget);
+      await tester.enterText(field('Minutes'), '60');
+      await tester.pumpAndSettle();
+      expect(find.text('0–59 minutes'), findsOneWidget);
+      await tester.enterText(field('Minutes'), '0');
+      await tester.enterText(field('Hours'), '24');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      expect(service.changes.last.$2['minutes'], 1440);
+      await tester.enterText(field('Minutes'), '1');
+      await tester.pumpAndSettle();
+      expect(find.text('Maximum 24 hours'), findsOneWidget);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(service.changes.last.$2['minutes'], 1440);
+    },
+  );
+
+  testWidgets(
+    'Next and Done retain input focus and selection across preview updates',
+    (tester) async {
+      final service = TemporaryFixture();
+      await mountTemporary(tester, service);
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      final hours = tester.widget<TextField>(field('Hours'));
+      final minutes = tester.widget<TextField>(field('Minutes'));
+      await tester.tap(field('Hours'));
+      await tester.pump();
+      expect(hours.focusNode!.hasFocus, isTrue);
+      expect(
+        hours.controller!.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 1),
+      );
+      expect(hours.textInputAction, TextInputAction.next);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pump();
+      expect(minutes.focusNode!.hasFocus, isTrue);
+      expect(minutes.textInputAction, TextInputAction.done);
+      service.deferPreviews = true;
+      const editing = TextEditingValue(
+        text: '45',
+        selection: TextSelection.collapsed(offset: 1),
+      );
+      tester.testTextInput.updateEditingValue(editing);
+      await tester.pump();
+      expect(find.text('Updating preview…'), findsOneWidget);
+      expect(find.text('10:30 PM'), findsNothing);
+      service.completePreview(45);
+      await tester.pumpAndSettle();
+      expect(minutes.focusNode!.hasFocus, isTrue);
+      expect(minutes.controller!.value, editing);
+      expect(find.text('10:45 PM'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(minutes.focusNode!.hasFocus, isFalse);
+      expect(find.text('10:45 PM'), findsOneWidget);
+      expect(
+        service.changes.every((entry) => entry.$1 == 'temporaryPreview'),
+        isTrue,
+      );
+    },
+  );
+
+  for (final (viewport, scale, keyboard) in [
+    (const Size(390, 820), 1.0, 300.0),
+    (const Size(320, 730), 1.65, 280.0),
+    (const Size(720, 390), 1.0, 220.0),
+  ]) {
+    testWidgets(
+      'custom form remains reachable throughout inset frames at $viewport and $scale text',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = viewport;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetViewInsets);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final service = TemporaryFixture(empty: true);
+        await mountTemporary(tester, service);
+        await tester.tap(find.text('Quick session'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(choice('Custom duration'));
+        await tester.pumpAndSettle();
+        await tester.tap(choice('Custom duration'));
+        await tester.pumpAndSettle();
+        final dialog = find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Material && widget.type == MaterialType.card,
+          ),
+        );
+        final top = tester.getTopLeft(dialog).dy;
+        final titleRow = find
+            .ancestor(
+              of: find.byTooltip('Back to presets'),
+              matching: find.byType(Row),
+            )
+            .first;
+        expect(
+          tester.getTopLeft(field('Hours')).dy -
+              tester.getBottomLeft(titleRow).dy,
+          inInclusiveRange(24, 32),
+        );
+        await tester.tap(field('Hours'));
+        await tester.pump();
+        for (final inset in [
+          keyboard / 3,
+          keyboard * 2 / 3,
+          keyboard,
+          keyboard * 2 / 3,
+          keyboard / 3,
+          0.0,
+        ]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pump(const Duration(milliseconds: 16));
+          final frame = tester.getRect(dialog);
+          expect(frame.top, closeTo(top, .01));
+          expect(frame.bottom, lessThanOrEqualTo(viewport.height - inset));
+          expect(
+            tester.widget<TextField>(field('Hours')).focusNode!.hasFocus,
+            isTrue,
+          );
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        final action = confirmation('Start session');
+        await tester.ensureVisible(action);
+        await tester.pumpAndSettle();
+        expect(action.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(action).dy,
+          lessThan(viewport.height - keyboard),
+        );
+        expect(
+          tester.getBottomLeft(find.text('Sat, Dec 12')).dy,
+          lessThan(tester.getTopLeft(action).dy),
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'the custom back arrow waits for the closing inset to reach zero',
+    (tester) async {
+      addTearDown(tester.view.resetViewInsets);
+      await mountTemporary(tester, TemporaryFixture());
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      await tester.tap(field('Hours'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 210);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back to presets'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.byType(DurationChoice), findsNothing);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 80);
+      await tester.pump();
+      expect(find.byType(TextField), findsNWidgets(2));
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DurationChoice>(choice('30 minutes')).selected,
+        isTrue,
+      );
+      expect(find.byType(TextField), findsNothing);
+    },
+  );
+
   testWidgets(
     'rapid selection preserves dialog and action bounds and rejects obsolete replies',
     (tester) async {
@@ -458,7 +765,9 @@ void main() {
         expect(tester.widget<DurationChoice>(choice(label)).selected, isTrue);
         expect(tester.widget<FilledButton>(button).onPressed, isNull);
         expect((tester.getRect(dialog), tester.getRect(button)), before);
-        expect(find.text('10:30 PM'), findsOneWidget);
+        expect(find.text('10:30 PM'), findsNothing);
+        expect(find.text('—:—'), findsOneWidget);
+        expect(find.text('Updating preview…'), findsOneWidget);
         expect(find.byType(LinearProgressIndicator), findsNothing);
       }
       await tester.tap(button, warnIfMissed: false);
@@ -500,7 +809,8 @@ void main() {
           .completeError(StateError('Schedule unavailable.'));
       await tester.pumpAndSettle();
       expect(find.text('Schedule unavailable.'), findsOneWidget);
-      expect(find.text('10:30 PM'), findsOneWidget);
+      expect(find.text('10:30 PM'), findsNothing);
+      expect(find.text('Preview unavailable'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(confirmation('Start session')).onPressed,
         isNull,
@@ -572,14 +882,15 @@ void main() {
       expect(find.textContaining('recurring schedule extends'), findsOneWidget);
       await tester.tap(find.text('Custom duration'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Enter 1 minute'), findsOneWidget);
+      expect(find.byType(DurationChoice), findsNothing);
+      expect(find.textContaining('recurring schedule extends'), findsOneWidget);
       expect(
         tester
             .widget<FilledButton>(
               find.widgetWithText(FilledButton, 'Start session'),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       await tester.enterText(find.widgetWithText(TextField, 'Hours'), '1');
       await tester.enterText(find.widgetWithText(TextField, 'Minutes'), '5');
