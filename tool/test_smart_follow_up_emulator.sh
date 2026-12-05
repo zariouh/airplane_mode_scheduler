@@ -2,7 +2,7 @@
 # Sourced by test_session_emulator.sh after the disposable emulator is ready.
 
 smart_follow_up_tests() {
-    local fixture report
+    local fixture report idle
     local class=com.airplane.scheduler.SmartFollowUpIntegrationTest
     report="$RUNNER_TEMP/hybrid-evidence-$api.txt"
     printf '\nAndroid API %s Smart Resume follow-up fixtures\n' "$api" > "$report"
@@ -21,19 +21,25 @@ smart_follow_up_tests() {
         "$adb" shell am stack remove "$task"
         printf '\nRemoved application task %s from Recents\n' "$task" >> "$report"
     fi
-    ! "$adb" shell dumpsys activity recents | grep -E 'Recent #.*com\.airplane\.scheduler' >> "$report"
+    if "$adb" shell dumpsys activity recents | grep -E 'Recent #.*com\.airplane\.scheduler' >> "$report"; then
+        echo 'The application task is still present in Recents' >&2
+        return 1
+    fi
     for _ in {1..8}; do
         if ! "$adb" shell pidof com.airplane.scheduler >/dev/null; then break; fi
         "$adb" shell am kill com.airplane.scheduler
         sleep 1
     done
-    ! "$adb" shell pidof com.airplane.scheduler >/dev/null
     "$adb" shell svc wifi disable
     "$adb" shell svc data disable
     "$adb" shell locksettings set-disabled false
     "$adb" shell input keyevent KEYCODE_SLEEP
     sleep 5
-    ! "$adb" shell pidof com.airplane.scheduler >/dev/null
+    if "$adb" shell pidof com.airplane.scheduler >> "$report"; then
+        echo 'The application process is still running before idle delivery' >&2
+        return 1
+    fi
+    printf 'No app PID after locking and before any idle signal.\n' >> "$report"
     local cold="$RUNNER_TEMP/follow-up-after-process-death-$api.txt"
     "$adb" shell dumpsys battery unplug
     for idle in light deep; do
@@ -62,7 +68,10 @@ smart_follow_up_tests() {
     grep -F 'Auto-resume check source=idle_job' "$cold" | grep -Fq 'interactive=false keyguard=true'
     grep -Fq 'decision=handed to scheduler' "$cold"
     grep -Fq 'Auto-resume command' "$cold"
-    ! grep -Fq 'Observer service entry' "$cold"
+    if grep -Fq 'Observer service entry' "$cold"; then
+        echo 'The deferred evaluation started the observation service' >&2
+        return 1
+    fi
     test "$(grep -Fc 'Auto-resume wakeup registered' "$cold")" = 1
     printf '\nLocked, offline, no app PID before controlled delivery of the Android idle job:\n' >> "$report"
     cat "$cold" >> "$report"
