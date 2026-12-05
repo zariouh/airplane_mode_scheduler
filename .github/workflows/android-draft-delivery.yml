@@ -1,0 +1,256 @@
+name: Android draft delivery
+run-name: Build and verify the permanently signed ARM64 draft APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/scheduler-reliability]
+    paths: [.github/workflows/android-draft-delivery.yml]
+
+permissions: {}
+
+concurrency:
+  group: android-development-draft-462498432
+  cancel-in-progress: false
+
+env:
+  # Deliver the reviewed app revision even if a later commit only changes CI.
+  SOURCE_COMMIT: 7cdfee81fa61ab0eb3312c49d89fa40b927e2f62
+  RELEASE_ID: '462498432'
+  RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
+  VERSION_NAME: '1.12.0'
+  ARM64_VERSION_CODE: '2021'
+  # Public certificate fingerprint verified from the delivered 1.11.0 APK.
+  PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
+
+jobs:
+  build-and-deliver:
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/scheduler-reliability'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether this exact APK has already been delivered
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/session-release.json"
+          jq -e --arg target "$RELEASE_TARGET_COMMIT" '.draft and .target_commitish == $target' "$RUNNER_TEMP/session-release.json" >/dev/null
+          prefix="Airplane-Mode-Scheduler-$VERSION_NAME-${SOURCE_COMMIT:0:7}-arm64-v8a-"
+          if jq -e --arg commit "$SOURCE_COMMIT" --arg prefix "$prefix" '
+            (.body | contains($commit)) and
+            any(.assets[]; .state == "uploaded" and (.name | startswith($prefix) and endswith(".apk")))
+          ' "$RUNNER_TEMP/session-release.json" >/dev/null; then
+            echo 'EVIDENCE_ONLY=true' >> "$GITHUB_ENV"
+            # Keep all application sources and dependencies at the delivered commit.
+            git restore --source="$GITHUB_SHA" -- android/app/src/androidTest tool/test_session_emulator.sh tool/test_content_emulator.sh tool/test_smart_follow_up_emulator.sh
+          fi
+
+      - name: Require permanent signing configuration
+        if: env.EVIDENCE_ONLY != 'true'
+        env:
+          TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
+        run: python3 tool/android_delivery.py preflight
+
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+
+      - name: Install pinned Flutter and Android SDK packages
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(cat .flutter-version)" = 3.41.9
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.41.9-stable.tar.xz \
+            --output "$archive"
+          echo "cf2631dde02570733921a530f47a96abe896b5e334682d2743c29530ea88bb2e  $archive" | sha256sum --check
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          sdk="$RUNNER_TEMP/android-sdk"
+          tools="$RUNNER_TEMP/android-command-line-tools.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+            --output "$tools"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $tools" | sha1sum --check
+          unzip -q "$tools" -d "$RUNNER_TEMP/android-command-line-tools"
+          rm -f "$tools"
+          mkdir -p "$sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-command-line-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          manager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
+          yes 2>/dev/null | "$manager" --sdk_root="$sdk" --licenses ||
+            test "${PIPESTATUS[1]}" -eq 0
+          "$manager" --sdk_root="$sdk" --install 'platform-tools' 'platforms;android-36' \
+            'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+
+      - name: Resolve and test Flutter and database
+        run: |
+          flutter --version
+          flutter precache --android
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter expanded
+          python3 tool/test_migration.py
+          python3 tool/test_android_delivery.py
+
+      - name: Configure the CI Maven Central mirror
+        run: |
+          # Hosted runner egress has hit Central's download rate limit during Android lint.
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/android-draft-central.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2')
+          def useCentralMirror = { repositories ->
+              repositories.withType(MavenArtifactRepository).all { repository ->
+                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repository.url = centralMirror
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              // Flutter's included build defaults to the Plugin Portal, which
+              // redirects Kotlin dependencies to rate-limited Maven Central.
+              if (settings.settingsDir.name == 'gradle' &&
+                  settings.settingsDir.parentFile.name == 'flutter_tools') {
+                  settings.pluginManagement.repositories.maven { url = centralMirror }
+                  settings.pluginManagement.repositories.gradlePluginPortal()
+              }
+              useCentralMirror(settings.pluginManagement.repositories)
+              useCentralMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              useCentralMirror(project.buildscript.repositories)
+              useCentralMirror(project.repositories)
+          }
+          GRADLE
+
+      - name: Exercise session monitoring on disposable API 35 and 36 emulators
+        run: |
+          # The build uses the pinned SDK installed above. Free the unused base-image
+          # SDK on this ephemeral runner for the emulator's system and userdata images.
+          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+          sudo apt-get -o Acquire::Retries=3 update
+          bash tool/test_session_emulator.sh
+          DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
+          prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
+              "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
+
+      - name: Sign, build and test the ARM64 release variant
+        if: env.EVIDENCE_ONLY != 'true'
+        env:
+          TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
+        run: |
+          umask 077
+          test ! -e android/key.properties
+          key="$RUNNER_TEMP/development-test.jks"
+          trap 'rm -f -- android/key.properties "$key"' EXIT
+          python3 tool/android_delivery.py prepare "$key" android/key.properties
+          unset TEST_SIGNING_KEYSTORE_BASE64 TEST_SIGNING_PASSWORD
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub
+          (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
+
+      - name: Verify the signed APK
+        if: env.EVIDENCE_ONLY != 'true'
+        env:
+          TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
+        run: |
+          output="$RUNNER_TEMP/draft-assets"
+          mkdir -p "$output"
+          name="Airplane-Mode-Scheduler-$VERSION_NAME-${SOURCE_COMMIT:0:7}-arm64-v8a-github-test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$output/$name"
+          cd "$output"
+          unzip -tq "$name"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/aapt" dump badging "$name" > badging.txt
+          grep -F "package: name='com.airplane.scheduler' versionCode='$ARM64_VERSION_CODE' versionName='$VERSION_NAME'" badging.txt
+          grep -Fx "native-code: 'arm64-v8a'" badging.txt
+          if grep -q '^application-debuggable' badging.txt; then exit 1; fi
+          "$tools/apksigner" verify --verbose --print-certs "$name" | tee signing.txt
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" verify-apk signing.txt > certificate.sha256
+          if ! grep -Fxq "$PREVIOUS_TEST_SIGNER_SHA256" certificate.sha256; then
+            echo '::error::The APK signer differs from the previous permanently signed build.'
+            exit 1
+          fi
+          sha256sum "$name" > "$name.sha256"
+          sha256sum --check "$name.sha256"
+          echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Attach and verify draft release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/draft-assets"
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          validate_draft() {
+            jq -e --arg commit "$RELEASE_TARGET_COMMIT" --argjson id "$RELEASE_ID" \
+              '.draft and .id == $id and .target_commitish == $commit' >/dev/null
+          }
+          gh api "$endpoint" > release.json
+          validate_draft < release.json
+          files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          if [[ "${EVIDENCE_ONLY:-false}" != true ]]; then
+            python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
+            files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")
+          fi
+          upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
+          for file in "${files[@]}"; do
+            type=text/plain
+            [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
+            [[ "$file" != *.png ]] || type=image/png
+            name=$(jq -rn --arg name "$file" '$name | @uri')
+            gh api --method POST -H "Content-Type: $type" --input "$file" "$upload?name=$name" \
+              --jq '{name,state,size,digest}'
+          done
+          gh api "$endpoint" > release.json
+          validate_draft < release.json
+          for file in "${files[@]}"; do
+            size=$(stat -c %s "$file")
+            hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+            jq -e --arg name "$file" --argjson size "$size" --arg digest "sha256:$hash" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' release.json >/dev/null
+            printf '%s: %s bytes, SHA-256 %s\n' "$file" "$size" "$hash"
+          done
+
+          if [[ "${EVIDENCE_ONLY:-false}" == true ]]; then
+            jq -r '.html_url' release.json >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          hash=$(cut -d ' ' -f 1 "$DELIVERY_NAME.sha256")
+          certificate=$(cat certificate.sha256)
+          size=$(stat -c %s "$DELIVERY_NAME")
+          {
+            printf '\n\n## %s ARM64 release update\n\n' "$VERSION_NAME"
+            printf -- '- Asset: `%s`\n- Source: `%s`\n' "$DELIVERY_NAME" "$SOURCE_COMMIT"
+            printf -- '- Package: `com.airplane.scheduler`, version `%s`, ARM64 version code `%s`\n' "$VERSION_NAME" "$ARM64_VERSION_CODE"
+            printf -- '- Size: %s bytes\n- APK SHA-256: `%s`\n- Signing certificate SHA-256: `%s`\n' "$size" "$hash" "$certificate"
+            printf '\nSigning profile: permanent repository-owner signing key.\n'
+            printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$SOURCE_COMMIT"
+          } > delivery-notes.md
+          jq --rawfile notes delivery-notes.md \
+            '{name: "Development test builds — real-device verification required", body: ((.body // "") + $notes)}' \
+            release.json > notes.json
+          gh api --method PATCH "$endpoint" --input notes.json > updated.json
+          validate_draft < updated.json
+          jq -r '.html_url' updated.json | tee -a "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,17 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+def signingProperties = new Properties()
+def signingFile = rootProject.file("key.properties")
+if (signingFile.isFile()) {
+    signingFile.withInputStream { signingProperties.load(it) }
+    ["storeFile", "storePassword", "keyAlias", "keyPassword"].each { key ->
+        if (!signingProperties.getProperty(key)) {
+            throw new GradleException("Missing ${key} in android/key.properties")
+        }
+    }
+}
+
 android {
     namespace "com.airplane.scheduler"
     compileSdkVersion 36
@@ -21,36 +32,42 @@ android {
 
     defaultConfig {
         applicationId "com.airplane.scheduler"
-        minSdkVersion 21
+        minSdkVersion 24
         targetSdkVersion 36
-        versionCode 1
-        versionName "1.0"
-        multiDexEnabled true
+        versionCode flutter.versionCode
+        versionName flutter.versionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (signingFile.isFile()) {
+            release {
+                storeFile rootProject.file(signingProperties.getProperty("storeFile"))
+                storePassword signingProperties.getProperty("storePassword")
+                keyAlias signingProperties.getProperty("keyAlias")
+                keyPassword signingProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
-            minifyEnabled false
-            shrinkResources false
-        }
-        debug {
-            signingConfig signingConfigs.debug
+            if (signingFile.isFile()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
+
 }
 
 flutter {
     source '../..'
 }
 
-repositories {
-    google()
-    mavenCentral()
-}
-
 dependencies {
-    implementation 'androidx.multidex:multidex:2.0.1'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 
     // libsu (modern root library)

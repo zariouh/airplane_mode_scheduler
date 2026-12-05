@@ -1,0 +1,150 @@
+package com.airplane.scheduler
+
+import java.time.Instant
+import org.junit.Assert.*
+import org.junit.Test
+
+class AutomaticResumeTest {
+    private val now = Instant.parse("2026-11-30T22:00:00Z")
+    private val plan = SchedulePlan(setOf("primary"), emptyList(), null, now.plusSeconds(8 * 3600))
+    private val paused = SessionState(owned = true, observed = false, manualUntil = plan.nextOff,
+        overrideReason = OverrideReason.ANDROID_OFF)
+    private fun minute(value: Int) = value * RESUME_MINUTE
+    private val request = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 4, minute(20), 15))
+    private val window = ObservationWindow.start("effective", now, 0, 4, plan)
+        .copy(interruption = request.pause, resumeRequest = request)
+
+    @Test fun unspecifiedPoliciesNeverGrantConsent() {
+        assertEquals(ResumePolicy.MANUAL, ResumePolicy.read(null))
+        assertEquals(ResumePolicy.MANUAL, ResumePolicy.read("unknown"))
+        assertNull(ResumeRequest.create(ResumePolicy.MANUAL, "pause", 4, 123, 15))
+        assertNull(ResumeRequest.create(ResumePolicy.SMART, "pause", -1, 123, 15))
+        assertEquals(setOf(5, 10, 15, 30, 60), ResumePolicy.delays)
+    }
+
+    @Test fun minimumDelayIsMeasuredFromDetectionInElapsedTime() {
+        assertEquals(minute(35), request.earliest)
+        assertFalse(request.due(minute(35) - 1, periodicObservation = true))
+        assertTrue(request.due(minute(35), periodicObservation = false))
+    }
+
+    @Test fun smartUsesOnlyKeyguardAndInteractivityAndRejectsUnknowns() {
+        for (interactive in listOf(null, true, false)) {
+            for (keyguard in listOf(null, true, false)) {
+                assertEquals(interactive == false && keyguard == true, ResumePolicy.SMART.permits(interactive, keyguard))
+                assertTrue(ResumePolicy.TIMED.permits(interactive, keyguard))
+                assertFalse(ResumePolicy.MANUAL.permits(interactive, keyguard))
+            }
+        }
+    }
+
+    @Test fun delayedChecksDoNotCatchUpAndPeriodicChecksDoNotResetBudget() {
+        val second = request.evaluated(minute(45)).copy()
+        assertEquals(minute(60), second.next)
+        assertFalse(second.due(minute(45), periodicObservation = false))
+        assertFalse(second.due(minute(59), periodicObservation = true))
+        val third = second.evaluated(minute(75)).copy()
+        assertEquals(minute(105), third.next)
+        assertFalse(third.due(minute(104), periodicObservation = false))
+        val exhausted = third.evaluated(minute(107)).copy()
+        assertEquals(3, exhausted.evaluations)
+        assertNull(exhausted.next)
+        assertFalse(exhausted.due(minute(400), periodicObservation = false))
+        assertTrue(exhausted.due(minute(400), periodicObservation = true))
+        assertEquals(exhausted, exhausted.evaluated(minute(400)))
+    }
+
+    @Test fun hybridUsesTheSameFirstAlarmAndKeepsOneDeferredAndOneLiveOpportunity() {
+        assertEquals(SmartFollowUp.STANDARD, SmartFollowUp.read(null))
+        val hybrid = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED)
+        assertEquals(request.alarmAt, hybrid.alarmAt)
+        assertFalse(hybrid.due(minute(34), periodicObservation = true))
+        assertFalse(hybrid.canUseOpportunity(minute(35)))
+        val deferred = hybrid.evaluated(minute(45))
+        assertNotNull(deferred.deferredGeneration)
+        assertNull(deferred.alarmAt)
+        assertFalse(deferred.due(minute(70), periodicObservation = true))
+        val opportunity = deferred.evaluated(minute(46), ResumeTrigger.OPPORTUNITY)
+        assertFalse(opportunity.canUseOpportunity(minute(47)))
+        assertEquals(deferred.deferredGeneration, opportunity.deferredGeneration)
+        val done = opportunity.evaluated(minute(80), ResumeTrigger.IDLE_JOB)
+        assertTrue(done.deferredFinished)
+        assertNull(done.deferredGeneration)
+        assertNull(done.alarmAt)
+        assertEquals(3, done.evaluations)
+        assertEquals(done, done.evaluated(minute(120), ResumeTrigger.IDLE_JOB))
+    }
+
+    @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndLeavesOnlyOneLiveOpportunity() {
+        val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(40))
+        val finished = waiting.evaluated(minute(72), ResumeTrigger.IDLE_JOB)
+        assertTrue(finished.canUseOpportunity(minute(73)))
+        assertNull(finished.alarmAt)
+        assertNull(finished.deferredGeneration)
+        val standard = waiting.standard("registered job missing")
+        assertEquals(minute(55), standard.alarmAt)
+        assertEquals(request.earliest, standard.earliest)
+        assertEquals(request.detectedElapsed, standard.detectedElapsed)
+        assertEquals(1, standard.evaluations)
+        assertFalse(standard.managed)
+        val manualRevert = finished.standard()
+        assertEquals(minute(102), manualRevert.alarmAt)
+        assertEquals(2, manualRevert.evaluations)
+        assertFalse(manualRevert.canUseOpportunity(minute(103)))
+        val timed = ResumeRequest.create(ResumePolicy.TIMED, "timed", 4, minute(20), 15, waiting.followUp)
+        assertEquals(SmartFollowUp.STANDARD, timed?.followUp)
+    }
+
+    @Test fun diagnosticsIdentifyMinimumRemainingTimeAndSessionExpiry() {
+        val early = plan.nextOff!!.minusSeconds(299)
+        assertEquals("insufficient remaining session time",
+            window.evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, early))
+        assertEquals("session expired", window.evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, plan.nextOff))
+        assertEquals("stale request", window.evaluationBlock(request.copy(pause = "previous"), ResumePolicy.SMART, 4, paused, plan, now))
+        assertEquals("user suppressed automatic resumption", window.copy(stayPaused = true)
+            .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
+        assertEquals("automatic attempt already consumed", window.copy(autoAttempted = true)
+            .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
+    }
+
+    @Test fun rejectsStalePausesModesAndUnresolvedCommands() {
+        assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))
+        assertTrue(window.copy(dismissed = true).canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))
+        assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused.copy(owned = false,
+            overrideReason = OverrideReason.MANUAL_OFF), plan, now))
+        assertFalse(window.copy(interruption = "other").canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))
+        assertFalse(window.canEvaluate(ResumePolicy.TIMED, 4, paused, plan, now))
+        for (state in listOf(paused.copy(pendingOn = true), paused.copy(retryCount = 1),
+            paused.copy(overrideReason = OverrideReason.RECOVERY),
+            paused.copy(overrideReason = OverrideReason.UNCONFIRMED_OFF), paused.copy(owned = false),
+            paused.copy(command = ModeCommand("auto", true, now, CommandPhase.STALLED)))) {
+            assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, state, plan, now))
+        }
+        assertFalse(window.copy(eligible = false).canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))
+    }
+
+    @Test fun onlyTheSameEffectiveSessionWithFiveMinutesRemainingCanResume() {
+        assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, plan, plan.nextOff!!.minusSeconds(300)))
+        assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, paused, plan, plan.nextOff.minusSeconds(299)))
+        assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, paused, plan.copy(active = emptySet()), plan.nextOff))
+        val overlap = plan.copy(active = setOf("primary", "second"))
+        assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
+        val replaced = plan.copy(active = setOf("other"), nextOff = plan.nextOff.plusSeconds(900))
+        assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, paused, replaced, now))
+        val resumed = window.copy(interruption = null, resumeRequest = null, autoAttempted = true)
+        assertEquals(CONTINUOUS_MS, resumed.advance(minute(50), now.toEpochMilli(), 4).cutoff)
+        val newerInterruption = resumed.copy(interruption = request.pause, resumeRequest = request)
+        assertFalse(newerInterruption.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
+    }
+
+    @Test fun rebootDropsUncertainElapsedDeadlineAndKeepsAttemptAndSuppression() {
+        val previous = window.copy(autoAttempted = true, stayPaused = true)
+        val booted = previous.advance(1000, now.plusSeconds(1).toEpochMilli(), 5)
+        assertTrue(booted.periodic)
+        assertNull(booted.resumeRequest)
+        assertTrue(booted.autoAttempted)
+        assertTrue(booted.stayPaused)
+        assertEquals(previous.id, booted.id)
+        assertFalse(window.canEvaluate(ResumePolicy.SMART, 5, paused, plan, now))
+    }
+}

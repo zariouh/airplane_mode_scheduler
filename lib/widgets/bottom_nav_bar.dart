@@ -1,43 +1,49 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+
+import 'product_layout.dart';
 
 class BottomNavBar extends StatelessWidget {
-  final int currentIndex;
-  final Function(int) onTap;
-
   const BottomNavBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
   });
 
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: onTap,
-      backgroundColor: colorScheme.surface,
-      indicatorColor: colorScheme.primaryContainer,
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(LucideIcons.home),
-          selectedIcon: Icon(LucideIcons.home),
-          label: 'Home',
-        ),
-        NavigationDestination(
-          icon: Icon(LucideIcons.history),
-          selectedIcon: Icon(LucideIcons.history),
-          label: 'History',
-        ),
-        NavigationDestination(
-          icon: Icon(LucideIcons.settings),
-          selectedIcon: Icon(LucideIcons.settings),
-          label: 'Settings',
-        ),
-      ],
+    final colors = Theme.of(context).colorScheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 17;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: NavigationBar(
+        height: Space.touch + Space.section + (largeText ? Space.sm : 0),
+        selectedIndex: currentIndex,
+        onDestinationSelected: onTap,
+        backgroundColor: colors.surfaceContainerLow,
+        indicatorColor: colors.primaryContainer,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.calendar_today_outlined),
+            selectedIcon: Icon(Icons.calendar_today),
+            label: 'Schedules',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history),
+            label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
     );
   }
 }

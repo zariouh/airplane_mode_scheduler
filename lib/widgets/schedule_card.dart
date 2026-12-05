@@ -1,258 +1,302 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+
+import '../design/theme.dart';
 import '../models/schedule_model.dart';
-import '../utils/constants.dart';
+import '../services/scheduler_service.dart';
+import '../utils/format_transition.dart';
+import 'product_layout.dart';
 
 class ScheduleCard extends StatelessWidget {
-  final Schedule schedule;
-  final ValueChanged<bool> onToggle;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
   const ScheduleCard({
     super.key,
     required this.schedule,
+    required this.status,
+    required this.paused,
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
+    this.onSkip,
+    this.onDelay,
+    this.exceptions = const [],
+    this.onUndo,
   });
+
+  final Schedule schedule;
+  final ScheduleStatus status;
+  final bool paused;
+  final ValueChanged<bool>? onToggle;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final VoidCallback? onSkip;
+  final VoidCallback? onDelay;
+  final List<ScheduledOccurrence> exceptions;
+  final ValueChanged<ScheduledOccurrence>? onUndo;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    // Get active days text
-    final activeDays = _getActiveDaysText();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMd,
-        vertical: AppConstants.spacingSm,
+    final colors = theme.colorScheme;
+    final start = TimeOfDay(
+      hour: schedule.enableTime.hour,
+      minute: schedule.enableTime.minute,
+    );
+    final end = TimeOfDay(
+      hour: schedule.disableTime.hour,
+      minute: schedule.disableTime.minute,
+    );
+    final overnight =
+        end.hour * 60 + end.minute < start.hour * 60 + start.minute;
+    final label = scheduleLabel(status, paused: paused);
+    final needsAttention = switch (status) {
+      ScheduleStatus.failed ||
+      ScheduleStatus.pending ||
+      ScheduleStatus.unsupported => true,
+      _ => false,
+    };
+    final foreground = needsAttention
+        ? colors.error
+        : status == ScheduleStatus.active
+        ? (paused
+              ? colors.onSurfaceVariant
+              : Signal.active.ink(theme.brightness))
+        : colors.onSurfaceVariant;
+    const indent = Space.iconLane + Space.row;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(
+        Space.panel,
+        Space.panel,
+        Space.panel,
+        Space.sm,
       ),
-      child: Slidable(
-        endActionPane: ActionPane(
-          motion: const ScrollMotion(),
-          children: [
-            SlidableAction(
-              onPressed: (_) => onEdit(),
-              backgroundColor: colorScheme.primaryContainer,
-              foregroundColor: colorScheme.onPrimaryContainer,
-              icon: LucideIcons.pencil,
-              label: 'Edit',
-              borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AlignedRow(
+            icon: overnight ? Icons.bedtime_outlined : Icons.schedule_outlined,
+            iconColor: colors.primary,
+            title: schedule.name,
+            subtitle: formatRecurrence(context, schedule.daysOfWeek),
+            trailing: Semantics(
+              label: 'Enable ${schedule.name}',
+              child: Switch(value: schedule.isEnabled, onChanged: onToggle),
             ),
-            const SizedBox(width: AppConstants.spacingSm),
-            SlidableAction(
-              onPressed: (_) => onDelete(),
-              backgroundColor: colorScheme.errorContainer,
-              foregroundColor: colorScheme.onErrorContainer,
-              icon: LucideIcons.trash2,
-              label: 'Delete',
-              borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-            ),
-          ],
-        ),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
+          ),
+          const SizedBox(height: Space.sm),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: indent),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header row
-                Row(
-                  children: [
-                    // Icon
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: schedule.isEnabled
-                            ? colorScheme.primaryContainer
-                            : colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(
-                          AppConstants.borderRadiusMd,
-                        ),
-                      ),
-                      child: Icon(
-                        LucideIcons.plane,
-                        color: schedule.isEnabled
-                            ? colorScheme.primary
-                            : colorScheme.onSurfaceVariant,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spacingMd),
-
-                    // Title and description
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            schedule.name,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: schedule.isEnabled
-                                  ? colorScheme.onSurface
-                                  : colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          if (schedule.description != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              schedule.description!,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-
-                    // Toggle switch
-                    Switch(
-                      value: schedule.isEnabled,
-                      onChanged: onToggle,
-                    ),
-                  ],
+                Semantics(
+                  label: '${start.format(context)} – ${end.format(context)}',
+                  excludeSemantics: true,
+                  child: Wrap(
+                    spacing: Space.sm,
+                    children: [
+                      _Clock(start.format(context)),
+                      _Clock('– ${end.format(context)}'),
+                    ],
+                  ),
                 ),
-
-                const SizedBox(height: AppConstants.spacingMd),
-
-                // Time row
+                if (schedule.description case final description?
+                    when description.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.sm),
+                    child: Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.meta.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                  ),
                 Row(
                   children: [
-                    _buildTimeChip(
-                      context: context,
-                      icon: LucideIcons.plane,
-                      label: 'ON',
-                      time: schedule.enableTime.format(),
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppConstants.spacingMd),
-                    const Icon(
-                      LucideIcons.arrowRight,
-                      size: 16,
-                    ),
-                    const SizedBox(width: AppConstants.spacingMd),
-                    _buildTimeChip(
-                      context: context,
-                      icon: LucideIcons.wifi,
-                      label: 'OFF',
-                      time: schedule.disableTime.format(),
-                      color: colorScheme.tertiary,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppConstants.spacingMd),
-
-                // Days row
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.calendar,
-                      size: 14,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        activeDays,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        label,
+                        style: AppTypography.meta.copyWith(color: foreground),
                       ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'Options for ${schedule.name}',
+                      enabled: onEdit != null,
+                      clipBehavior: Clip.antiAlias,
+                      onSelected: (choice) {
+                        switch (choice) {
+                          case 'skip':
+                            onSkip?.call();
+                          case 'delay':
+                            onDelay?.call();
+                          case 'edit':
+                            onEdit?.call();
+                          case 'delete':
+                            onDelete?.call();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (onSkip != null)
+                          const _ScheduleMenuItem(
+                            'skip',
+                            'Skip next session',
+                            Icons.event_busy_outlined,
+                          ),
+                        if (onDelay != null)
+                          const _ScheduleMenuItem(
+                            'delay',
+                            'Delay next start',
+                            Icons.update,
+                          ),
+                        if (onSkip != null || onDelay != null)
+                          const PopupMenuDivider(),
+                        const _ScheduleMenuItem(
+                          'edit',
+                          'Edit schedule',
+                          Icons.edit_outlined,
+                        ),
+                        const _ScheduleMenuItem(
+                          'delete',
+                          'Delete schedule',
+                          Icons.delete_outline,
+                          destructive: true,
+                        ),
+                      ],
                     ),
                   ],
                 ),
+                for (final change in exceptions)
+                  Row(
+                    children: [
+                      Icon(
+                        change.skipped
+                            ? Icons.event_busy_outlined
+                            : Icons.update,
+                        size: Space.panel,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: Space.sm),
+                      Expanded(
+                        child: Text(
+                          change.skipped
+                              ? 'Next session skipped · ${formatDay(context, change.start, relative: false)}'
+                              : 'Next session · ${formatSession(context, change.adjusted ?? change.start, change.end)}',
+                          style: AppTypography.meta.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: onUndo == null
+                            ? null
+                            : () => onUndo!(change),
+                        child: const Text('Undo'),
+                      ),
+                    ],
+                  ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimeChip({
-    required BuildContext context,
-    required IconData icon,
-    required String label,
-    required String time,
-    required Color color,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppConstants.spacingMd,
-        vertical: AppConstants.spacingSm,
-      ),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(AppConstants.borderRadiusMd),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: color,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: color,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            time,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: colorScheme.onSurface,
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  String _getActiveDaysText() {
-    final allDaysSelected = schedule.daysOfWeek.every((day) => day);
-    final noDaysSelected = schedule.daysOfWeek.every((day) => !day);
-    final weekdaysSelected = schedule.daysOfWeek.sublist(0, 5).every((day) => day) &&
-        schedule.daysOfWeek.sublist(5).every((day) => !day);
-    final weekendsSelected = schedule.daysOfWeek.sublist(0, 5).every((day) => !day) &&
-        schedule.daysOfWeek.sublist(5).every((day) => day);
+class _ScheduleMenuItem extends PopupMenuItem<String> {
+  const _ScheduleMenuItem(
+    String value,
+    this.label,
+    this.icon, {
+    this.destructive = false,
+  }) : super(value: value, height: Space.touch, child: null);
 
-    if (allDaysSelected) return 'Every day';
-    if (noDaysSelected) return 'No days selected';
-    if (weekdaysSelected) return 'Weekdays';
-    if (weekendsSelected) return 'Weekends';
+  final String label;
+  final IconData icon;
+  final bool destructive;
 
-    // List individual days
-    final activeDays = <String>[];
-    for (int i = 0; i < 7; i++) {
-      if (schedule.daysOfWeek[i]) {
-        activeDays.add(AppConstants.dayNames[i]);
+  @override
+  PopupMenuItemState<String, _ScheduleMenuItem> createState() =>
+      _ScheduleMenuItemState();
+}
+
+class _ScheduleMenuItemState
+    extends PopupMenuItemState<String, _ScheduleMenuItem> {
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final ink = widget.destructive ? colors.error : colors.onSurface;
+    return MergeSemantics(
+      child: buildSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.xs),
+          child: TonalInkWell(
+            radius: Corners.tile,
+            color: widget.destructive ? colors.error : colors.primary,
+            onTap: handleTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: widget.height),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.row,
+                  vertical: Space.sm,
+                ),
+                child: Row(
+                  children: [
+                    Icon(widget.icon, color: ink, size: Space.panel),
+                    const SizedBox(width: Space.sm),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        style: AppTypography.body.copyWith(color: ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String scheduleLabel(ScheduleStatus status, {bool paused = false}) =>
+    switch (status) {
+      ScheduleStatus.active => paused ? 'Paused' : 'Active now',
+      ScheduleStatus.armed => 'Upcoming',
+      ScheduleStatus.inactive => 'Disabled',
+      ScheduleStatus.pending => 'Alarm access needed',
+      ScheduleStatus.failed => 'Needs attention',
+      ScheduleStatus.unsupported => 'Setup needed',
+    };
+
+class _Clock extends StatelessWidget {
+  const _Clock(this.value);
+  final String value;
+  @override
+  Widget build(BuildContext context) {
+    final local = MaterialLocalizations.of(context);
+    for (final period in [
+      local.anteMeridiemAbbreviation,
+      local.postMeridiemAbbreviation,
+    ]) {
+      final at = value.indexOf(period);
+      if (period.isNotEmpty && at >= 0) {
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: value.substring(0, at)),
+              TextSpan(text: period, style: AppTypography.meta),
+              TextSpan(text: value.substring(at + period.length)),
+            ],
+          ),
+          style: AppTypography.time,
+        );
       }
     }
-
-    if (activeDays.length <= 3) {
-      return activeDays.join(', ');
-    } else {
-      return '${activeDays.length} days a week';
-    }
+    return Text(value, style: AppTypography.time);
   }
 }

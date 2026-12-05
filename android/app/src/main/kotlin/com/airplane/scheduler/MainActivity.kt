@@ -1,152 +1,140 @@
 package com.airplane.scheduler
 
-import android.os.Bundle
-import android.util.Log
+import android.Manifest
+import android.app.UiModeManager
+import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
-import com.topjohnwu.superuser.Shell
+import io.flutter.plugin.common.StandardMethodCodec
 
 class MainActivity : FlutterActivity() {
-
-    private val CHANNEL = "com.airplane.scheduler/airplane_mode"
-    private val ROOT_CHANNEL = "com.airplane.scheduler/root"
-
-    private lateinit var permissionManager: PermissionManager
-    private lateinit var airplaneModeManager: AirplaneModeManager
-    private lateinit var alarmScheduler: AlarmScheduler
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        initializeRoot()
-        // Root request moved to onFlutterUiDisplayed — don't request here
+    private var notificationRequest: MethodChannel.Result? = null
+    override fun onStart() {
+        super.onStart()
+        SchedulerRuntime.get(this).visible(true)
     }
 
-    override fun onFlutterUiDisplayed() {
-        super.onFlutterUiDisplayed()
-        // Flutter UI is fully visible and window is focused
-        // Magisk popup will now appear reliably on first launch
-        forceRootRequest()
-    }
-
-    private fun initializeRoot() {
-        Shell.enableVerboseLogging = false
-        Shell.setDefaultBuilder(
-            Shell.Builder.create()
-                .setFlags(Shell.FLAG_REDIRECT_STDERR)
-                .setTimeout(10)
-        )
-    }
-
-    private fun forceRootRequest() {
-        Thread {
-            try {
-                val result = Shell.cmd("id").exec()
-                val isRoot = result.isSuccess &&
-                        result.out.any { it.contains("uid=0") }
-                if (isRoot) {
-                    Log.i("RootCheck", "Root granted")
-                } else {
-                    Log.w("RootCheck", "Root denied or not available")
-                }
-            } catch (e: Exception) {
-                Log.e("RootCheck", "Root request failed", e)
-            }
-        }.start()
-    }
-
-    private fun hasRoot(): Boolean {
-        val result = Shell.cmd("id").exec()
-        return result.isSuccess &&
-                result.out.any { it.contains("uid=0") }
+    override fun onStop() {
+        SchedulerRuntime.get(this).visible(false)
+        super.onStop()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-
-        permissionManager = PermissionManager(this)
-        airplaneModeManager = AirplaneModeManager(this)
-        alarmScheduler = AlarmScheduler(this)
-
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            CHANNEL
-        ).setMethodCallHandler { call, result ->
-
-            when (call.method) {
-
-                "hasExactAlarmPermission" ->
-                    result.success(permissionManager.hasExactAlarmPermission())
-
-                "requestExactAlarmPermission" -> {
-                    permissionManager.requestExactAlarmPermission()
-                    result.success(null)
-                }
-
-                "hasBatteryOptimizationExemption" ->
-                    result.success(permissionManager.hasBatteryOptimizationExemption())
-
-                "requestBatteryOptimizationExemption" -> {
-                    permissionManager.requestBatteryOptimizationExemption()
-                    result.success(null)
-                }
-
-                "toggleAirplaneMode" -> {
-                    val enable = call.argument<Boolean>("enable") ?: false
-                    result.success(airplaneModeManager.toggleAirplaneMode(enable))
-                }
-
-                "isAirplaneModeOn" ->
-                    result.success(airplaneModeManager.isAirplaneModeOn())
-
-                "openAirplaneModeSettings" -> {
-                    airplaneModeManager.openAirplaneModeSettings()
-                    result.success(null)
-                }
-
-                "scheduleAlarm" -> {
-                    val alarmId = call.argument<Int>("alarmId") ?: 0
-                    val hour = call.argument<Int>("hour") ?: 0
-                    val minute = call.argument<Int>("minute") ?: 0
-                    val enable = call.argument<Boolean>("enable") ?: false
-                    val scheduleName = call.argument<String>("scheduleName") ?: ""
-                    @Suppress("UNCHECKED_CAST")
-                    val daysOfWeek = call.argument<List<Boolean>>("daysOfWeek") ?: emptyList()
-                    alarmScheduler.scheduleAlarm(alarmId, hour, minute, daysOfWeek, enable, scheduleName)
-                    result.success(true)
-                }
-
-                "cancelAlarm" -> {
-                    val alarmId = call.argument<Int>("alarmId") ?: 0
-                    alarmScheduler.cancelAlarm(alarmId)
-                    result.success(true)
-                }
-
-                else -> result.notImplemented()
+        val scheduler = SchedulerRuntime.get(this)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        MethodChannel(messenger, "com.airplane.scheduler/setup", StandardMethodCodec.INSTANCE,
+            messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
+            try {
+                val store = LaunchSetupStore(applicationContext)
+                if (call.method == "readSetupStage") {
+                    result.success(mapOf("stage" to store.stage().wire))
+                } else if (call.method == "saveSetupStage") {
+                    val stage = LaunchStage.entries.first { it.wire == call.argument<String>("stage") }
+                    store.save(stage)
+                    result.success(emptyMap<String, String>())
+                } else result.notImplemented()
+            } catch (_: Exception) {
+                result.error("setup_storage_unavailable", "Setup preferences could not be saved or loaded", null)
             }
         }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/updates")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                private var registeredListener: ((Map<String, Any?>) -> Unit)? = null
 
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            ROOT_CHANNEL
-        ).setMethodCallHandler { call, result ->
-
-            when (call.method) {
-
-                "forceRootRequest" -> {
-                    forceRootRequest()
-                    result.success(true)
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    registeredListener = events::success
+                    scheduler.listener = registeredListener
                 }
 
-                "hasRootAccess" -> {
-                    Thread {
-                        val hasRoot = hasRoot()
-                        runOnUiThread { result.success(hasRoot) }
-                    }.start()
+                override fun onCancel(arguments: Any?) {
+                    if (scheduler.listener === registeredListener) scheduler.listener = null
+                    registeredListener = null
                 }
-
-                else -> result.notImplemented()
+            })
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/scheduler")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "airplaneSettings" -> open(Settings.ACTION_AIRPLANE_MODE_SETTINGS, null, result)
+                    "exactAlarmSettings" -> if (Build.VERSION.SDK_INT >= 31) {
+                        open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"), result)
+                    } else result.success(null)
+                    "notificationSettings" -> if (Build.VERSION.SDK_INT >= 26) {
+                        open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, null, result,
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                    } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
+                    "requestNotifications" -> requestNotifications(result)
+                    "requestSetupNotifications" -> requestNotifications(result, onceDuringSetup = true)
+                    "syncAppearanceBrightness" -> {
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            val night = when (call.arguments) {
+                                "dark" -> UiModeManager.MODE_NIGHT_YES
+                                "light" -> UiModeManager.MODE_NIGHT_NO
+                                else -> UiModeManager.MODE_NIGHT_AUTO
+                            }
+                            val applied = getSharedPreferences("launch_setup", MODE_PRIVATE)
+                            if (applied.getInt("nativeNight", -1) != night) {
+                                runCatching {
+                                    getSystemService(UiModeManager::class.java)?.setApplicationNightMode(night)
+                                    applied.edit().putInt("nativeNight", night).apply()
+                                }
+                            }
+                        }
+                        result.success(null)
+                    }
+                    else -> scheduler.call(call.method, call.arguments as? Map<*, *> ?: emptyMap<String, Any>()) {
+                        result.success(it)
+                    }
+                }
             }
+    }
+
+    private fun requestNotifications(result: MethodChannel.Result, onceDuringSetup: Boolean = false) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            result.success(null)
+            return
         }
+        if (notificationRequest != null) {
+            result.error("permission_pending", "Android is already checking notification access", null)
+            return
+        }
+        if (onceDuringSetup && !LaunchSetupStore(applicationContext).claimNotificationPrompt()) {
+            result.success(null)
+            return
+        }
+        notificationRequest = result
+        try {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
+        } catch (_: Exception) {
+            notificationRequest = null
+            result.error("permission_unavailable", "Android could not request notifications", null)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATIONS_REQUEST) {
+            notificationRequest?.success(null)
+            notificationRequest = null
+        }
+    }
+
+    private fun open(action: String, data: Uri?, result: MethodChannel.Result, intent: Intent = Intent(action, data)) {
+        try {
+            startActivity(intent)
+            result.success(null)
+        } catch (_: Exception) {
+            result.error("settings_unavailable", "Android could not open this settings page", null)
+        }
+    }
+    private companion object {
+        const val NOTIFICATIONS_REQUEST = 1003
     }
 }

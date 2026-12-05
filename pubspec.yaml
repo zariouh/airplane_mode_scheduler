@@ -1,59 +1,32 @@
 name: airplane_mode_scheduler
-description: A Material You designed app to schedule airplane mode automatically
+description: Schedule airplane mode on authorized rooted Android devices.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.12.0+21
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ^3.11.0
+  flutter: '>=3.41.9'
 
 dependencies:
   flutter:
     sdk: flutter
-  
-  # State Management
+  flutter_localizations:
+    sdk: flutter
   flutter_riverpod: ^2.6.1
-  
-  # Local Storage
-  shared_preferences: ^2.5.4
-  sqflite: ^2.4.2
-  path: ^1.9.1
-  
-  # Scheduling
-  workmanager: ^0.9.0+3
-  
-  # Notifications - FIXED: Use stable version
-  flutter_local_notifications: ^18.0.0
-  
-  # Permissions
-  permission_handler: ^12.0.1
-  app_settings: ^5.2.0
-  device_info_plus: ^12.3.0
-  
-  # UI Components
-  google_fonts: ^6.2.1
-  flutter_slidable: ^4.0.0
-  flutter_animate: ^4.5.2
-  shimmer: ^3.0.0
-  
-  # Utilities
   intl: ^0.20.2
-  uuid: ^4.5.1
-  logger: ^2.5.0
-  package_info_plus: ^9.0.0
-  
-  # Icons
-  cupertino_icons: ^1.0.8
-  lucide_icons: ^0.257.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  shared_preferences_platform_interface: ^2.4.2
 
 flutter:
   uses-material-design: true
-  
-  # REMOVED: assets section since folder doesn't exist
-  # If you add images later, uncomment this:
-  # assets:
-  #   - assets/images/
+  assets:
+    - assets/fonts/OFL-Manrope.txt
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf

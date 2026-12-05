@@ -1,15 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:intl/intl.dart';
+
+import '../design/theme.dart';
+import '../widgets/airplane_mode_pill.dart';
+import '../widgets/session_deadline.dart';
+import '../models/schedule_model.dart';
 import '../providers/schedule_provider.dart';
-import '../utils/constants.dart';
-import '../widgets/quick_sleep_card.dart';
-import '../widgets/schedule_card.dart';
-import '../widgets/empty_state.dart';
+import '../services/scheduler_service.dart';
+import '../utils/format_transition.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/product_layout.dart';
+import '../widgets/preset_row.dart';
+import '../widgets/schedule_card.dart';
+import '../widgets/system_airplane_settings.dart';
+import '../widgets/temporary_schedule_dialog.dart';
 import 'add_schedule_screen.dart';
+import 'history_screen.dart';
 import 'settings_screen.dart';
+import 'onboarding_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -19,288 +30,720 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  int _currentIndex = 0;
+  int _tab = 0;
+  bool _busy = false;
+  bool _setupOpen = false;
 
-  @override
-  Widget build(BuildContext context) {
-    final schedules = ref.watch(scheduleListProvider);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final now = DateTime.now();
-
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // App Bar
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Schedules',
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            DateFormat('EEEE, MMM d').format(now),
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => _openSettings(),
-                      icon: const Icon(LucideIcons.settings),
-                      style: IconButton.styleFrom(
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                      ),
-                    ),
-                    const SizedBox(width: AppConstants.spacingSm),
-                    FilledButton.icon(
-                      onPressed: () => _addNewSchedule(),
-                      icon: const Icon(LucideIcons.plus, size: 18),
-                      label: const Text('Add'),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppConstants.spacingMd,
-                          vertical: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Quick Sleep Mode Card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingMd,
-                ),
-                child: QuickSleepCard(
-                  onTap: () => _createQuickSleepSchedule(),
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingLg),
-            ),
-
-            // Upcoming Section Header
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppConstants.spacingMd,
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      'Upcoming',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () => _refreshSchedules(),
-                      icon: const Icon(LucideIcons.refreshCw, size: 16),
-                      label: const Text('Refresh'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingSm),
-            ),
-
-            // Schedules List
-            schedules.when(
-              data: (scheduleList) {
-                if (scheduleList.isEmpty) {
-                  return const SliverToBoxAdapter(
-                    child: EmptyState(),
-                  );
-                }
-
-                return SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final schedule = scheduleList[index];
-                      return ScheduleCard(
-                        schedule: schedule,
-                        onToggle: (enabled) => _toggleSchedule(schedule.id, enabled),
-                        onEdit: () => _editSchedule(schedule.id),
-                        onDelete: () => _deleteSchedule(schedule.id),
-                      );
-                    },
-                    childCount: scheduleList.length,
-                  ),
-                );
-              },
-              loading: () => const SliverToBoxAdapter(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppConstants.spacingLg),
-                    child: CircularProgressIndicator(),
-                  ),
-                ),
-              ),
-              error: (error, stack) => SliverToBoxAdapter(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppConstants.spacingLg),
-                    child: Column(
-                      children: [
-                        Icon(
-                          LucideIcons.alertCircle,
-                          size: 48,
-                          color: colorScheme.error,
-                        ),
-                        const SizedBox(height: AppConstants.spacingMd),
-                        Text(
-                          'Error loading schedules',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Text(
-                          error.toString(),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.error,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: AppConstants.spacingXl),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addNewSchedule(),
-        icon: const Icon(LucideIcons.plus),
-        label: const Text('New Schedule'),
-      ),
-      bottomNavigationBar: BottomNavBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => _onNavTap(index),
-      ),
-    );
+  void _refresh() {
+    unawaited(ref.read(scheduleProvider.notifier).refresh());
   }
 
-  void _onNavTap(int index) {
-    setState(() {
-      _currentIndex = index;
-    });
-
-    if (index == 1) {
-      // History tab - could show execution history
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('History feature coming soon!'),
-          duration: Duration(seconds: 2),
+  Future<void> _openSetup() async {
+    if (_setupOpen) return;
+    _setupOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (route) => OnboardingScreen(
+            onFinished: (_) async => Navigator.of(route).pop(),
+          ),
         ),
       );
+    } finally {
+      _setupOpen = false;
     }
   }
 
-  void _addNewSchedule() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const AddScheduleScreen(),
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = ref.watch(scheduleProvider);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(['Schedules', 'History', 'Settings'][_tab]),
+        actions: [
+          if (_tab == 0)
+            IconButton(
+              tooltip: 'Add schedule',
+              onPressed: _busy || !snapshot.hasValue ? null : () => _edit(),
+              style: IconButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                foregroundColor: Theme.of(context).colorScheme.primary,
+              ),
+              icon: const Icon(Icons.add),
+            ),
+          const SizedBox(width: Space.sm),
+        ],
+      ),
+      body: switch (_tab) {
+        1 => const HistoryScreen(),
+        2 => const SettingsScreen(),
+        _ => snapshot.when(
+          data: _schedules,
+          loading: () => const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(semanticsLabel: 'Loading schedules'),
+                SizedBox(height: Space.row),
+                Text('Checking schedules…'),
+              ],
+            ),
+          ),
+          error: (error, _) => PageList(
+            children: [
+              EmptyState(
+                icon: Icons.error_outline,
+                title: 'Schedules couldn’t load',
+                message: 'Try loading your saved schedules again.',
+                action: TextButton(
+                  onPressed: _refresh,
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      },
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: _tab,
+        onTap: (index) => setState(() => _tab = index),
       ),
     );
   }
 
-  void _editSchedule(String id) {
-    // Navigate to edit screen with schedule ID
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AddScheduleScreen(scheduleId: id),
+  Widget _schedules(SchedulerSnapshot snapshot) {
+    final next = snapshot.nextOn;
+    final isPaused = snapshot.manualUntil != null;
+    final needsRecoveryHelp =
+        snapshot.restorationFailed ||
+        snapshot.overrideReason == 'recovery' ||
+        snapshot.commandPhase == 'uncertain' ||
+        snapshot.commandPhase == 'stalled';
+    final setupHelp = needsRecoveryHelp || snapshot.transitionPending
+        ? null
+        : switch (snapshot.airplaneControlAccess) {
+            AirplaneControlAccess.ready =>
+              snapshot.exact ? null : 'Allow alarms to run schedules on time.',
+            AirplaneControlAccess.required =>
+              'Allow root access to switch automatically.',
+            AirplaneControlAccess.denied =>
+              'Restore root access to switch automatically.',
+            AirplaneControlAccess.unavailable =>
+              'Automatic switching needs a rooted phone.',
+            AirplaneControlAccess.unsupported =>
+              'Airplane-mode control is unavailable.',
+            AirplaneControlAccess.unverified =>
+              'Confirm airplane-mode control to finish setup.',
+            AirplaneControlAccess.pending => null,
+          };
+    return PageList(
+      children: [
+        _status(snapshot),
+        if (snapshot.restorationFailed) ...[
+          const SizedBox(height: Space.row),
+          _recovery(snapshot),
+        ] else if (needsRecoveryHelp) ...[
+          const SizedBox(height: Space.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _openSystemSettings,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text(systemAirplaneSettingsLabel),
+            ),
+          ),
+        ],
+        if (setupHelp != null) ...[
+          const SizedBox(height: Space.row),
+          Panel(
+            onTap: _openSetup,
+            child: AlignedRow(
+              icon: Icons.info_outline,
+              title: 'Finish setup',
+              subtitle: setupHelp,
+              trailing: const Icon(Icons.chevron_right),
+            ),
+          ),
+        ],
+        if (next != null) ...[
+          const SizedBox(height: Space.row),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Space.panel,
+              vertical: Space.xs,
+            ),
+            child: AlignedRow(
+              icon: Icons.event_outlined,
+              title: 'Next scheduled session',
+              subtitle: formatSession(context, next, snapshot.nextSessionEnd),
+            ),
+          ),
+        ],
+        if (snapshot.quickEnd == null) ...[
+          const SizedBox(height: Space.row),
+          Panel(
+            onTap: _busy || needsRecoveryHelp || snapshot.transitionPending
+                ? null
+                : () => _temporary(TemporaryAction.start),
+            child: const AlignedRow(
+              icon: Icons.timer_outlined,
+              title: 'Quick session',
+              subtitle: 'Turn on for a set duration',
+              trailing: Icon(Icons.chevron_right),
+              centerTrailing: true,
+            ),
+          ),
+        ],
+        const SectionTitle('Your schedules'),
+        if (snapshot.schedules.isEmpty)
+          const EmptyState(
+            icon: Icons.event_available_outlined,
+            title: 'No schedules yet',
+            message: 'Choose when airplane mode turns on and off.',
+          ),
+        for (final schedule in snapshot.schedules) ...[
+          ScheduleCard(
+            key: ValueKey(schedule.id),
+            schedule: schedule,
+            status: snapshot.statusOf(schedule.id),
+            paused: isPaused,
+            onToggle: _busy
+                ? null
+                : (enabled) =>
+                      unawaited(_change('setEnabled', schedule.id, enabled)),
+            onEdit: _busy ? null : () => unawaited(_edit(schedule)),
+            onDelete: _busy ? null : () => unawaited(_delete(schedule)),
+            onSkip:
+                _busy ||
+                    !schedule.isEnabled ||
+                    snapshot.upcomingOccurrences[schedule.id] == null
+                ? null
+                : () => _temporary(
+                    TemporaryAction.skip,
+                    schedule,
+                    snapshot.upcomingOccurrences[schedule.id],
+                  ),
+            onDelay:
+                _busy ||
+                    !schedule.isEnabled ||
+                    snapshot.upcomingOccurrences[schedule.id] == null
+                ? null
+                : () => _temporary(
+                    TemporaryAction.delay,
+                    schedule,
+                    snapshot.upcomingOccurrences[schedule.id],
+                  ),
+            exceptions: snapshot.occurrenceExceptions[schedule.id] ?? const [],
+            onUndo: _busy
+                ? null
+                : (change) =>
+                      _temporary(TemporaryAction.undo, schedule, change),
+          ),
+          const SizedBox(height: Space.sm),
+        ],
+        if (snapshot.schedules.isEmpty) ...[
+          const SizedBox(height: Space.row),
+          FilledButton.icon(
+            onPressed: _busy ? null : () => _edit(),
+            icon: const Icon(Icons.add),
+            label: const Text('Create a schedule'),
+          ),
+        ],
+        const SizedBox(height: Space.panel),
+        const Divider(),
+        const SectionTitle('Presets', compact: true),
+        for (final preset in SchedulePreset.values)
+          PresetRow(
+            preset: preset,
+            saved: snapshot.savedPreset(preset),
+            onTap: _busy
+                ? null
+                : () => unawaited(
+                    _openPreset(preset, snapshot.savedPreset(preset)),
+                  ),
+          ),
+      ],
+    );
+  }
+
+  Widget _status(SchedulerSnapshot snapshot) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final observed = snapshot.observed;
+    final until = snapshot.manualUntil;
+    final phase = snapshot.commandPhase;
+    final error =
+        snapshot.restorationFailed ||
+        phase == 'uncertain' ||
+        phase == 'stalled';
+    final recoveryPause =
+        until != null && snapshot.overrideReason == 'recovery';
+    final tint = snapshot.transitionPending && !error
+        ? Signal.pending.ink(theme.brightness)
+        : recoveryPause && !error
+        ? Signal.pause.ink(theme.brightness)
+        : colors.primary;
+    final background = error || until != null
+        ? colors.surfaceContainerLow
+        : snapshot.transitionPending
+        ? Color.alphaBlend(
+            tint.withValues(alpha: .09),
+            colors.surfaceContainerLow,
+          )
+        : colors.primaryContainer;
+    final end = snapshot.nextOff;
+    final handlesOff =
+        snapshot.restorationOwned || snapshot.scheduledOffAt != null;
+    final upcomingOff =
+        !snapshot.scheduleWantsOn &&
+            !snapshot.keepOn &&
+            snapshot.essentialAccessReady
+        ? snapshot.nextSessionEnd
+        : null;
+    final scheduledOff = snapshot.scheduledOffAt ?? upcomingOff;
+    final state = switch (phase) {
+      'stalled' => 'Switching needs attention',
+      'uncertain' => 'Switching could not be confirmed',
+      'settling' when snapshot.transitionPending => 'Checking airplane mode…',
+      'running' when snapshot.autoResumePending => 'Resuming…',
+      'running' when snapshot.commandTarget == true =>
+        'Turning airplane mode on…',
+      'running' => 'Turning airplane mode off…',
+      _ when snapshot.transitionPending => 'Checking permissions…',
+      _ when snapshot.restorationFailed => null,
+      _ when recoveryPause => 'Scheduling paused for recovery',
+      _ when until != null && observed == true && scheduledOff != null =>
+        'Automatic turn-on paused',
+      _
+          when until != null &&
+              (snapshot.overrideReason == 'manual_on' ||
+                  snapshot.overrideReason == 'manual_off') =>
+        'You paused scheduling',
+      _ when until != null => 'Scheduling paused',
+      _ when snapshot.statuses.containsValue('failed') =>
+        'A schedule needs attention',
+      _ when observed == null => null,
+      _
+          when snapshot.quickEnd != null &&
+              snapshot.restorationOwned &&
+              observed == true =>
+        'Quick session active',
+      _
+          when snapshot.scheduleWantsOn &&
+              snapshot.restorationOwned &&
+              observed == true =>
+        'Scheduled session active',
+      _ when snapshot.scheduleWantsOn => 'Schedule window active',
+      _ when observed == true && upcomingOff != null =>
+        'Next scheduled turn-off ${formatTransition(context, upcomingOff, relative: true)}.',
+      _ when observed == true => 'You control when it turns off',
+      _ when snapshot.nextOn != null && snapshot.essentialAccessReady =>
+        'Ready for the next session',
+      _ => null,
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Panel(
+        color: background,
+        child: AlignedRow(
+          icon: switch (observed) {
+            true => Icons.airplanemode_active,
+            false => Icons.airplanemode_inactive,
+            null => Icons.flight_outlined,
+          },
+          title: 'Airplane mode',
+          titlePill: AirplaneModePill(observed: observed),
+          titleStyle: AppTypography.status.copyWith(color: colors.onSurface),
+          iconColor: tint,
+          subtitle: state,
+          details: [
+            if (until != null && !error && !snapshot.transitionPending)
+              ..._pauseDetails(snapshot, until, scheduledOff)
+            else if (until == null &&
+                snapshot.scheduleWantsOn &&
+                end != null) ...[
+              if (handlesOff &&
+                  !error &&
+                  !snapshot.transitionPending &&
+                  observed == true)
+                SessionDeadline(end)
+              else
+                Text(
+                  'Scheduled window ends ${formatTransition(context, end, relative: true)}.',
+                ),
+              if (!handlesOff && observed == true)
+                const Text('You control when airplane mode turns off.'),
+            ] else if (until == null && snapshot.scheduleWantsOn && end == null)
+              const Text('These schedules have no shared end time.'),
+            if (snapshot.quickEnd case final quickEnd?) ...[
+              if (end != quickEnd || until != null)
+                Text(
+                  'Quick session ends ${formatTransition(context, quickEnd, relative: true)}.',
+                ),
+              Wrap(
+                spacing: Space.sm,
+                children: [
+                  TextButton(
+                    onPressed:
+                        _busy ||
+                            error ||
+                            recoveryPause ||
+                            snapshot.transitionPending
+                        ? null
+                        : () => _temporary(TemporaryAction.extend),
+                    child: const Text('Extend session'),
+                  ),
+                  TextButton(
+                    onPressed: _busy || snapshot.transitionPending
+                        ? null
+                        : () => _temporary(TemporaryAction.end),
+                    child: const Text('End session'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Future<void> _deleteSchedule(String id) async {
+  Future<void> _temporary(
+    TemporaryAction action, [
+    Schedule? schedule,
+    ScheduledOccurrence? occurrence,
+  ]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => TemporaryScheduleDialog(
+          action: action,
+          scheduleId: schedule?.id,
+          scheduleName: schedule?.name,
+          occurrence: occurrence,
+          preview: (arguments) => ref
+              .read(schedulerServiceProvider)
+              .call('temporaryPreview', arguments),
+          apply: (arguments) => ref
+              .read(scheduleProvider.notifier)
+              .update('temporaryApply', arguments),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<Widget> _pauseDetails(
+    SchedulerSnapshot snapshot,
+    DateTime until,
+    DateTime? scheduledOff,
+  ) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final recovering = snapshot.overrideReason == 'recovery';
+    final end = snapshot.nextOff;
+    final now = DateTime.now();
+    // Native Resume still checks alarms and the live setting before requesting ON.
+    final resumesWindow =
+        !recovering &&
+        snapshot.scheduleWantsOn &&
+        snapshot.observed == false &&
+        snapshot.commandPhase == null &&
+        snapshot.root == 'authorized' &&
+        snapshot.exact &&
+        end != null &&
+        end.isAfter(now) &&
+        until.isAfter(now) &&
+        (snapshot.statuses.containsValue('active') ||
+            snapshot.quickEnd != null && snapshot.restorationOwned) &&
+        snapshot.statuses.values.every(
+          (status) =>
+              status == 'active' || status == 'armed' || status == 'inactive',
+        );
+    final time = TimeOfDay.fromDateTime(until).format(context);
+    final automatic = snapshot.autoResumePolicy;
+    final earliest = snapshot.autoResumeAt;
+    final condition = automatic == InterruptionPolicy.smart
+        ? ' when your phone is locked and resting'
+        : '';
+    final autoStatus = earliest != null && earliest.isAfter(now)
+        ? 'Auto-resume after ${formatTransition(context, earliest, relative: true)}$condition.'
+        : snapshot.autoResumeWait == 'android_opportunity'
+        ? 'Waiting for an Android-managed opportunity$condition.'
+        : snapshot.autoResumeWait == 'observation' ||
+              snapshot.autoResumeWait == null &&
+                  snapshot.androidManagedDetection &&
+                  earliest == null
+        ? 'Waiting for another observation$condition.'
+        : 'Waiting for a background check$condition.';
+    return [
+      Wrap(
+        spacing: Space.sm,
+        runSpacing: Space.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Until $time', style: AppTypography.pauseDeadline),
+          Text(
+            formatDay(context, until),
+            style: AppTypography.meta.copyWith(color: muted),
+          ),
+        ],
+      ),
+      if (!recovering && snapshot.observed == true && scheduledOff != null)
+        SessionDeadline(scheduledOff),
+      if (automatic != null) ...[
+        const SizedBox(height: Space.xs),
+        Text(autoStatus, style: AppTypography.body.copyWith(color: muted)),
+      ],
+      if (resumesWindow && automatic == null) ...[
+        const SizedBox(height: Space.xs),
+        Text(
+          'Resuming now turns airplane mode back on.',
+          style: AppTypography.body.copyWith(color: muted),
+        ),
+      ],
+      Wrap(
+        spacing: Space.row,
+        children: [
+          TextButton(
+            style: inlineActionStyle,
+            onPressed: _busy ? null : () => _control('resumeAutomation'),
+            child: const Text('Resume now'),
+          ),
+          if (automatic != null)
+            TextButton(
+              style: inlineActionStyle,
+              onPressed: _busy
+                  ? null
+                  : () => _control('stayPaused', {
+                      'session': snapshot.pauseSession,
+                      'pause': snapshot.pauseToken,
+                    }),
+              child: const Text('Stay paused'),
+            ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _recovery(SchedulerSnapshot snapshot) {
+    final colors = Theme.of(context).colorScheme;
+    return Panel(
+      color: colors.errorContainer,
+      child: AlignedRow(
+        icon: Icons.warning_amber,
+        title: 'Airplane mode needs attention',
+        foreground: colors.onErrorContainer,
+        subtitle: snapshot.transitionPending
+            ? 'Use Android Settings to turn airplane mode off.'
+            : 'Try turning it off again, or use Android Settings.',
+        details: [
+          Wrap(
+            spacing: Space.sm,
+            runSpacing: Space.xs,
+            children: [
+              FilledButton(
+                onPressed: _busy || snapshot.transitionPending
+                    ? null
+                    : () => _control('recoverConnectivity'),
+                child: const Text('Restore connectivity'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onErrorContainer,
+                ),
+                onPressed: _openSystemSettings,
+                child: const Text(systemAirplaneSettingsLabel),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openSystemSettings() =>
+      openSystemAirplaneSettings(context, ref.read(schedulerServiceProvider));
+
+  Future<void> _control(String method, [Map<String, Object?>? args]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await ref
+          .read(scheduleProvider.notifier)
+          .update(method, args);
+      if (!mounted) return;
+      final operation = result['operation'] as Map?;
+      final message = switch ((method, operation?['outcome'])) {
+        ('stayPaused', _) => 'Automatic resumption cancelled.',
+        ('recoverConnectivity', _) when operation?['pending'] == true =>
+          'Turning airplane mode off…',
+        ('recoverConnectivity', 'success') =>
+          'Checking that airplane mode is off.',
+        ('recoverConnectivity', _) =>
+          'Couldn’t confirm airplane mode off. Try Android Settings.',
+        ('resumeAutomation', _) when result['transitionPending'] == true =>
+          'Switching airplane mode…',
+        ('resumeAutomation', _) when result['manualUntil'] != null =>
+          'Scheduling is still paused.',
+        ('resumeAutomation', _)
+            when result['outcome'] != 'success' ||
+                result['restorationFailed'] == true ||
+                result['commandPhase'] == 'uncertain' ||
+                result['commandPhase'] == 'stalled' =>
+          'Pause ended. Scheduling needs attention.',
+        _ => 'Automatic scheduling resumed.',
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (mounted) {
+        final message = switch (method) {
+          'stayPaused' =>
+            'Couldn’t update this pause. Check the current session.',
+          'resumeAutomation' => 'Couldn’t resume scheduling. Try again.',
+          _ => 'Couldn’t start recovery. Try Android Settings.',
+        };
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openPreset(SchedulePreset preset, Schedule? saved) async {
+    if (_busy) return;
+    if (saved?.isEnabled == true) {
+      await _edit(saved);
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => PresetPreview(preset: preset, saved: saved),
+      );
+      if (!mounted || confirmed != true) return;
+      if (saved == null) {
+        await _updateSchedule('enablePreset', {'presetId': preset.id});
+      } else {
+        await _updateSchedule('setEnabled', {'id': saved.id, 'enabled': true});
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit([Schedule? schedule]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final savedId = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AddScheduleScreen(schedule: schedule),
+        ),
+      );
+      if (mounted && savedId != null) _showStatus(savedId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete(Schedule schedule) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Schedule?'),
-        content: const Text(
-          'This action cannot be undone. The schedule will be permanently deleted.',
-        ),
+        scrollable: true,
+        title: const Text('Delete schedule?'),
+        content: Text('“${schedule.name}” will be removed.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+            style: destructiveButtonStyle(
+              Theme.of(context).colorScheme,
+              filled: true,
             ),
             child: const Text('Delete'),
           ),
         ],
       ),
     );
+    if (confirmed == true && mounted && !_busy) {
+      await _change('deleteSchedule', schedule.id);
+    }
+  }
 
-    if (confirmed == true) {
-      await ref.read(scheduleListProvider.notifier).deleteSchedule(id);
+  Future<void> _change(String method, [String? id, bool? enabled]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _updateSchedule(method, {'id': id, 'enabled': enabled});
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _updateSchedule(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
+    try {
+      final result = await ref
+          .read(scheduleProvider.notifier)
+          .update(method, arguments);
+      if (mounted) {
+        if (method == 'deleteSchedule') {
+          final message = result['outcome'] == 'success'
+              ? 'Schedule deleted.'
+              : 'Schedule deleted. Check the status of remaining schedules.';
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(message)));
+        } else {
+          _showStatus(
+            (result['savedId'] as String?) ?? arguments['id'] as String,
+          );
+        }
+      }
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Schedule deleted'),
-            duration: Duration(seconds: 2),
+            content: Text('Couldn’t update your schedules. Try again.'),
           ),
         );
       }
     }
   }
 
-  Future<void> _toggleSchedule(String id, bool enabled) async {
-    await ref.read(scheduleListProvider.notifier).toggleSchedule(id, enabled);
-  }
-
-  Future<void> _createQuickSleepSchedule() async {
-    await ref.read(scheduleListProvider.notifier).createQuickSleepMode();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Quick Sleep Mode schedule created!'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  void _refreshSchedules() {
-    ref.read(scheduleListProvider.notifier).refresh();
-  }
-
-  void _openSettings() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const SettingsScreen(),
-      ),
-    );
+  void _showStatus(String id) {
+    final snapshot = ref.read(scheduleProvider).valueOrNull;
+    final status = snapshot?.statusOf(id);
+    final message = switch (status) {
+      ScheduleStatus.active || ScheduleStatus.armed => 'Schedule ready.',
+      ScheduleStatus.inactive => 'Schedule saved and disabled.',
+      ScheduleStatus.unsupported =>
+        'Schedule saved. Finish setup to switch automatically.',
+      ScheduleStatus.pending => 'Schedule saved. Allow alarms in Settings.',
+      _ =>
+        snapshot?.operationReason ??
+            'Schedule saved. Alarm registration or execution needs attention.',
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }

@@ -1,268 +1,115 @@
 # Airplane Mode Scheduler
 
-A beautiful Material You designed Android app that allows you to schedule airplane mode automatically. Perfect for sleep schedules, work hours, or any time you want your device to automatically disconnect from all networks.
+Schedule airplane mode on Android. Automatic changes require a device with root access and explicit authorization for Airplane Mode Scheduler. The app stores schedules and history locally and works offline. On a stock device, you can manage schedules and open Android’s airplane-mode settings from the app.
 
-![Material You Design](https://img.shields.io/badge/Material%20You-3.0-blue)
-![Flutter](https://img.shields.io/badge/Flutter-3.16+-blue)
-![Android](https://img.shields.io/badge/Android-5.0+-green)
+## Setup
 
-## Features
+On a fresh install, **Go Airplane** shows both essential permissions and optional notification switches on one page. Tap either permission row to start with that requirement. **Explore the app** defers setup and keeps your choices. Existing installations open directly to Schedules. An unfinished setup reopens with your current permissions and choices.
 
-- **Quick Sleep Mode**: One-tap setup for bedtime airplane mode
-- **Custom Schedules**: Create multiple schedules with different times and days
-- **Material You Design**: Beautiful, modern UI with dynamic theming
-- **Background Execution**: Works even when the app is closed
-- **Battery Optimization**: Handles all necessary permissions for reliable operation
-- **Notifications**: Get notified when airplane mode is toggled
+The **Root access** row requests authorization in your root manager and uses a read-only check for airplane-mode control. The **Alarms & reminders** row opens the Android special-access screen. The two rows reflect confirmed access and the page offers **Open schedules** when both essentials are ready. **Session controls** and **Schedule notifications** are independent and optional. Setup shows a link to Android notification settings when a selected feature is blocked. **Finish setup** on Schedules reopens the same Go Airplane page with your current access and notification preferences.
 
-## Screenshots
+1. Open **Settings → Permissions → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
+2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
+3. Add a schedule. A schedule’s switch records your preference. Its status tells you whether Android registered the alarms or needs your attention.
+4. Enable **Schedule notifications** if you want to see execution results. Android can independently block notifications. The **History** tab keeps the most recent 200 entries and has a clear action.
 
-*Coming soon*
+## What a schedule does
 
-## Prerequisites
+- Selected weekdays are start days. A Monday schedule from 10 p.m. to 7 a.m. ends on Tuesday morning. Equal start and end times and empty weekday selections are invalid.
+- Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
+- A manual change can pause automatic turn-on until the next ON or OFF boundary of the combined schedule. **Resume now** clears that pause. A scheduled window still turns airplane mode off at its ending time, even if airplane mode was already on at the start. In Settings, **Keep airplane mode on** explicitly skips scheduled turn-off until you turn airplane mode off.
+- Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
+- **Presets** offers Quick Sleep (10:00 PM to 7:00 AM next day) and Evening Wind Down (7:00 PM to 9:00 PM same day), both daily. A preview shows the actual times and days before adding or re-enabling a preset. An enabled preset opens its saved schedule in the editor. Confirmation can switch airplane mode on right away if the schedule is active.
+- **Quick session** on Schedules turns on airplane mode for a selected duration from 1 minute to 24 hours. The preview includes overlapping or adjacent schedules that would keep it on longer. Extend adds to the Quick session’s own end, up to 24 hours from its start. Ending a Quick session leaves any overlapping recurring schedule in effect. The duration uses Android’s elapsed clock. After a reboot, the Quick session ends and the scheduler restores connectivity when no recurring window still needs airplane mode.
+- A schedule’s options menu offers **Skip next session** and **Delay next start**. Both apply to the selected occurrence only. Delay keeps the original ending time, and Undo asks before restoring an occurrence that has already started. One-time changes follow the original start date in the local timezone and expire after that occurrence ends. Editing, disabling, or deleting a schedule clears its one-time changes.
+- **Settings → Advanced → Open system airplane-mode settings** opens Android’s own airplane-mode screen. It remains available during switching and recovery and when root access is missing. Android Quick Settings can also change airplane mode manually.
+- **Settings → Advanced** contains **Check airplane-mode control**, which reads root access and the Android setting, and **Copy diagnostic report**, which copies the complete troubleshooting trace. See the [device checklist](UX_1_3.md).
+- **Settings → Appearance** lets you choose Refined Violet, Midnight Blue, or Slate Mint and follow the system brightness or select light or dark. Both choices are saved locally. See the [typography, colors and visual tests](DESIGN.md).
 
-Before using this app, you need to grant a special permission via ADB (Android Debug Bridge). This is a one-time setup required for the app to control airplane mode automatically.
+### Background and recovery
 
-### Why is ADB required?
+The app recalculates from SQLite after reboot and unlock, an app update, a clock or timezone change, Android granting exact-alarm access, or reopening the app. A delayed alarm recalculates the current window. Before scheduled ON, the app registers the matching OFF deadline as a user-visible Android alarm-clock alarm. An owned session stays protected until the OFF setting settles or you explicitly take ownership. If restoration fails, the app attempts up to three retries after the first attempt. The Schedules tab offers **Restore connectivity** and a shortcut to Android Settings. Android can delay ordinary scheduled starts under Doze, cancel exact alarms when access is revoked, and prevent app execution after force-stop. Root providers and device policies can also prevent switching.
 
-Android disabled programmatic airplane mode control starting from Android 7.0 (API 24) for security reasons. The only way for non-system apps to toggle airplane mode is through the `WRITE_SECURE_SETTINGS` permission, which can only be granted via ADB.
+## Build directly in Codex
 
-## Setup Instructions
+Use Flutter **3.41.9** (Dart 3.11.5), **JDK 17**, Android SDK platform **36**, build-tools **35.0.0**, and NDK **28.2.13676358**. The checked-in wrapper uses Gradle **8.14** with Android Gradle Plugin **8.11.1** and Kotlin **2.2.0**. The minimum supported Android version is Android 7.0 (API 24). Obtain Flutter and Android tooling from their official distributions. Point `JAVA_HOME` at a full JDK and `ANDROID_HOME` at the installed Android SDK. Codex needs access to Google Maven, Maven Central, Gradle distributions and Plugin Portal, Flutter’s artifact server, and JitPack for `libsu`.
 
-### Step 1: Enable Developer Options
+From the repository root in Codex:
 
-1. Open **Settings** on your Android device
-2. Go to **About Phone**
-3. Find **Build Number** and tap it 7 times
-4. You'll see a message: "You are now a developer!"
-
-### Step 2: Enable USB Debugging
-
-1. Go to **Settings** > **System** > **Developer Options**
-2. Enable **USB Debugging**
-3. On some devices (Xiaomi/Redmi), also enable **USB Debugging (Security Settings)**
-
-### Step 3: Download ADB Tools
-
-Download the Android SDK Platform Tools for your computer:
-- [Windows](https://dl.google.com/android/repository/platform-tools-latest-windows.zip)
-- [Mac](https://dl.google.com/android/repository/platform-tools-latest-darwin.zip)
-- [Linux](https://dl.google.com/android/repository/platform-tools-latest-linux.zip)
-
-Extract the downloaded file to a folder on your computer.
-
-### Step 4: Connect Your Device
-
-1. Connect your Android device to your computer via USB
-2. On your device, allow USB debugging when prompted
-3. Open a terminal/command prompt in the platform-tools folder
-
-### Step 5: Verify Connection
-
-Run this command to verify your device is connected:
-
-```bash
-adb devices
+```sh
+flutter --version
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub
+python3 tool/test_migration.py
+flutter build apk --debug --no-pub
+(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest)
 ```
 
-You should see your device listed.
+The build writes `build/app/outputs/flutter-apk/app-debug.apk` on success. Run the following against that file to inspect your local test build:
 
-### Step 6: Grant Permission
-
-Run this command to grant the required permission:
-
-```bash
-adb shell pm grant com.airplane.scheduler android.permission.WRITE_SECURE_SETTINGS
+```sh
+apk=build/app/outputs/flutter-apk/app-debug.apk
+test -f "$apk"
+wc -c < "$apk"
+sha256sum "$apk"
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
+"$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk"
 ```
 
-### Step 7: Verify in App
+If Gradle cannot resolve Android dependencies, the same Kotlin planner and state-machine tests can run through JUnit with `tool/test-native-jvm.sh /path/to/gradle-8.14/lib`. These tests do not exercise Android firmware, resource packaging, or Gradle’s Android test task.
 
-1. Open the Airplane Mode Scheduler app
-2. Go to Settings
-3. Tap "Verify Permission" to confirm the permission was granted
+### Deliver an update through the draft GitHub Release
 
-## Building with Codemagic
+Use [Android draft delivery](.github/workflows/android-draft-delivery.yml). A push that changes the workflow on `fix/scheduler-reliability` starts it. Pin the APK source commit and expected APK version, and verify the numeric draft release ID and existing target. Each attachment's notes record its own source commit.
 
-This project is configured for [Codemagic](https://codemagic.io) CI/CD. To build:
+Follow the [owner signing setup](SIGNING.md) before running delivery. The job requires both signing secrets and the pinned public certificate fingerprint. It verifies the signed ARM64 APK and increasing version code before uploading. Its summary links to the draft, where each APK has a matching checksum.
 
-### 1. Fork/Clone this Repository
+## Updates and signing
 
-```bash
-git clone https://github.com/yourusername/airplane-mode-scheduler.git
-cd airplane-mode-scheduler
-```
+The package ID is `com.airplane.scheduler`. The app version is `1.8.3+17` (ARM64 split version code `2017`). The existing SQLite schema version 2 and schedule rows carry forward. Upgrade logic can read the previous scheduler's stored ownership and pending-ON state. Airplane mode with no stored ownership stays under the user's control.
 
-### 2. Set Up Codemagic
+A previously distributed APK can be upgraded in place only if Android accepts the package ID, signing certificate or signing lineage, and version code. Compare the signer of the installed or previous APK with the new APK using `apksigner verify --print-certs`. The 1.4.2 draft used a temporary key. See the [one-time transition instructions](SIGNING.md#transition-from-142). Uninstalling can delete your schedules, history, and preferences.
 
-1. Go to [codemagic.io](https://codemagic.io) and sign in with your GitHub account
-2. Add your repository to Codemagic
-3. Go to **Team Settings** > **Code signing identities**
-4. Add your Android Keystore:
-   - Upload your keystore file or generate a new one
-   - Set the keystore password, key alias, and key password
-   - Give it a reference name (e.g., "airplane_scheduler_keystore")
+Debug builds use Android’s debug signing configuration. Release signing uses a local, ignored `android/key.properties` with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Release builds without those settings are unsigned. Use the real distribution key through authorized secret handling. Keep keys and credentials out of Git.
 
-### 3. Update codemagic.yaml
+[Quick start](QUICK_START.md) · [Architecture, verification and device checklist](PROJECT_SUMMARY.md) · [MIT license](LICENSE)
 
-Edit the `codemagic.yaml` file and update:
-- Email recipients for notifications
-- Package name (if changed)
-- Keystore reference name
+### Interruption notifications
 
-### 4. Push to GitHub
+In **Settings → Notifications**, enable **Session controls** to receive a native **Resume automation** action for an interrupted, previously confirmed scheduled session. Schedule-result announcements have their own switch. Android notification access and channel settings also apply. Dismissing a pause leaves the schedule paused. Resume from Home remains available.
 
-```bash
-git add .
-git commit -m "Initial commit"
-git push origin main
-```
+In Standard mode, after successful automatic ON, an opted-in listener watches airplane-mode broadcasts for up to 90 minutes of elapsed time, including device sleep. A visible special-use foreground service supports the receiver while it is needed. An interruption stops the service early. Resuming, reopening the app and overlapping schedules share the original budget. One elapsed-time wakeup handles cutoff and service cleanup. Android may delay delivery while idle. Every callback checks the deadline before observing. A foreground activity can independently observe updates while visible.
 
-### 5. Build in Codemagic
+After cutoff, a single inexact, non-wakeup alarm checks the local Android setting approximately every two hours. The first check is due two hours after cutoff. A delayed check takes one sample and advances to the next future slot. Reboot or a denied background service start falls back to periodic observation. No monitoring wake lock, network check or root read is needed. An OFF followed by ON between samples can go unseen. A pause records detection time. Scheduled OFF, its restoration alarm, completion and retries keep their own deadlines.
 
-1. Go to your app in Codemagic dashboard
-2. Click "Start new build"
-3. Select the workflow (android-workflow or android-debug-workflow)
-4. Wait for the build to complete
-5. Download your APK/AAB file
+The native action validates the session and pause, checks device unlock, scheduling access and command state, and protects the end alarm before requesting ON. The session-control channel requests a silent acknowledgement. Android controls banner presentation. Backgrounding or removing the UI from Recents leaves eligible native work available. After process death, remaining work uses the persisted session. Android force-stop prevents background execution until the user reopens the app.
 
-## Local Development
+For device acceptance, schedule a short session, leave the app, turn airplane mode off in Quick Settings, then use Resume from the shade and verify the original OFF time. Repeat with dismissal, screen lock, and an overnight session crossing the cutoff. **Settings → More settings → Advanced → Copy diagnostic report** includes bounded observer, alarm, service, command and notification evidence. Use a device battery trace for energy comparisons.
 
-### Requirements
+**Settings → Interruptions → Interruption detection** also offers **Android-managed · Experimental**. Standard is the default. Android-managed uses one native, network-free subscription to the airplane-mode setting after a confirmed scheduled ON. It rereads the current setting when Android delivers a notification of change. A short OFF → ON round trip may be coalesced. Doze and other background restrictions can delay detection beyond ten minutes. The selection applies to the current session and leaves its OFF deadline and Resume policy intact.
 
-- Flutter 3.16 or higher
-- Dart 3.0 or higher
-- Android Studio or VS Code
-- Android SDK (API 21+)
+An armed Android subscription replaces the background listener, its persistent notification, the cutoff wakeup, and the two-hour detection checks. The visible app can still observe changes. On a confirmed registration or rearming failure, or if a registration is found missing during normal scheduler work, the current session falls back to Standard's original budget. A delayed but registered subscription does not activate fallback. The existing diagnostic report records callback and sample times, which can differ from the time the user changed the setting.
 
-### Setup
+### Automatic resumption after an interruption
 
-1. Clone the repository:
-```bash
-git clone https://github.com/yourusername/airplane-mode-scheduler.git
-cd airplane-mode-scheduler
-```
+Open **Settings → Interruptions** to choose a policy. **Manual resume** is the default, including after upgrade. **Timed resume** can restore airplane mode after the selected minimum delay while the phone is in use. **Smart resume** additionally requires Android's keyguard to be engaged and the phone to be noninteractive. Both automatic modes can interrupt calls or background activity. Delays are 5, 10, 15, 30, or 60 minutes from detection, with 15 minutes selected initially. Android may deliver the evaluation later.
 
-2. Install dependencies:
-```bash
-flutter pub get
-```
+Timed Resume requests one evaluation. **Standard Smart Resume** may also check 15 minutes after its first actual evaluation and 30 minutes after its second. It then relies on existing observations. The session can submit at most one automatic ON attempt. **Stay paused** cancels the request for the rest of the session. **Resume now** still works manually. Notification dismissal leaves the policy intact. Changing the Resume policy or delay leaves the current interruption manually resumable. Pending deadlines are discarded on reboot because elapsed time belongs to a specific boot. The session's attempt and suppression flags persist.
 
-3. Run the app:
-```bash
-flutter run
-```
+**Smart Resume follow-up** is independent of the interruption detection setting. Standard is the default. **Android-managed · Experimental** keeps the first inexact alarm. If the device is still interactive or unlocked, one network-free, non-persisted JobScheduler job waits for Android's device-idle constraint. An already-running process can use one screen-off event or a due existing observation as an earlier opportunity. The idle job can run after ordinary process death. It has no exact deadline, and each callback still checks current keyguard and interactivity. A single unsuccessful job delivery consumes its evaluation without using the session's automatic ON attempt. There is no replacement job or additional alarm while the deferred registration is healthy.
 
-### Building Release APK
+The idle constraint can wait about 31 minutes after inactivity on the stock Android 15 and 16 configurations observed in the [earlier research](https://github.com/zariouh/airplane_mode_scheduler/blob/007af1cc591f280a1f58f726715f0c23354ae575/research/automation-observation/REPORT.md). It is separate from lock state and Doze. Device configuration, app standby and Doze can delay delivery further. A job without the idle constraint could run while the phone is still in use. Opportunistic events alone would disappear when the process dies. The experiment combines one constrained job with a bounded live opportunity. This reduces requested alarms from up to three to one on a healthy path. Actual battery impact requires a device measurement.
 
-```bash
-flutter build apk --release
-```
+A rejected or missing job falls back to the remaining Standard schedule where time permits. Switching to Standard cancels a pending job and preserves the pause's delay and evaluation count. Enabling Android-managed after a Standard first check applies to the next interruption. For a quick daily check, stay on the phone through the first Smart Resume check, then lock it. Check the session notification or copy diagnostics if the decision is delayed.
 
-The APK will be at `build/app/outputs/flutter-apk/app-release.apk`
+Automatic ON requires at least five minutes remaining and a protected OFF alarm. The observation budget and schedule end are independent. An accepted asynchronous ON can hold a partial CPU wake lock for up to 47 seconds, released when the command finishes. Diagnostics include delivery source and timing, lock state, individual rejection reasons, JobScheduler's pending reason on API 34+, alarm registrations and the protected OFF deadline.
 
-### Building App Bundle (for Play Store)
+The field report with a 60.817-second OFF readback gap confirms the Android setting was already OFF on the first sample. The bounded broadcast lifetime can end before asynchronous readback completes, so device suspension is plausible. The two monotonic clocks now distinguish time spent suspended from awake-time delays around each sample. The report did not establish suspension or a comparable radio outage. Restoration commands, readback safeguards and wake-lock policy are unchanged pending a trace that identifies the cause.
 
-```bash
-flutter build appbundle --release
-```
+### Startup profiling
 
-The AAB will be at `build/app/outputs/bundle/release/app-release.aab`
+The branch's **Android launch benchmark** workflow pins the delivered 1.8.0 baseline and instruments temporary checkouts. It compiles x86-64 Flutter AOT profile APKs and runs them on the same API 35 Pixel 6 AVD with two vCPUs and 2 GB RAM. Android's `am start -W` reports initial display, and benchmark hooks record the first Flutter raster, authoritative snapshot, and actionable frame. Fresh runs clear app data. Established runs use 24 schedules. Warm runs recreate the activity in the same process. Hot runs return to the existing activity. Root and system-permission dialogs are outside the timing samples.
 
-## Project Structure
-
-```
-airplane_mode_scheduler/
-├── android/                    # Android-specific code
-│   ├── app/
-│   │   ├── src/main/kotlin/   # Kotlin native code
-│   │   │   └── com/airplane/scheduler/
-│   │   │       ├── MainActivity.kt
-│   │   │       ├── AirplaneModeManager.kt
-│   │   │       ├── PermissionManager.kt
-│   │   │       ├── AlarmReceiver.kt
-│   │   │       ├── BootReceiver.kt
-│   │   │       └── NotificationHelper.kt
-│   │   └── src/main/AndroidManifest.xml
-├── lib/                        # Flutter Dart code
-│   ├── main.dart
-│   ├── app.dart
-│   ├── models/
-│   ├── providers/
-│   ├── screens/
-│   ├── services/
-│   ├── widgets/
-│   └── utils/
-├── codemagic.yaml             # CI/CD configuration
-└── pubspec.yaml               # Dependencies
-```
-
-## Permissions Explained
-
-| Permission | Purpose | Required |
-|------------|---------|----------|
-| `WRITE_SECURE_SETTINGS` | Toggle airplane mode | Yes (via ADB) |
-| `SCHEDULE_EXACT_ALARM` | Schedule exact time triggers | Yes |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Run in background | Yes |
-| `RECEIVE_BOOT_COMPLETED` | Reschedule after reboot | Yes |
-| `WAKE_LOCK` | Keep device awake during alarm | Yes |
-| `POST_NOTIFICATIONS` | Show notifications | No (optional) |
-
-## Troubleshooting
-
-### "Permission denied" when toggling airplane mode
-
-1. Make sure you've granted WRITE_SECURE_SETTINGS via ADB
-2. Run `adb shell pm grant com.airplane.scheduler android.permission.WRITE_SECURE_SETTINGS` again
-3. Restart the app
-
-### Alarms not firing at exact time
-
-1. Make sure you've granted "Alarms & Reminders" permission
-2. Disable battery optimization for the app
-3. Check that the schedule is enabled
-
-### App is killed in background
-
-1. Go to Settings > Apps > Airplane Mode Scheduler > Battery
-2. Set to "Unrestricted"
-3. Disable any battery saver modes
-
-### Can't find WRITE_SECURE_SETTINGS permission
-
-Some devices (especially Samsung, Xiaomi, OPPO) may have additional restrictions:
-- Check "Auto-start" permission in device settings
-- Disable "MIUI Optimization" on Xiaomi devices
-- Add app to "Protected apps" list
-
-## Contributing
-
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- [Flutter](https://flutter.dev) - UI framework
-- [Material You](https://m3.material.io/) - Design system
-- [android_alarm_manager_plus](https://pub.dev/packages/android_alarm_manager_plus) - Alarm scheduling
-- [flutter_riverpod](https://pub.dev/packages/flutter_riverpod) - State management
-
-## Support
-
-If you encounter any issues or have questions:
-
-1. Check the [Troubleshooting](#troubleshooting) section
-2. Search existing [GitHub Issues](../../issues)
-3. Create a new issue with details about your problem
-
----
-
-**Note**: This app requires technical setup (ADB) due to Android security restrictions. This is intentional by Google to prevent malicious apps from controlling airplane mode without user consent.
+The profile upgrade check replaces 1.8.0 with the candidate on the emulator with zero and 24 schedules. The test APKs use the runner's profile signing configuration. The released ARM64 APK uses the permanent signing checks documented above.

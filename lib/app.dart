@@ -1,217 +1,98 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'screens/home_screen.dart';
-import 'screens/permission_screen.dart';
-import 'services/airplane_mode_service.dart';
-import 'utils/logger.dart';
+import 'dart:async';
 
-class AirplaneModeSchedulerApp extends StatefulWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'providers/schedule_provider.dart';
+import 'utils/constants.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'design/appearance.dart';
+import 'design/theme.dart';
+
+final initialSetupStage = Provider<SetupStage>((_) => SetupStage.complete);
+
+class AirplaneModeSchedulerApp extends ConsumerStatefulWidget {
   const AirplaneModeSchedulerApp({super.key});
 
   @override
-  State<AirplaneModeSchedulerApp> createState() => _AirplaneModeSchedulerAppState();
+  ConsumerState<AirplaneModeSchedulerApp> createState() =>
+      _AirplaneModeSchedulerAppState();
 }
 
-class _AirplaneModeSchedulerAppState extends State<AirplaneModeSchedulerApp> {
-  bool _hasPermissions = false;
-  bool _isLoading = true;
+class _AirplaneModeSchedulerAppState
+    extends ConsumerState<AirplaneModeSchedulerApp> {
+  late SetupStage _setup;
+  late final AppLifecycleListener _lifecycle;
+  bool _leftForeground = false;
 
   @override
   void initState() {
     super.initState();
-    _checkPermissions();
+    _setup = ref.read(initialSetupStage);
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state == AppLifecycleState.resumed) {
+          if (_leftForeground) {
+            unawaited(
+              ref
+                  .read(scheduleProvider.notifier)
+                  .refresh(afterExternalChange: true),
+            );
+          }
+          _leftForeground = false;
+        } else if (state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused) {
+          _leftForeground = true;
+        }
+      },
+    );
   }
 
-  Future<void> _checkPermissions() async {
-    try {
-      final hasPermissions = await AirplaneModeService.checkAllPermissions();
-      AppLogger.i('Permissions check: $hasPermissions');
-      setState(() {
-        _hasPermissions = hasPermissions;
-        _isLoading = false;
-      });
-    } catch (e) {
-      AppLogger.e('Error checking permissions', e);
-      setState(() {
-        _hasPermissions = false;
-        _isLoading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finishFirstSetup(SetupStage stage) async {
+    await ref.read(schedulerServiceProvider).call('saveSetupStage', {
+      'stage': stage.name,
+    });
+    if (mounted) setState(() => _setup = stage);
   }
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
-    );
-
+    final appearance = ref.watch(appearanceProvider);
+    final brightness = switch (appearance.mode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+    };
     return MaterialApp(
-      title: 'Airplane Mode Scheduler',
+      title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: _buildLightTheme(),
-      darkTheme: _buildDarkTheme(),
-      themeMode: ThemeMode.system,
-      home: _isLoading
-          ? const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            )
-          : _hasPermissions
-              ? const HomeScreen()
-              : const PermissionScreen(),
-    );
-  }
-
-  ThemeData _buildLightTheme() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6750A4),
-      brightness: Brightness.light,
-    );
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      brightness: Brightness.light,
-      textTheme: GoogleFonts.robotoTextTheme(ThemeData.light().textTheme),
-      appBarTheme: AppBarTheme(
-        centerTitle: false,
-        elevation: 0,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        titleTextStyle: GoogleFonts.roboto(
-          fontSize: 20,
-          fontWeight: FontWeight.w500,
-          color: colorScheme.onSurface,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: colorScheme.primaryContainer,
-        foregroundColor: colorScheme.onPrimaryContainer,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-      ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: colorScheme.surface,
-        selectedItemColor: colorScheme.primary,
-        unselectedItemColor: colorScheme.onSurfaceVariant,
-        type: BottomNavigationBarType.fixed,
-        elevation: 0,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: colorScheme.primary,
-            width: 2,
-          ),
-        ),
-      ),
-      timePickerTheme: TimePickerThemeData(
-        backgroundColor: colorScheme.surface,
-        hourMinuteShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        dayPeriodShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
-    );
-  }
-
-  ThemeData _buildDarkTheme() {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6750A4),
-      brightness: Brightness.dark,
-    );
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      brightness: Brightness.dark,
-      textTheme: GoogleFonts.robotoTextTheme(ThemeData.dark().textTheme),
-      appBarTheme: AppBarTheme(
-        centerTitle: false,
-        elevation: 0,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        titleTextStyle: GoogleFonts.roboto(
-          fontSize: 20,
-          fontWeight: FontWeight.w500,
-          color: colorScheme.onSurface,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: colorScheme.primaryContainer,
-        foregroundColor: colorScheme.onPrimaryContainer,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-      ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: colorScheme.surface,
-        selectedItemColor: colorScheme.primary,
-        unselectedItemColor: colorScheme.onSurfaceVariant,
-        type: BottomNavigationBarType.fixed,
-        elevation: 0,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: colorScheme.primary,
-            width: 2,
-          ),
-        ),
-      ),
-      timePickerTheme: TimePickerThemeData(
-        backgroundColor: colorScheme.surface,
-        hourMinuteShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        dayPeriodShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: kMaterialSupportedLanguages.map(Locale.new).toList(),
+      localeListResolutionCallback: (preferred, _) {
+        for (final locale in preferred ?? const <Locale>[]) {
+          if (kMaterialSupportedLanguages.contains(locale.languageCode)) {
+            return locale;
+          }
+        }
+        return const Locale('en');
+      },
+      theme: productTheme(appearance.palette, brightness),
+      themeAnimationDuration:
+          MediaQuery.maybeDisableAnimationsOf(context) == true
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      home: _setup.finished
+          ? const HomeScreen()
+          : OnboardingScreen(onFinished: _finishFirstSetup),
     );
   }
 }
