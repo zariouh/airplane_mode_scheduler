@@ -84,8 +84,10 @@ fixture_process() {
     "$adb" shell am force-stop com.airplane.scheduler
 }
 source tool/test_content_emulator.sh
+source tool/test_smart_follow_up_emulator.sh
 if [[ "$api" != 35 ]]; then
     content_tests
+    smart_follow_up_tests
     exit 0
 fi
 run_tests android-tests.txt
@@ -119,4 +121,6 @@ run_tests smart-tests.txt -e smartFixture true -e class com.airplane.scheduler.A
 cat "$RUNNER_TEMP/smart-tests.txt" "$RUNNER_TEMP/smart-evidence.txt" >> "$output/$prefix.txt"
 content_tests
 cat "$RUNNER_TEMP/content-evidence-$api.txt" >> "$output/$prefix.txt"
+smart_follow_up_tests
+cat "$RUNNER_TEMP/hybrid-evidence-$api.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"

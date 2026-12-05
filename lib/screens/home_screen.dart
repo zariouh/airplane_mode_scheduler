@@ -369,7 +369,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : '';
     final autoStatus = earliest != null && earliest.isAfter(now)
         ? 'Auto-resume after ${formatTransition(context, earliest, relative: true)}$condition.'
-        : snapshot.androidManagedDetection && earliest == null
+        : snapshot.autoResumeWait == 'android_opportunity'
+        ? 'Waiting for an Android-managed opportunity$condition.'
+        : snapshot.autoResumeWait == 'observation' ||
+              snapshot.autoResumeWait == null &&
+                  snapshot.androidManagedDetection &&
+                  earliest == null
         ? 'Waiting for another observation$condition.'
         : 'Waiting for a background check$condition.';
     return [

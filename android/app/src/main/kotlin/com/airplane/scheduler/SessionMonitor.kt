@@ -40,6 +40,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var resumeAlarm: Triple<String, String, Long>? = null
     private var resumeAlarms = 0
     private var resumeEvaluations = 0
+    private var deferredRegistrations = 0
+    private var hadDeferredJob = prefs.getBoolean("smartResumeHadJob", false)
+    private var activeDeferred: DeferredResumeTicket? = null
     private var displayed = prefs.getString("sessionNotice", null)
 
     fun controls() = prefs.getBoolean("sessionControls", prefs.getBoolean("notifications", false) &&
@@ -50,6 +53,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun enabled() = controls() && allowed()
     fun policy() = ResumePolicy.read(prefs.getString("interruptionPolicy", null))
     fun delay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
+    fun followUp() = SmartFollowUp.read(prefs.getString("smartResumeFollowUp", null))
     fun monitoring() = enabled() || policy() != ResumePolicy.MANUAL
     fun detectionMode() = DetectionMode.read(prefs.getString("interruptionDetection", null))
     fun usesStandard() = detectionMode() == DetectionMode.STANDARD || window?.contentFailure != null
@@ -63,8 +67,25 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun changePolicy(next: ResumePolicy, minutes: Int) {
         if (next == policy() && minutes == delay()) return
+        val reason = if (next != policy()) "Resume policy changed" else "minimum Resume delay changed"
         check(prefs.edit().putString("interruptionPolicy", next.wire).putInt("interruptionDelay", minutes).commit())
-        cancelResume("settings changed")
+        cancelResume(reason)
+    }
+
+    fun changeFollowUp(next: SmartFollowUp) {
+        if (next == followUp()) return
+        check(prefs.edit().putString("smartResumeFollowUp", next.wire).commit())
+        val w = window
+        val request = w?.resumeRequest?.takeIf { it.policy == ResumePolicy.SMART }
+        if (w != null && request != null) {
+            val updated = when {
+                next == SmartFollowUp.STANDARD -> request.standard()
+                request.evaluations == 0 -> request.copy(followUp = next)
+                else -> request // Keep any Standard follow-up already underway.
+            }
+            save(w.copy(resumeRequest = updated))
+        }
+        log("Smart Resume follow-up selected=${next.wire} effective=${effectiveFollowUp()} session=${w?.id}")
     }
 
     fun cancelResume(reason: String) {
@@ -88,20 +109,120 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         it.boot == boot && it.due(SystemClock.elapsedRealtime(), periodic)
     }
 
-    fun canEvaluate(state: SessionState, plan: SchedulePlan, now: Instant): Boolean =
-        window?.canEvaluate(policy(), boot, state, plan, now) == true
+    fun opportunity(): ResumeRequest? = window?.resumeRequest?.takeIf {
+        it.boot == boot && it.canUseOpportunity(SystemClock.elapsedRealtime())
+    }
 
-    fun evaluated(request: ResumeRequest, launched: Boolean, reason: String, finished: Boolean = false) {
+    fun evaluationBlock(request: ResumeRequest, state: SessionState, plan: SchedulePlan, now: Instant): String? {
+        val w = window ?: return "stale request"
+        return w.evaluationBlock(request, policy(), boot, state, plan, now)
+    }
+
+    fun beginDeferred(ticket: DeferredResumeTicket): ResumeRequest? {
+        val w = window ?: return null
+        val request = w.resumeRequest ?: return null
+        if (deferredTicket(w, request) != ticket || !request.deferredRegistered ||
+            SystemClock.elapsedRealtime() < request.earliest || activeDeferred != null) return null
+        activeDeferred = ticket
+        return request
+    }
+
+    fun endDeferred() { activeDeferred = null }
+
+    private fun deferredTicket(w: ObservationWindow, request: ResumeRequest): DeferredResumeTicket? =
+        request.deferredGeneration?.takeIf { request.managed && request.policy == ResumePolicy.SMART &&
+            request.boot == boot && w.interruption == request.pause }?.let {
+            DeferredResumeTicket(w.id, request.pause, it, boot)
+        }
+
+    private fun scheduleDeferred() {
+        val w = window
+        val request = w?.resumeRequest
+        val desired = if (w != null && request != null) deferredTicket(w, request) else null
+        if (desired == null && !hadDeferredJob) return
+        val pending = runCatching { SmartResumeJob.ticket(jobs.getPendingJob(SmartResumeJob.ID)) }
+        val existing = pending.getOrNull()
+        if (desired == null || w == null || request == null) {
+            if (existing != null && existing != activeDeferred) cancelDeferred("request changed or ended")
+            else if (pending.isSuccess && existing == null) rememberDeferredJob(false)
+            return
+        }
+        if (existing == desired) {
+            rememberDeferredJob(true)
+            if (!request.deferredRegistered) save(w.copy(resumeRequest = request.copy(deferredRegistered = true)))
+            return
+        }
+        val failure = when {
+            pending.isFailure -> "job lookup failed (${pending.exceptionOrNull()?.javaClass?.simpleName})"
+            request.deferredRegistered -> "registered job missing"
+            else -> {
+                // Write first so a killed process can still clean up an obsolete registration.
+                rememberDeferredJob(true)
+                val result = runCatching { jobs.schedule(SmartResumeJob.registration(context, desired)) }
+                if (result.getOrNull() == JobScheduler.RESULT_SUCCESS) {
+                    deferredRegistrations++
+                    save(w.copy(resumeRequest = request.copy(deferredRegistered = true)))
+                    log("Smart Resume deferred job registered session=${desired.session} generation=${desired.generation} " +
+                        "idle=true network=none persisted=false")
+                    return
+                }
+                "job registration failed (${result.exceptionOrNull()?.javaClass?.simpleName ?: "rejected"})"
+            }
+        }
+        if (existing != null && existing != activeDeferred) cancelDeferred(failure)
+        else if (pending.isSuccess && existing == null) rememberDeferredJob(false)
+        val remaining = w.end - System.currentTimeMillis() - MINIMUM_REMAINING
+        val now = SystemClock.elapsedRealtime()
+        val fallback = request.standard(failure).takeIf { it.alarmAt?.let { at -> at - now <= remaining } == true }
+        save(w.copy(resumeRequest = fallback))
+        log("Smart Resume deferred job fallback reason=$failure effective=${if (fallback != null) "standard" else "no eligible check"}")
+    }
+
+    private fun rememberDeferredJob(value: Boolean) {
+        if (hadDeferredJob == value) return
+        check(prefs.edit().putBoolean("smartResumeHadJob", value).commit())
+        hadDeferredJob = value
+    }
+
+    private fun cancelDeferred(reason: String) {
+        runCatching { jobs.cancel(SmartResumeJob.ID) }
+            .onSuccess {
+                rememberDeferredJob(false)
+                log("Smart Resume deferred job cancelled reason=$reason")
+            }
+            .onFailure { log("Smart Resume deferred cancellation failed type=${it.javaClass.simpleName}") }
+    }
+
+    private fun pendingDeferredReason(): String? {
+        if (Build.VERSION.SDK_INT < 34 || window?.resumeRequest?.deferredGeneration == null) return null
+        return runCatching {
+            when (val reason = jobs.getPendingJobReason(SmartResumeJob.ID)) {
+                JobScheduler.PENDING_JOB_REASON_CONSTRAINT_DEVICE_IDLE -> "device idle constraint"
+                JobScheduler.PENDING_JOB_REASON_DEVICE_STATE -> "device state"
+                JobScheduler.PENDING_JOB_REASON_APP_STANDBY -> "app standby"
+                JobScheduler.PENDING_JOB_REASON_BACKGROUND_RESTRICTION -> "background restriction"
+                JobScheduler.PENDING_JOB_REASON_QUOTA -> "quota"
+                JobScheduler.PENDING_JOB_REASON_EXECUTING -> "executing"
+                JobScheduler.PENDING_JOB_REASON_INVALID_JOB_ID -> "missing"
+                JobScheduler.PENDING_JOB_REASON_UNDEFINED -> "undefined"
+                else -> "Android reason $reason"
+            }
+        }.getOrDefault("unavailable")
+    }
+
+    fun evaluated(request: ResumeRequest, launched: Boolean, reason: String, trigger: ResumeTrigger,
+        finished: Boolean = false) {
         val w = window?.takeIf { it.resumeRequest == request } ?: return
         resumeEvaluations++
         val elapsed = SystemClock.elapsedRealtime()
         val next = if (launched || finished || request.policy == ResumePolicy.TIMED) null else
-            request.evaluated(elapsed).takeIf {
-                val at = it.next ?: if (usesStandard()) maxOf(w.nextCheck, elapsed) else elapsed
-                w.end - System.currentTimeMillis() >= MINIMUM_REMAINING + (at - elapsed)
+            request.evaluated(elapsed, trigger).takeIf {
+                val at = if (it.managed) elapsed else it.next ?: if (usesStandard()) maxOf(w.nextCheck, elapsed) else elapsed
+                (!it.managed || it.deferredGeneration != null || it.canUseOpportunity(elapsed)) &&
+                    w.end - System.currentTimeMillis() >= MINIMUM_REMAINING + (at - elapsed)
             }
         log("Auto-resume evaluated session=${w.id} policy=${request.policy.wire} count=${minOf(3, request.evaluations + 1)} " +
-            "decision=$reason next=${next?.next} off=${Instant.ofEpochMilli(w.end)}")
+            "source=${trigger.name.lowercase()} decision=$reason commandAuthorized=$launched next=${next?.alarmAt} off=${Instant.ofEpochMilli(w.end)}")
         save(w.copy(resumeRequest = next, autoAttempted = w.autoAttempted || launched))
         scheduleResume()
     }
@@ -110,13 +231,29 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         "interruptionDetection" to detectionMode().wire,
         "detectionFallback" to (detectionMode() == DetectionMode.ANDROID_MANAGED && window?.contentFailure != null),
         "interruptionPolicy" to policy().wire, "interruptionDelay" to delay(),
+        "smartResumeFollowUp" to followUp().wire,
+        "smartResumeFollowUpEffective" to effectiveFollowUp(),
+        "smartResumeFollowUpFallback" to (followUp() == SmartFollowUp.ANDROID_MANAGED && window?.resumeRequest?.fallback != null),
         "pauseSession" to window?.takeIf { it.interruption != null }?.id,
         "pauseToken" to window?.interruption,
         "autoResumePolicy" to window?.resumeRequest?.policy?.wire,
+        "autoResumeWait" to resumeWait(),
         "autoResumeAt" to resumeTime(),
     )
 
-    private fun resumeTime(): Long? = window?.resumeRequest?.next?.let {
+    private fun effectiveFollowUp() = window?.resumeRequest?.takeIf { it.policy == ResumePolicy.SMART }?.let {
+        if (it.managed) SmartFollowUp.ANDROID_MANAGED.wire else SmartFollowUp.STANDARD.wire
+    }
+
+    private fun resumeWait() = window?.resumeRequest?.let {
+        when {
+            it.deferredGeneration != null -> "android_opportunity"
+            it.managed && it.deferredFinished || !usesStandard() && it.alarmAt == null -> "observation"
+            else -> "background"
+        }
+    }
+
+    private fun resumeTime(): Long? = window?.resumeRequest?.alarmAt?.let {
         System.currentTimeMillis() + (it - SystemClock.elapsedRealtime())
     }
     fun continuous() = usesStandard() && window?.let { !it.periodic && it.boot == boot && boot >= 0 &&
@@ -216,7 +353,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 val token = UUID.randomUUID().toString()
                 val request = if (source != "interruption preferences" && !next.stayPaused && !next.autoAttempted && hasResumeTime(plan.nextOff,
                         now.plusSeconds(delay().toLong() * 60))) {
-                    ResumeRequest.create(policy(), token, boot, SystemClock.elapsedRealtime(), delay())
+                    ResumeRequest.create(policy(), token, boot, SystemClock.elapsedRealtime(), delay(), followUp())
                 } else null
                 next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
                     sampledPeriodically = !usesStandard() || next.periodic, dismissed = false, resumed = false, resumeRequest = request)
@@ -226,6 +363,12 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 state.overrideReason != OverrideReason.RECOVERY) {
                 val resumed = next.resumed || next.interruption != null && setting == true
                 next = next.copy(interruption = null, dismissed = false, resumed = resumed, resumeRequest = null)
+            }
+            if (next.resumeRequest?.managed == true && next.resumeRequest!!.evaluations > 0 &&
+                (setting == true && fresh || !prefs.getBoolean("rootAllowed", false) ||
+                    Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms())) {
+                log("Auto-resume cancelled reason=${if (setting == true && fresh) "airplane mode already ON" else "missing switching or exact-alarm permission"} session=${next.id}")
+                next = next.copy(resumeRequest = null)
             }
             save(next)
         }
@@ -357,7 +500,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "processSamples=$samples processSessionPosts=$posts\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempted=${w?.autoAttempted} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
-            "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms"
+            "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms\n" +
+            "Smart Resume follow-up selected=${followUp().wire} effective=${effectiveFollowUp()} " +
+            "generation=${w?.resumeRequest?.deferredGeneration} pendingReason=${pendingDeferredReason()} " +
+            "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations"
     }
 
     fun serviceDenied() {
@@ -419,9 +565,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     }
 
     private fun scheduleResume() {
+        scheduleDeferred()
         val w = window
         val request = w?.resumeRequest?.takeIf { it.boot == boot }
-        val next = request?.next?.takeIf {
+        val next = request?.alarmAt?.takeIf {
             w.end - System.currentTimeMillis() >= MINIMUM_REMAINING +
                 (it - SystemClock.elapsedRealtime()).coerceAtLeast(0)
         }?.let { Triple(w.id, "${request.pause}:$it", it) }
@@ -441,8 +588,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun validResumeAlarm(id: String, token: String) = window?.let { w ->
         val r = w.resumeRequest
-        w.id == id && r != null && r.boot == boot && r.next != null &&
-            token == "${r.pause}:${r.next}" && token == prefs.getString("resumeAlarmToken", null) &&
+        w.id == id && r != null && r.boot == boot && r.alarmAt != null &&
+            token == "${r.pause}:${r.alarmAt}" && token == prefs.getString("resumeAlarmToken", null) &&
             r.due(SystemClock.elapsedRealtime(), periodicObservation = false)
     } == true
 
@@ -511,10 +658,13 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             !ready -> "Checking airplane mode."
             w.resumeRequest != null -> {
                 val at = resumeTime()
-                val timing = if (at != null && at > System.currentTimeMillis())
-                    "Auto-resume after ${DateFormat.getTimeFormat(context).format(Date(at))}"
-                    else if (!usesStandard() && at == null) "Waiting for another observation"
-                    else "Waiting for a background check"
+                val timing = when {
+                    at != null && at > System.currentTimeMillis() ->
+                        "Auto-resume after ${DateFormat.getTimeFormat(context).format(Date(at))}"
+                    resumeWait() == "android_opportunity" -> "Waiting for an Android-managed opportunity"
+                    resumeWait() == "observation" -> "Waiting for another observation"
+                    else -> "Waiting for a background check"
+                }
                 val condition = if (w.resumeRequest.policy == ResumePolicy.SMART) " when your phone is locked and resting" else ""
                 "$timing$condition."
             }

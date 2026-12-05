@@ -54,6 +54,59 @@ class AutomaticResumeTest {
         assertEquals(exhausted, exhausted.evaluated(minute(400)))
     }
 
+    @Test fun hybridUsesTheSameFirstAlarmAndKeepsOneDeferredAndOneLiveOpportunity() {
+        assertEquals(SmartFollowUp.STANDARD, SmartFollowUp.read(null))
+        val hybrid = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED)
+        assertEquals(request.alarmAt, hybrid.alarmAt)
+        assertFalse(hybrid.due(minute(34), periodicObservation = true))
+        assertFalse(hybrid.canUseOpportunity(minute(35)))
+        val deferred = hybrid.evaluated(minute(45))
+        assertNotNull(deferred.deferredGeneration)
+        assertNull(deferred.alarmAt)
+        assertFalse(deferred.due(minute(70), periodicObservation = true))
+        val opportunity = deferred.evaluated(minute(46), ResumeTrigger.OPPORTUNITY)
+        assertFalse(opportunity.canUseOpportunity(minute(47)))
+        assertEquals(deferred.deferredGeneration, opportunity.deferredGeneration)
+        val done = opportunity.evaluated(minute(80), ResumeTrigger.IDLE_JOB)
+        assertTrue(done.deferredFinished)
+        assertNull(done.deferredGeneration)
+        assertNull(done.alarmAt)
+        assertEquals(3, done.evaluations)
+        assertEquals(done, done.evaluated(minute(120), ResumeTrigger.IDLE_JOB))
+    }
+
+    @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndLeavesOnlyOneLiveOpportunity() {
+        val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(40))
+        val finished = waiting.evaluated(minute(72), ResumeTrigger.IDLE_JOB)
+        assertTrue(finished.canUseOpportunity(minute(73)))
+        assertNull(finished.alarmAt)
+        assertNull(finished.deferredGeneration)
+        val standard = waiting.standard("registered job missing")
+        assertEquals(minute(55), standard.alarmAt)
+        assertEquals(request.earliest, standard.earliest)
+        assertEquals(request.detectedElapsed, standard.detectedElapsed)
+        assertEquals(1, standard.evaluations)
+        assertFalse(standard.managed)
+        val manualRevert = finished.standard()
+        assertEquals(minute(102), manualRevert.alarmAt)
+        assertEquals(2, manualRevert.evaluations)
+        assertFalse(manualRevert.canUseOpportunity(minute(103)))
+        val timed = ResumeRequest.create(ResumePolicy.TIMED, "timed", 4, minute(20), 15, waiting.followUp)
+        assertEquals(SmartFollowUp.STANDARD, timed?.followUp)
+    }
+
+    @Test fun diagnosticsIdentifyMinimumRemainingTimeAndSessionExpiry() {
+        val early = plan.nextOff!!.minusSeconds(299)
+        assertEquals("insufficient remaining session time",
+            window.evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, early))
+        assertEquals("session expired", window.evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, plan.nextOff))
+        assertEquals("stale request", window.evaluationBlock(request.copy(pause = "previous"), ResumePolicy.SMART, 4, paused, plan, now))
+        assertEquals("user suppressed automatic resumption", window.copy(stayPaused = true)
+            .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
+        assertEquals("automatic attempt already consumed", window.copy(autoAttempted = true)
+            .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
+    }
+
     @Test fun rejectsStalePausesModesAndUnresolvedCommands() {
         assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))
         assertTrue(window.copy(dismissed = true).canEvaluate(ResumePolicy.SMART, 4, paused, plan, now))

@@ -47,6 +47,12 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private var foreground = false
     private var observerService: SessionObservationService? = null
     private var listening = false
+    private var listeningForResume = false
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) onBroadcast(intent, goAsync())
+        }
+    }
     private val observationQueued = AtomicBoolean()
     private val radioObserver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -96,6 +102,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
     }
 
     private fun configureObserver() {
+        val resumeOpportunity = monitor.opportunity() != null
+        if (resumeOpportunity != listeningForResume) {
+            if (resumeOpportunity) {
+                val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+                if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED)
+                else {
+                    @Suppress("DEPRECATION")
+                    context.registerReceiver(screenOff, filter)
+                }
+            } else context.unregisterReceiver(screenOff)
+            listeningForResume = resumeOpportunity
+            diagnostics.add("Smart Resume screen-off listener registered=$resumeOpportunity")
+        }
         val needed = foreground || observerService != null && monitor.continuous()
         if (needed == listening) return
         if (needed) {
@@ -119,12 +138,33 @@ internal class SchedulerRuntime private constructor(private val context: Context
             reconcile("Android content observation", content = delivery)
         }
 
+    fun deferredResume(delivery: DeferredResumeDelivery, finished: () -> Unit) =
+        enqueue("Smart Resume idle job", result = { finished() }, safetyRecovery = false) {
+            if (delivery.stopped || !userManager.isUserUnlocked) return@enqueue emptyMap()
+            val request = monitor.beginDeferred(delivery.ticket)
+            if (request == null) {
+                diagnostics.add("Smart Resume deferred job ignored reason=stale request generation=${delivery.ticket.generation}")
+                return@enqueue emptyMap()
+            }
+            try {
+                diagnostics.add("Smart Resume deferred job delivered at=${delivery.at} elapsed=${delivery.elapsed} " +
+                    "generation=${delivery.ticket.generation}")
+                reconcile("Smart Resume idle job", requestedAuto = request, autoTrigger = ResumeTrigger.IDLE_JOB,
+                    autoDeliveryElapsed = delivery.elapsed, autoDeliveryAt = delivery.at, deferred = delivery)
+            } finally {
+                monitor.endDeferred()
+            }
+        }
+
+    fun deferredStopped(ticket: DeferredResumeTicket, reason: Int?, retry: Boolean) =
+        diagnostics.add("Smart Resume deferred job stopped generation=${ticket.generation} androidReason=$reason retry=$retry")
+
     fun call(method: String, args: Map<*, *>, result: (Map<String, Any?>) -> Unit) {
         if (method == "requestRoot" || method == "diagnostic") {
             control(method, result)
             return
         }
-        enqueue(method, result, safetyRecovery = method != "interruptionDetection") {
+        enqueue(method, result, safetyRecovery = method !in setOf("interruptionDetection", "smartResumeFollowUp")) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
                 "saveSchedule" -> edit {
@@ -161,6 +201,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "interruptionDetection" -> {
                     monitor.changeDetectionMode(DetectionMode.read(args["mode"] as? String))
                     reconcile("detection preference")
+                }
+                "smartResumeFollowUp" -> {
+                    monitor.changeFollowUp(SmartFollowUp.read(args["mode"] as? String))
+                    reconcile("follow-up preference", observationOnly = true)
                 }
                 "diagnosticReport" -> {
                     val state = loadSession()
@@ -267,8 +311,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                             }
                             SessionMonitor.AUTO_RESUME -> {
                                 if (monitor.validResumeAlarm(path[0], path[1])) {
-                                    monitor.evaluation(periodic = false)?.let { reconcile("automatic resume alarm", requestedAuto = it) }
-                                } else diagnostics.add("Ignored stale automatic-resume wakeup")
+                                    monitor.evaluation(periodic = false)?.let { reconcile("automatic resume alarm",
+                                        requestedAuto = it, autoDeliveryElapsed = entry, autoDeliveryAt = deliveredAt) }
+                                } else diagnostics.add("Ignored stale or early automatic-resume wakeup elapsed=$entry")
                             }
                             SessionMonitor.STAY_PAUSED -> if (monitor.enabled()) stayPaused(path[0], path[1], fromNotice = true)
                             SessionMonitor.DISMISS -> monitor.dismiss(path[0], path[1])
@@ -280,6 +325,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                                 } else diagnostics.add("Resume rejected: stale, disabled or device locked")
                             }
                         }
+                    } else if (source == Intent.ACTION_SCREEN_OFF) {
+                        monitor.opportunity()?.let { reconcile("Smart Resume screen off", requestedAuto = it,
+                            autoTrigger = ResumeTrigger.OPPORTUNITY, autoDeliveryElapsed = entry, autoDeliveryAt = deliveredAt) }
                     } else if (source == AlarmScheduler.ACTION) dispatchAlarm(intent, deliveredAt)
                     else {
                         initializedAlarms = false
@@ -292,7 +340,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 }
             } catch (error: Exception) {
                 Log.e(TAG, "Scheduler broadcast failed", error)
-                if (intent.component?.className != SessionActionReceiver::class.java.name) recoverFromStorageError()
+                if (intent.component?.className != SessionActionReceiver::class.java.name &&
+                    intent.action != Intent.ACTION_SCREEN_OFF) recoverFromStorageError()
             } finally {
                 main.removeCallbacks(deadline)
                 finish(false)
@@ -368,6 +417,10 @@ internal class SchedulerRuntime private constructor(private val context: Context
         monitorTick: Boolean = false,
         requestedAuto: ResumeRequest? = null,
         content: ContentDelivery? = null,
+        autoTrigger: ResumeTrigger = ResumeTrigger.ALARM,
+        autoDeliveryElapsed: Long = SystemClock.elapsedRealtime(),
+        autoDeliveryAt: Instant = Instant.now(),
+        deferred: DeferredResumeDelivery? = null,
     ): Map<String, Any?> {
         val rows = db.schedules()
         val rules = rules(rows)
@@ -413,11 +466,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
             }
             checkedSetting = mode.observe()
             monitor.sampled(now, checkedSetting, source)
-            if (due) periodicAuto = monitor.evaluation(periodic = true)
+            if (due) periodicAuto = monitor.evaluation(periodic = true) ?: monitor.opportunity()
             else if (foreground && !monitor.usesStandard()) {
                 // After the three dedicated Smart checks, a later ordinary sample
                 // can still feed the existing policy without scheduling another wakeup.
-                periodicAuto = monitor.evaluation(periodic = true)?.takeIf { it.next == null }
+                periodicAuto = monitor.evaluation(periodic = true)?.takeIf { it.alarmAt == null }
             }
 
             // Quiet background samples need no schedule registration or UI snapshot.
@@ -482,40 +535,70 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
         val auto = requestedAuto ?: periodicAuto
         if (auto != null) {
+            val trigger = if (requestedAuto != null) autoTrigger else if (auto.managed) ResumeTrigger.OPPORTUNITY
+                else ResumeTrigger.OBSERVATION
             val sample = if (readOnly) checkedSetting else mode.observe()
             val checkAt = Instant.now()
             checkedSetting = sample
             readOnly = true
+            val rest = PhoneRest.read(context)
+            val reason = monitor.evaluationBlock(auto, state, plan, checkAt) ?: when {
+                deferred?.stopped == true -> "deferred job interrupted"
+                !authorized -> "missing root authorization"
+                !exact -> "missing exact-alarm permission"
+                !ready -> "protected schedule alarms unavailable"
+                mode.busy() -> "command already pending"
+                sample == null -> "unknown airplane-mode setting"
+                else -> null
+            }
+            val suitability = rest.rejection.takeIf { auto.policy == ResumePolicy.SMART }
+            diagnostics.add("Auto-resume check source=${trigger.name.lowercase()} detail=$source " +
+                "minimumMinutes=${(auto.earliest - auto.detectedElapsed) / RESUME_MINUTE} " +
+                "earliestElapsed=${auto.earliest} deliveredAt=$autoDeliveryAt deliveredElapsed=$autoDeliveryElapsed " +
+                "delayMs=${autoDeliveryElapsed - auto.detectedElapsed} interactive=${rest.interactive} " +
+                "keyguard=${rest.keyguard} doze=${rest.doze} remainingMs=${plan.nextOff?.toEpochMilli()?.minus(checkAt.toEpochMilli())}")
             when {
-                !monitor.canEvaluate(state, plan, checkAt) || !ready || mode.busy() || sample == null ->
-                    monitor.cancelResume("session, permission, setting or command unavailable")
-                !auto.policy.permitsNow(context) ->
-                    monitor.evaluated(auto, launched = false, reason = "keyguard/interactivity unsuitable")
+                reason == "deferred job interrupted" -> diagnostics.add("Auto-resume decision=$reason submitted=false")
+                reason != null -> {
+                    diagnostics.add("Auto-resume decision=$reason submitted=false")
+                    monitor.cancelResume(reason)
+                }
+                suitability != null && !(auto.managed && sample == true) ->
+                    monitor.evaluated(auto, launched = false, reason = suitability, trigger = trigger)
                 sample == true -> {
-                    monitor.evaluated(auto, launched = false, reason = "already ON", finished = true)
+                    monitor.evaluated(auto, launched = false, reason = "already ON", trigger = trigger, finished = true)
                     checkedSetting = true
                     resumeNow = true
                     readOnly = false
                 }
-                !port(source, null).armRestoration(plan.nextOff) || !hasResumeTime(plan.nextOff, Instant.now()) ->
-                    monitor.cancelResume("protected OFF deadline unavailable")
+                !port(source, null).armRestoration(plan.nextOff) -> {
+                    diagnostics.add("Auto-resume decision=protected OFF unavailable submitted=false")
+                    monitor.cancelResume("protected OFF unavailable")
+                }
+                !hasResumeTime(plan.nextOff, Instant.now()) -> {
+                    diagnostics.add("Auto-resume decision=insufficient remaining session time submitted=false")
+                    monitor.cancelResume("insufficient remaining session time")
+                }
                 else -> {
                     val epoch = automaticFence.get()
                     val end = requireNotNull(plan.nextOff)
                     beforeWrite = {
                         val observed = mode.observe()
-                        when {
-                            automaticFence.get() != epoch || !alarms.hasExactAccess() ||
-                                alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at != end ||
-                                !hasResumeTime(end, Instant.now()) ->
-                                Operation(Outcome.SKIPPED, "Automatic resume eligibility changed", observed)
-                            observed != false -> Operation(Outcome.SKIPPED, "The setting changed before automatic resume", observed)
-                            !auto.policy.permitsNow(context) ->
-                                Operation(Outcome.SKIPPED, "The phone is no longer locked and resting", observed)
+                        val blocked = when {
+                            deferred?.stopped == true -> "deferred job interrupted"
+                            automaticFence.get() != epoch -> "request or schedule changed"
+                            !alarms.hasExactAccess() -> "missing exact-alarm permission"
+                            alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at != end -> "protected OFF unavailable"
+                            !end.isAfter(Instant.now()) -> "session expired"
+                            !hasResumeTime(end, Instant.now()) -> "insufficient remaining session time"
+                            observed == null -> "unknown airplane-mode setting"
+                            observed -> "airplane mode already ON"
+                            auto.policy == ResumePolicy.SMART -> PhoneRest.read(context).rejection
                             else -> null
                         }
+                        blocked?.let { Operation(Outcome.SKIPPED, "Automatic resume skipped: $it", observed) }
                     }
-                    monitor.evaluated(auto, launched = true, reason = "handed to scheduler")
+                    monitor.evaluated(auto, launched = true, reason = "handed to scheduler", trigger = trigger)
                     checkedSetting = false
                     resumeNow = true
                     readOnly = false
@@ -709,6 +792,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("root completion")
                 }
             }
+            if (guard != null) diagnostics.add("Auto-resume command id=$id submitted=${operation.pending}")
             if (operation.pending) {
                 main.postDelayed(soft, 4000)
                 main.postDelayed(hard, SchedulerEngine.COMMAND_LIMIT_SECONDS * 1000)

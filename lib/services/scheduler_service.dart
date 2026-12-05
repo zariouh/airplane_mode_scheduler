@@ -55,6 +55,27 @@ enum InterruptionDetection {
       values.where((mode) => mode.wire == raw).firstOrNull ?? standard;
 }
 
+enum SmartResumeFollowUp {
+  standard(
+    'standard',
+    'Standard',
+    'Uses up to two additional background alarms.',
+  ),
+  androidManaged(
+    'android_managed',
+    'Android-managed · Experimental',
+    'Lets Android find a later opportunity after the first check. It may take longer than Standard.',
+  );
+
+  const SmartResumeFollowUp(this.wire, this.label, this.description);
+  final String wire;
+  final String label;
+  final String description;
+
+  static SmartResumeFollowUp? read(Object? raw) =>
+      values.where((mode) => mode.wire == raw).firstOrNull;
+}
+
 class SchedulerSnapshot {
   SchedulerSnapshot(Map<Object?, Object?> data)
     : schedules = (data['schedules'] as List<Object?>)
@@ -102,8 +123,16 @@ class SchedulerSnapshot {
           InterruptionPolicy.read(data['interruptionPolicy']) ??
           InterruptionPolicy.manual,
       interruptionDelay = data['interruptionDelay'] as int? ?? 15,
+      smartResumeFollowUp =
+          SmartResumeFollowUp.read(data['smartResumeFollowUp']) ??
+          SmartResumeFollowUp.standard,
+      smartResumeFollowUpEffective = SmartResumeFollowUp.read(
+        data['smartResumeFollowUpEffective'],
+      ),
+      smartResumeFollowUpFallback = data['smartResumeFollowUpFallback'] == true,
       autoResumePolicy = InterruptionPolicy.read(data['autoResumePolicy']),
       autoResumeAt = _time(data['autoResumeAt']),
+      autoResumeWait = data['autoResumeWait'] as String?,
       autoResumePending = data['autoResumePending'] == true,
       pauseSession = data['pauseSession'] as String?,
       pauseToken = data['pauseToken'] as String?,
@@ -142,8 +171,12 @@ class SchedulerSnapshot {
       !detectionFallback;
   final InterruptionPolicy interruptionPolicy;
   final int interruptionDelay;
+  final SmartResumeFollowUp smartResumeFollowUp;
+  final SmartResumeFollowUp? smartResumeFollowUpEffective;
+  final bool smartResumeFollowUpFallback;
   final InterruptionPolicy? autoResumePolicy;
   final DateTime? autoResumeAt;
+  final String? autoResumeWait;
   final bool autoResumePending;
   final String? pauseSession;
   final String? pauseToken;

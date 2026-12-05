@@ -77,9 +77,18 @@ internal fun ObservationWindow.accepts(session: String?, token: String?, state: 
 
 
 internal fun ObservationWindow.canEvaluate(policy: ResumePolicy, bootCount: Int, state: SessionState,
-    plan: SchedulePlan, now: Instant): Boolean {
-    val request = resumeRequest ?: return false
-    return policy == request.policy && bootCount >= 0 && request.boot == bootCount &&
-        eligible && !autoAttempted && !stayPaused && hasResumeTime(plan.nextOff, now) &&
-        accepts(id, request.pause, state, plan, now, fromNotice = false)
+    plan: SchedulePlan, now: Instant): Boolean = evaluationBlock(resumeRequest, policy, bootCount, state, plan, now) == null
+
+internal fun ObservationWindow.evaluationBlock(request: ResumeRequest?, policy: ResumePolicy, bootCount: Int,
+    state: SessionState, plan: SchedulePlan, now: Instant): String? = when {
+    request == null || request != resumeRequest || request.pause != interruption ||
+        bootCount < 0 || request.boot != bootCount -> "stale request"
+    request.policy != policy -> "Resume policy changed"
+    stayPaused -> "user suppressed automatic resumption"
+    autoAttempted -> "automatic attempt already consumed"
+    now.toEpochMilli() >= end || plan.nextOff?.isAfter(now) != true || plan.active.isEmpty() -> "session expired"
+    !hasResumeTime(plan.nextOff, now) -> "insufficient remaining session time"
+    !eligible || !continues(plan, now) || !state.interrupted() || state.manualUntil != plan.nextOff -> "session or pause changed"
+    state.pendingOn || state.command != null || state.retryCount != 0 -> "command or recovery already pending"
+    else -> null
 }

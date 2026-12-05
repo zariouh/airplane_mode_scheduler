@@ -53,7 +53,7 @@ jobs:
           ' "$RUNNER_TEMP/session-release.json" >/dev/null; then
             echo 'EVIDENCE_ONLY=true' >> "$GITHUB_ENV"
             # Keep all application sources and dependencies at the delivered commit.
-            git restore --source="$GITHUB_SHA" -- android/app/src/androidTest tool/test_session_emulator.sh tool/test_content_emulator.sh
+            git restore --source="$GITHUB_SHA" -- android/app/src/androidTest tool/test_session_emulator.sh tool/test_content_emulator.sh tool/test_smart_follow_up_emulator.sh
           fi
 
       - name: Require permanent signing configuration
@@ -151,7 +151,7 @@ jobs:
           bash tool/test_session_emulator.sh
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
           prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          cat "$RUNNER_TEMP/content-evidence-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
+          cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
 
       - name: Sign, build and test the ARM64 release variant
         if: env.EVIDENCE_ONLY != 'true'

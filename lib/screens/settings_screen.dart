@@ -232,6 +232,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _setInterruptionPreference(selected, snapshot.interruptionDelay);
   }
 
+  Future<void> _chooseSmartFollowUp(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<SmartResumeFollowUp>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Smart Resume follow-up'),
+        children: [
+          for (final mode in SmartResumeFollowUp.values)
+            AlignedRow(
+              icon: mode == snapshot.smartResumeFollowUp
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: mode.label,
+              subtitle: mode.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.smartResumeFollowUp) {
+      return;
+    }
+    await _run(() async {
+      await ref.read(scheduleProvider.notifier).update('smartResumeFollowUp', {
+        'mode': selected.wire,
+      });
+    });
+  }
+
   Future<void> _chooseInterruptionDelay(SchedulerSnapshot snapshot) async {
     final minutes = await showDialog<int>(
       context: context,
@@ -434,6 +465,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: _busy
                       ? null
                       : () => _chooseInterruptionDelay(snapshot),
+                ),
+              ],
+              if (snapshot?.interruptionPolicy == InterruptionPolicy.smart) ...[
+                _groupDivider,
+                AlignedRow(
+                  icon: Icons.bedtime_outlined,
+                  title: 'Smart Resume follow-up',
+                  subtitle: snapshot!.smartResumeFollowUpFallback
+                      ? 'Android-managed · Using Standard for this pause'
+                      : snapshot.smartResumeFollowUpEffective != null &&
+                            snapshot.smartResumeFollowUpEffective !=
+                                snapshot.smartResumeFollowUp
+                      ? 'Android-managed · Applies to the next interruption'
+                      : snapshot.smartResumeFollowUp.label,
+                  trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _busy ? null : () => _chooseSmartFollowUp(snapshot),
                 ),
               ],
               const Padding(

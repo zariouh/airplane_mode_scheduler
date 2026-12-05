@@ -99,6 +99,41 @@ void main() {
     expect(find.text(fallback), findsOneWidget);
   });
 
+  testWidgets('Smart follow-up is separate from interruption detection', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+    });
+    await openApp(tester, service);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    final row = find.text('Smart Resume follow-up');
+    await reveal(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('later opportunity after the first check'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Android-managed · Experimental'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['smartResumeFollowUp'], {
+      'mode': 'android_managed',
+    });
+    expect(service.requests, isNot(contains('interruptionDetection')));
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+    await reveal(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AlignedRow, 'Standard').last);
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['smartResumeFollowUp'], {
+      'mode': 'standard',
+    });
+  });
+
   for (final palette in Palette.values) {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       testWidgets(
@@ -1030,7 +1065,7 @@ void main() {
   ) async {
     tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final date = DateTime(2026, 12, 5, 21);
+    final date = DateTime(DateTime.now().year + 1, 12, 5, 21);
     await openApp(
       tester,
       FakeService({
@@ -1155,6 +1190,9 @@ class FakeService extends SchedulerService {
     if (method == 'setEnabled') return initial;
     if (method == 'interruptionDetection') {
       return {...initial, 'interruptionDetection': arguments?['mode']};
+    }
+    if (method == 'smartResumeFollowUp') {
+      return {...initial, 'smartResumeFollowUp': arguments?['mode']};
     }
     if (method == 'enablePreset') {
       presetCalls++;
