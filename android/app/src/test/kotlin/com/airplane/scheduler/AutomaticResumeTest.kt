@@ -54,7 +54,7 @@ class AutomaticResumeTest {
         assertEquals(exhausted, exhausted.evaluated(minute(400)))
     }
 
-    @Test fun hybridUsesTheSameFirstAlarmAndKeepsOneDeferredAndOneLiveOpportunity() {
+    @Test fun threeLiveOpportunitiesLeaveTheIdleJobAndFirstAlarmBudgetsIndependent() {
         assertEquals(SmartFollowUp.STANDARD, SmartFollowUp.read(null))
         val hybrid = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED)
         assertEquals(request.alarmAt, hybrid.alarmAt)
@@ -64,18 +64,30 @@ class AutomaticResumeTest {
         assertNotNull(deferred.deferredGeneration)
         assertNull(deferred.alarmAt)
         assertFalse(deferred.due(minute(70), periodicObservation = true))
-        val opportunity = deferred.evaluated(minute(46), ResumeTrigger.OPPORTUNITY)
-        assertFalse(opportunity.canUseOpportunity(minute(47)))
-        assertEquals(deferred.deferredGeneration, opportunity.deferredGeneration)
-        val done = opportunity.evaluated(minute(80), ResumeTrigger.IDLE_JOB)
+        var live = deferred
+        for (attempt in 1..MAX_LIVE_OPPORTUNITIES) {
+            val elapsed = minute(46 + attempt)
+            assertTrue(live.canUseOpportunity(elapsed))
+            live = live.evaluated(elapsed, ResumeTrigger.OPPORTUNITY)
+                .evaluated(elapsed + KEYGUARD_SETTLE_MS, ResumeTrigger.SETTLING)
+            assertEquals(attempt, live.liveOpportunities)
+            assertEquals(attempt, live.settlingChecks)
+            assertEquals(deferred.deferredGeneration, live.deferredGeneration)
+            assertEquals(deferred.next, live.next)
+            assertEquals(1, live.evaluations)
+            assertNull(live.alarmAt)
+        }
+        assertFalse(live.canUseOpportunity(minute(55)))
+        assertEquals(live, live.evaluated(minute(55), ResumeTrigger.OPPORTUNITY))
+        val done = live.evaluated(minute(80), ResumeTrigger.IDLE_JOB)
         assertTrue(done.deferredFinished)
         assertNull(done.deferredGeneration)
         assertNull(done.alarmAt)
-        assertEquals(3, done.evaluations)
+        assertEquals(2, done.evaluations)
         assertEquals(done, done.evaluated(minute(120), ResumeTrigger.IDLE_JOB))
     }
 
-    @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndLeavesOnlyOneLiveOpportunity() {
+    @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndPreservesRemainingLiveOpportunities() {
         val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(40))
         val finished = waiting.evaluated(minute(72), ResumeTrigger.IDLE_JOB)
         assertTrue(finished.canUseOpportunity(minute(73)))
@@ -93,6 +105,31 @@ class AutomaticResumeTest {
         assertFalse(manualRevert.canUseOpportunity(minute(103)))
         val timed = ResumeRequest.create(ResumePolicy.TIMED, "timed", 4, minute(20), 15, waiting.followUp)
         assertEquals(SmartFollowUp.STANDARD, timed?.followUp)
+    }
+
+    @Test fun delayedSwipeKeyguardCanQualifyOnTheSameScreenCycleWithoutSpendingAnotherOpportunity() {
+        val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(45))
+        val delivered = minute(46)
+        val off = ScreenOffOpportunity(waiting.liveTicket(window.id), cycle = 7, delivered = delivered)
+        val first = PhoneRest(interactive = false, keyguard = false, doze = false)
+        assertEquals("keyguard not engaged", first.rejection)
+        assertTrue(first.keyguardMayBeSettling)
+        val pending = waiting.evaluated(delivered, ResumeTrigger.OPPORTUNITY)
+        assertEquals(off.ticket, pending.liveTicket(window.id))
+        assertTrue(off.isCurrent(7, delivered + KEYGUARD_SETTLE_MS))
+        val settled = pending.evaluated(delivered + KEYGUARD_SETTLE_MS, ResumeTrigger.SETTLING)
+        assertNull(PhoneRest(interactive = false, keyguard = true, doze = false).rejection)
+        assertFalse(PhoneRest(interactive = true, keyguard = false, doze = false).keyguardMayBeSettling)
+        assertFalse(PhoneRest(interactive = false, keyguard = null, doze = false).keyguardMayBeSettling)
+        assertEquals(1, settled.liveOpportunities)
+        assertEquals(1, settled.settlingChecks)
+        assertEquals(settled, settled.evaluated(delivered + 2_000, ResumeTrigger.SETTLING))
+        assertEquals(waiting.earliest, settled.earliest)
+        assertFalse(off.isCurrent(8, delivered + KEYGUARD_SETTLE_MS))
+        assertFalse(off.isCurrent(7, delivered + LIVE_CHECK_VALID_MS + 1))
+        assertNotEquals(off.ticket, waiting.copy(pause = "replacement").liveTicket(window.id))
+        assertNotEquals(off.ticket, waiting.copy(boot = waiting.boot + 1).liveTicket(window.id))
+        assertNotEquals(off.ticket, waiting.liveTicket("replacement schedule"))
     }
 
     @Test fun diagnosticsIdentifyMinimumRemainingTimeAndSessionExpiry() {

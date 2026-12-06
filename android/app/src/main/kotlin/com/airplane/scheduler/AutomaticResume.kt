@@ -9,6 +9,9 @@ import org.json.JSONObject
 
 internal const val RESUME_MINUTE = 60_000L
 internal const val MINIMUM_REMAINING = 5 * RESUME_MINUTE
+internal const val MAX_LIVE_OPPORTUNITIES = 3
+internal const val KEYGUARD_SETTLE_MS = 1_000L
+internal const val LIVE_CHECK_VALID_MS = 3_000L
 
 internal enum class ResumePolicy {
     MANUAL, TIMED, SMART;
@@ -29,7 +32,14 @@ internal enum class SmartFollowUp(val wire: String) {
     }
 }
 
-internal enum class ResumeTrigger { ALARM, OBSERVATION, IDLE_JOB, OPPORTUNITY }
+internal enum class ResumeTrigger { ALARM, OBSERVATION, IDLE_JOB, OPPORTUNITY, SETTLING }
+
+internal data class LiveResumeTicket(val session: String, val pause: String, val boot: Int, val generation: Long)
+
+internal data class ScreenOffOpportunity(val ticket: LiveResumeTicket, val cycle: Long, val delivered: Long) {
+    fun isCurrent(currentCycle: Long, elapsed: Long) =
+        cycle == currentCycle && elapsed - delivered in 0..LIVE_CHECK_VALID_MS
+}
 
 internal data class ResumeRequest(
     val policy: ResumePolicy,
@@ -43,22 +53,32 @@ internal data class ResumeRequest(
     val deferredGeneration: String? = null,
     val deferredRegistered: Boolean = false,
     val deferredFinished: Boolean = false,
-    val opportunityUsed: Boolean = false,
+    val liveOpportunities: Int = 0,
+    val settlingChecks: Int = 0,
     val fallback: String? = null,
 ) {
     val managed get() = followUp == SmartFollowUp.ANDROID_MANAGED && fallback == null
     private val waiting get() = managed && evaluations > 0
     val alarmAt get() = next.takeUnless { waiting }
+    fun liveTicket(session: String) = LiveResumeTicket(session, pause, boot, detectedElapsed)
+    fun canCheckLive(elapsed: Long) = waiting && elapsed >= earliest
     fun canUseOpportunity(elapsed: Long) =
-        waiting && elapsed >= earliest && !opportunityUsed && evaluations < 3
+        canCheckLive(elapsed) && liveOpportunities < MAX_LIVE_OPPORTUNITIES
 
     fun due(elapsed: Long, periodicObservation: Boolean): Boolean =
         !waiting && (next?.let { elapsed >= it }
             ?: (periodicObservation && policy == ResumePolicy.SMART && evaluations == 3))
 
     fun evaluated(elapsed: Long, trigger: ResumeTrigger = ResumeTrigger.ALARM): ResumeRequest {
-        if (evaluations >= 3) return this
-        val count = evaluations + 1
+        if (trigger == ResumeTrigger.OPPORTUNITY) return if (canUseOpportunity(elapsed))
+            copy(liveOpportunities = liveOpportunities + 1) else this
+        if (trigger == ResumeTrigger.SETTLING) return if (canCheckLive(elapsed) && settlingChecks < liveOpportunities)
+            copy(settlingChecks = settlingChecks + 1) else this
+        if (trigger == ResumeTrigger.IDLE_JOB && (deferredFinished || deferredGeneration == null)) return this
+        // An upgraded request can already have three legacy evaluations. Its outstanding
+        // idle job still has its own ticket and must be marked as consumed on delivery.
+        if (evaluations >= 3 && trigger != ResumeTrigger.IDLE_JOB) return this
+        val count = (evaluations + 1).coerceAtMost(3)
         val delay = when (count) {
             1 -> 15 * RESUME_MINUTE
             2 -> 30 * RESUME_MINUTE
@@ -73,7 +93,6 @@ internal data class ResumeRequest(
             },
             deferredRegistered = deferredRegistered && trigger != ResumeTrigger.IDLE_JOB,
             deferredFinished = deferredFinished || trigger == ResumeTrigger.IDLE_JOB,
-            opportunityUsed = opportunityUsed || trigger == ResumeTrigger.OPPORTUNITY,
         )
     }
 
@@ -86,7 +105,8 @@ internal data class ResumeRequest(
         .put("detected", detectedElapsed).put("earliest", earliest).put("next", next)
         .put("evaluations", evaluations).put("followUp", followUp.wire)
         .put("job", deferredGeneration).put("jobRegistered", deferredRegistered)
-        .put("jobFinished", deferredFinished).put("opportunityUsed", opportunityUsed).put("fallback", fallback)
+        .put("jobFinished", deferredFinished).put("liveOpportunities", liveOpportunities)
+        .put("settlingChecks", settlingChecks).put("fallback", fallback)
 
     companion object {
         fun create(policy: ResumePolicy, pause: String, boot: Int, elapsed: Long, minutes: Int,
@@ -102,11 +122,14 @@ internal data class ResumeRequest(
             if (policy == ResumePolicy.MANUAL) return null
             val evaluations = json.getInt("evaluations")
             if (evaluations !in 0..3) return null
+            val live = json.optInt("liveOpportunities", if (json.optBoolean("opportunityUsed")) 1 else 0)
+                .coerceIn(0, MAX_LIVE_OPPORTUNITIES)
             return ResumeRequest(policy, json.getString("pause"), json.getInt("boot"),
                 json.getLong("detected"), json.getLong("earliest"),
                 if (json.isNull("next")) null else json.getLong("next"), evaluations,
                 SmartFollowUp.read(json.optString("followUp")), json.optString("job").ifEmpty { null },
-                json.optBoolean("jobRegistered"), json.optBoolean("jobFinished"), json.optBoolean("opportunityUsed"),
+                json.optBoolean("jobRegistered"), json.optBoolean("jobFinished"), live,
+                json.optInt("settlingChecks").coerceIn(0, live),
                 json.optString("fallback").ifEmpty { null })
         }
     }
@@ -122,6 +145,8 @@ internal fun ResumePolicy.permitsNow(context: Context): Boolean {
 }
 
 internal data class PhoneRest(val interactive: Boolean?, val keyguard: Boolean?, val doze: Boolean?) {
+    val keyguardMayBeSettling get() = interactive == false && keyguard == false
+
     val rejection get() = when {
         interactive == true -> "phone interactive"
         keyguard == false -> "keyguard not engaged"

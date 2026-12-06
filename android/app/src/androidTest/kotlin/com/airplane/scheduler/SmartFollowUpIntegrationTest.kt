@@ -16,6 +16,7 @@ import java.time.Clock
 import java.time.ZonedDateTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -55,7 +56,8 @@ class SmartFollowUpIntegrationTest {
 
     @Test fun interactiveFirstCheckThenStandardOrExperimental() {
         val fixture = InstrumentationRegistry.getArguments().getString("smartFollowUpFixture")
-        assumeTrue(fixture in setOf("standard", "missing", "unsuitable", "convert", "opportunity", "cold"))
+        val screenFixtures = setOf("opportunity", "settling", "live-cycles", "screen-on", "stay-paused", "cold")
+        assumeTrue(fixture in screenFixtures + setOf("standard", "missing", "unsuitable", "convert"))
         require(Build.HARDWARE in setOf("ranchu", "goldfish"))
         requireFixturePermissions(context)
         shell("input keyevent KEYCODE_WAKEUP")
@@ -122,6 +124,15 @@ class SmartFollowUpIntegrationTest {
                 assertEquals("android_opportunity", call("snapshot")["autoResumeWait"])
                 assertEquals(1, "Auto-resume wakeup registered".toRegex().findAll(trace()).count())
                 val ticket = requireNotNull(SmartResumeJob.ticket(pending))
+                val legacy = first.encode().put("opportunityUsed", true).put("evaluations", 2).apply {
+                    remove("liveOpportunities")
+                    remove("settlingChecks")
+                }
+                val migrated = requireNotNull(ResumeRequest.read(legacy))
+                assertEquals(1, migrated.liveOpportunities)
+                assertEquals(0, migrated.settlingChecks)
+                assertEquals(first.deferredGeneration, migrated.deferredGeneration)
+                assertEquals(2, migrated.evaluations)
                 if (fixture == "missing") {
                     jobs.cancel(SmartResumeJob.ID)
                     assertEquals(true, call("snapshot")["smartResumeFollowUpFallback"])
@@ -144,21 +155,8 @@ class SmartFollowUpIntegrationTest {
                     assertEquals(ticket.pause, window().getString("pause"))
                     assertNull(request())
                     assertNull(prefs.getString("resumeAlarmToken", null))
-                } else if (fixture == "opportunity") {
-                    shell("locksettings set-disabled false")
-                    try {
-                        shell("input keyevent KEYCODE_SLEEP")
-                        waitFor("live screen-off observation") { trace().contains("Auto-resume check source=opportunity") }
-                        waitFor("live evaluation settled") {
-                            window().optBoolean("autoAttempted") || request()?.opportunityUsed == true
-                        }
-                        assertTrue(trace().contains("interactive=false"))
-                        assertEquals(off, prefs.getLong("alarm.restore.at", 0))
-                        assertNull(prefs.getString("resumeAlarmToken", null))
-                    } finally {
-                        shell("input keyevent KEYCODE_WAKEUP")
-                        shell("wm dismiss-keyguard")
-                    }
+                } else if (fixture in screenFixtures) {
+                    verifyScreenOff(fixture, off, ticket)
                 } else if (fixture == "unsuitable") {
                     assertTrue(shell("cmd jobscheduler run -f com.airplane.scheduler ${SmartResumeJob.ID}").contains("Running job"))
                     waitFor("unsuitable one-shot job") { request()?.deferredFinished == true && job() == null }
@@ -176,8 +174,118 @@ class SmartFollowUpIntegrationTest {
             }
         }
         assertEquals(off, prefs.getLong("alarm.restore.at", 0))
-        if (fixture != "opportunity") {
+        if (fixture !in setOf("opportunity", "settling")) {
             assertTrue(call("diagnosticReport")["report"].toString().contains("root switching jobs=0"))
+        }
+    }
+
+    private fun verifyScreenOff(fixture: String?, off: Long, ticket: DeferredResumeTicket) {
+        val originalReader = runtime.readPhoneRest
+        val swipeKeyguard = fixture !in setOf("live-cycles", "cold")
+        shell("locksettings set-disabled ${!swipeKeyguard}")
+        assertEquals((!swipeKeyguard).toString(), shell("locksettings get-disabled").trim().substringAfterLast(' '))
+        // Keep actual power events in both trials. The settling fixture delays the
+        // first keyguard sample only. The command guard still reads the real keyguard.
+        val firstScreenOff = AtomicBoolean(true)
+        if (fixture in setOf("settling", "screen-on", "stay-paused")) runtime.readPhoneRest = {
+            val actual = PhoneRest.read(context)
+            if (actual.interactive == false && firstScreenOff.getAndSet(false)) actual.copy(keyguard = false) else actual
+        }
+        try {
+            val cycles = if (fixture == "live-cycles") MAX_LIVE_OPPORTUNITIES else 1
+            for (index in 1..cycles) {
+                shell("input keyevent KEYCODE_POWER")
+                waitFor("power-button screen-off opportunity $index") {
+                    trace().contains("screen-off opportunity=$index/$MAX_LIVE_OPPORTUNITIES") &&
+                        (window().optBoolean("autoAttempted") || request()?.liveOpportunities == index)
+                }
+                when (fixture) {
+                    "opportunity" -> {
+                        // Capture Android's actual ordering here, even if its first sample
+                        // is unready. The explicit delayed-keyguard fixture tests recovery.
+                        waitFor("natural power-button phone state") { trace().lineSequence().any {
+                            "source=opportunity" in it && "interactive=false" in it
+                        } }
+                        val immediate = trace().lineSequence().any {
+                            "source=opportunity" in it && "interactive=false keyguard=true" in it
+                        }
+                        if (immediate) {
+                            waitFor("immediate authorization") { window().optBoolean("autoAttempted") }
+                            assertFalse(trace().contains("settling scheduled"))
+                        }
+                    }
+                    "screen-on" -> {
+                        waitFor("settling scheduled") { trace().contains("settling scheduled") }
+                        shell("input keyevent KEYCODE_WAKEUP")
+                        waitFor("settling cancelled on wake") { trace().contains("settling cancelled reason=screen on") }
+                        SystemClock.sleep(KEYGUARD_SETTLE_MS + 200)
+                        assertFalse(trace().contains("settling delivered"))
+                        assertEquals(1, request()?.liveOpportunities)
+                        assertEquals(0, request()?.settlingChecks)
+                        assertEquals(ticket, SmartResumeJob.ticket(job()))
+                        assertFalse(window().optBoolean("autoAttempted"))
+                    }
+                    "stay-paused" -> {
+                        waitFor("settling scheduled") { trace().contains("settling scheduled") }
+                        call("stayPaused", mapOf("session" to ticket.session, "pause" to ticket.pause))
+                        waitFor("settling and job cancelled by Stay paused") {
+                            trace().contains("settling cancelled reason=request no longer eligible") && job() == null
+                        }
+                        SystemClock.sleep(KEYGUARD_SETTLE_MS + 200)
+                        assertFalse(trace().contains("settling delivered"))
+                        assertNull(request())
+                        assertTrue(window().optBoolean("stayPaused"))
+                        assertFalse(window().optBoolean("autoAttempted"))
+                    }
+                    "settling" -> {
+                        waitFor("successful keyguard settling") {
+                            trace().contains("source=settling decision=handed to scheduler") &&
+                                trace().contains("Auto-resume command")
+                        }
+                        assertTrue(trace().contains("source=opportunity decision=keyguard not engaged"))
+                        assertTrue(window().optBoolean("autoAttempted"))
+                        waitFor("successful airplane mode readback") {
+                            android.provider.Settings.Global.getInt(context.contentResolver,
+                                android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1 &&
+                                trace().contains("outcome=SUCCESS after=true")
+                        }
+                        assertNull(job())
+                        assertEquals(1, "Auto-resume command".toRegex().findAll(trace()).count())
+                    }
+                    "live-cycles", "cold" -> {
+                        waitFor("unsuccessful settling $index") { request()?.settlingChecks == index }
+                        assertFalse(window().optBoolean("autoAttempted"))
+                        assertEquals(1, request()?.evaluations)
+                        assertEquals(ticket, SmartResumeJob.ticket(job()))
+                        shell("input keyevent KEYCODE_WAKEUP")
+                        if (index < cycles) waitFor("screen on after cycle $index") {
+                            PhoneRest.read(context).interactive == true &&
+                                "action=android.intent.action.SCREEN_ON".toRegex().findAll(trace()).count() >= index
+                        }
+                    }
+                }
+            }
+            if (fixture == "live-cycles") {
+                waitFor("screen-state listener removed at live limit") {
+                    trace().contains("screen-state listener registered=false liveUsed=$MAX_LIVE_OPPORTUNITIES")
+                }
+                val saved = requireNotNull(request())
+                assertFalse(saved.canUseOpportunity(SystemClock.elapsedRealtime()))
+                assertEquals(MAX_LIVE_OPPORTUNITIES, saved.liveOpportunities)
+                assertTrue(shell("cmd jobscheduler run -f com.airplane.scheduler ${SmartResumeJob.ID}").contains("Running job"))
+                waitFor("idle job can still evaluate after all live opportunities") {
+                    request() == null && job() == null && trace().contains("source=idle_job decision=phone interactive")
+                }
+            }
+            assertEquals(off, prefs.getLong("alarm.restore.at", 0))
+            assertNull(prefs.getString("resumeAlarmToken", null))
+            assertEquals(1, "Auto-resume wakeup registered".toRegex().findAll(trace()).count())
+            assertEquals(1, "Smart Resume deferred job registered".toRegex().findAll(trace()).count())
+        } finally {
+            runtime.readPhoneRest = originalReader
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
+            shell("locksettings set-disabled false")
         }
     }
 }

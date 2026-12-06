@@ -6,7 +6,7 @@ smart_follow_up_tests() {
     local class=com.airplane.scheduler.SmartFollowUpIntegrationTest
     report="$RUNNER_TEMP/hybrid-evidence-$api.txt"
     printf '\nAndroid API %s Smart Resume follow-up fixtures\n' "$api" > "$report"
-    for fixture in standard missing convert unsuitable opportunity cold; do
+    for fixture in standard missing convert unsuitable opportunity settling live-cycles screen-on stay-paused cold; do
         prepare_content_fixture
         run_tests "follow-up-$api-$fixture.txt" -e smartFollowUpFixture "$fixture" -e class "$class"
         printf '\n----- %s -----\n' "$fixture" >> "$report"
@@ -76,6 +76,7 @@ smart_follow_up_tests() {
         return 1
     fi
     test "$(grep -Fc 'Auto-resume wakeup registered' "$cold")" = 1
+    grep -F 'source=idle_job decision=' "$cold" | grep -Fq 'live=1/3'
     printf '\nOffline cold-process trial. The callback trace records actual lock and display state:\n' >> "$report"
     cat "$cold" >> "$report"
     "$adb" shell input keyevent KEYCODE_WAKEUP

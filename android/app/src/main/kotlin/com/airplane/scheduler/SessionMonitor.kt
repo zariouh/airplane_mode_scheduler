@@ -40,6 +40,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var resumeAlarm: Triple<String, String, Long>? = null
     private var resumeAlarms = 0
     private var resumeEvaluations = 0
+    private var liveEvaluations = 0
+    private var settlingEvaluations = 0
+    private var idleEvaluations = 0
+    private var automaticAttempts = 0
     private var deferredRegistrations = 0
     private var hadDeferredJob = prefs.getBoolean("smartResumeHadJob", false)
     private var activeDeferred: DeferredResumeTicket? = null
@@ -114,8 +118,24 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         it.boot == boot && it.due(SystemClock.elapsedRealtime(), periodic)
     }
 
-    fun opportunity(): ResumeRequest? = window?.resumeRequest?.takeIf {
-        it.boot == boot && it.canUseOpportunity(SystemClock.elapsedRealtime())
+    fun liveRequest(ticket: LiveResumeTicket? = null): ResumeRequest? {
+        val w = window ?: return null
+        val request = w.resumeRequest ?: return null
+        val elapsed = SystemClock.elapsedRealtime()
+        val available = if (ticket == null) request.canUseOpportunity(elapsed)
+            else request.liveTicket(w.id) == ticket && request.canCheckLive(elapsed)
+        return request.takeIf { available && request.boot == boot && request.pause == w.interruption &&
+            request.policy == policy() && w.eligible && !w.stayPaused && !w.autoAttempted &&
+            w.end - System.currentTimeMillis() >= MINIMUM_REMAINING }
+    }
+
+    fun finishLiveOpportunity(ticket: LiveResumeTicket? = null) {
+        val w = window ?: return
+        val request = w.resumeRequest ?: return
+        if ((ticket == null || request.liveTicket(w.id) == ticket) && request.managed && request.deferredFinished &&
+            request.liveOpportunities >= MAX_LIVE_OPPORTUNITIES) {
+            save(w.copy(resumeRequest = null))
+        }
     }
 
     fun evaluationBlock(request: ResumeRequest, state: SessionState, plan: SchedulePlan, now: Instant): String? {
@@ -216,18 +236,30 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     }
 
     fun evaluated(request: ResumeRequest, launched: Boolean, reason: String, trigger: ResumeTrigger,
-        finished: Boolean = false) {
+        finished: Boolean = false, settlingPending: Boolean = false) {
         val w = window?.takeIf { it.resumeRequest == request } ?: return
         resumeEvaluations++
+        when (trigger) {
+            ResumeTrigger.OPPORTUNITY -> liveEvaluations++
+            ResumeTrigger.SETTLING -> settlingEvaluations++
+            ResumeTrigger.IDLE_JOB -> idleEvaluations++
+            else -> Unit
+        }
+        if (launched) automaticAttempts++
         val elapsed = SystemClock.elapsedRealtime()
+        val evaluated = request.evaluated(elapsed, trigger)
         val next = if (launched || finished || request.policy == ResumePolicy.TIMED) null else
-            request.evaluated(elapsed, trigger).takeIf {
+            evaluated.takeIf {
                 val at = if (it.managed) elapsed else it.next ?: if (usesStandard()) maxOf(w.nextCheck, elapsed) else elapsed
-                (!it.managed || it.deferredGeneration != null || it.canUseOpportunity(elapsed)) &&
+                (!it.managed || it.deferredGeneration != null || it.canUseOpportunity(elapsed) || settlingPending) &&
                     w.end - System.currentTimeMillis() >= MINIMUM_REMAINING + (at - elapsed)
             }
-        log("Auto-resume evaluated session=${w.id} policy=${request.policy.wire} count=${minOf(3, request.evaluations + 1)} " +
-            "source=${trigger.name.lowercase()} decision=$reason commandAuthorized=$launched next=${next?.alarmAt} off=${Instant.ofEpochMilli(w.end)}")
+        val live = if (request.managed) " live=${evaluated.liveOpportunities}/$MAX_LIVE_OPPORTUNITIES " +
+            "settling=${evaluated.settlingChecks} idleEvaluated=${evaluated.deferredFinished} " +
+            "idleJobRetained=${next?.deferredGeneration != null} " +
+            "liveRemaining=${if (next == null) 0 else MAX_LIVE_OPPORTUNITIES - next.liveOpportunities}" else ""
+        log("Auto-resume evaluated session=${w.id} policy=${request.policy.wire} count=${evaluated.evaluations} " +
+            "source=${trigger.name.lowercase()} decision=$reason commandAuthorized=$launched next=${next?.alarmAt} off=${Instant.ofEpochMilli(w.end)}$live")
         save(w.copy(resumeRequest = next, autoAttempted = w.autoAttempted || launched))
         scheduleResume()
     }
@@ -521,10 +553,14 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "processSamples=$samples processSessionPosts=$posts\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempted=${w?.autoAttempted} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
-            "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms\n" +
+            "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms " +
+            "processLiveEvaluations=$liveEvaluations processSettlingChecks=$settlingEvaluations " +
+            "processIdleEvaluations=$idleEvaluations processAutomaticAttempts=$automaticAttempts\n" +
             "Smart Resume follow-up selected=${followUp().wire} effective=${effectiveFollowUp()} " +
             "generation=${w?.resumeRequest?.deferredGeneration} pendingReason=${pendingDeferredReason()} " +
-            "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations"
+            "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations " +
+            "liveOpportunities=${w?.resumeRequest?.liveOpportunities}/$MAX_LIVE_OPPORTUNITIES " +
+            "settlingChecks=${w?.resumeRequest?.settlingChecks} idleEvaluated=${w?.resumeRequest?.deferredFinished}"
     }
 
     fun serviceDenied() {
