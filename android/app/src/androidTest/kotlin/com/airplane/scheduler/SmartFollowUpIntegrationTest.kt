@@ -197,7 +197,16 @@ class SmartFollowUpIntegrationTest {
         try {
             val cycles = if (fixture == "live-cycles") MAX_LIVE_OPPORTUNITIES else 1
             for (index in 1..cycles) {
-                shell("input keyevent KEYCODE_POWER")
+                if (fixture == "live-cycles") {
+                    // Exercise separate real sleep events without power-button
+                    // gesture suppression immediately after an injected wake.
+                    shell("input keyevent KEYCODE_SLEEP")
+                    val deadline = SystemClock.elapsedRealtime() + 1_000
+                    while (PhoneRest.read(context).interactive == true && SystemClock.elapsedRealtime() < deadline) {
+                        SystemClock.sleep(75)
+                    }
+                    if (PhoneRest.read(context).interactive == true) shell("input keyevent KEYCODE_SLEEP")
+                } else shell("input keyevent KEYCODE_POWER")
                 waitFor("power-button screen-off opportunity $index") {
                     trace().contains("screen-off opportunity=$index/$MAX_LIVE_OPPORTUNITIES") &&
                         (window().optBoolean("autoAttempted") || request()?.liveOpportunities == index)
@@ -257,9 +266,9 @@ class SmartFollowUpIntegrationTest {
                         assertEquals(1, request()?.evaluations)
                         assertEquals(ticket, SmartResumeJob.ticket(job()))
                         shell("input keyevent KEYCODE_WAKEUP")
-                        if (index < cycles) waitFor("screen on after cycle $index") {
+                        waitFor("screen on after cycle $index") {
                             PhoneRest.read(context).interactive == true &&
-                                "action=android.intent.action.SCREEN_ON".toRegex().findAll(trace()).count() >= index
+                                (index == cycles || "action=android.intent.action.SCREEN_ON".toRegex().findAll(trace()).count() >= index)
                         }
                     }
                 }
