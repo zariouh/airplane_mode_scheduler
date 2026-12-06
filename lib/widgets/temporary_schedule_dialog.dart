@@ -275,8 +275,8 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     final arguments = <String, Object?>{
       'action': action.name,
       if (action.hasDuration) 'minutes': duration,
-      if (scheduleId != null) 'id': scheduleId,
-      if (date != null) 'date': date,
+      'id': ?scheduleId,
+      'date': ?date,
     };
     if (action.hasDuration && !_showPending) {
       _pendingTimer = Timer(_pendingDelay, () {
