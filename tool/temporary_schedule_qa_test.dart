@@ -215,6 +215,16 @@ void main() {
         await tester.tap(find.text('15 minutes'));
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text('Updating preview…'), findsNothing);
+        if (narrow) {
+          await tester.ensureVisible(
+            scene.startsWith('delay')
+                ? find.text('Only this session changes.')
+                : find.textContaining(
+                    'A recurring schedule extends airplane mode.',
+                  ),
+          );
+          await tester.pump();
+        }
       }
       if (scene == 'quick-narrow' || scene == 'delay-narrow') {
         final preset = find.widgetWithText(DurationChoice, '15 minutes');

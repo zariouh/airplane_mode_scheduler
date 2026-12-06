@@ -756,10 +756,11 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     return FilledButton(
       onPressed: _canConfirm ? _confirm : null,
       // Disabled semantics and input handling take effect immediately.
-      style: keepColor
+      style: _action.hasDuration
           ? FilledButton.styleFrom(
-              disabledBackgroundColor: colors.primary,
-              disabledForegroundColor: colors.onPrimary,
+              animationDuration: Duration.zero,
+              disabledBackgroundColor: keepColor ? colors.primary : null,
+              disabledForegroundColor: keepColor ? colors.onPrimary : null,
             )
           : null,
       child: Text(_busy ? 'Saving…' : _action.confirm),
