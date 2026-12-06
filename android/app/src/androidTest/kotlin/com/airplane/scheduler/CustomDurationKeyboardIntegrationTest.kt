@@ -83,6 +83,20 @@ class CustomDurationKeyboardIntegrationTest {
             instrument.runOnMainSync { visible = decor.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }
             return visible
         }
+        fun openIme(name: String) {
+            // Accessibility nodes are snapshots. Resolve the field at tap time,
+            // after the dialog or keyboard has finished moving its bounds.
+            repeat(3) {
+                val minutes = await("current Minutes field") { fields().getOrNull(1) }
+                tap(minutes)
+                val until = SystemClock.uptimeMillis() + 1_800
+                while (SystemClock.uptimeMillis() < until) {
+                    if (visibleIme()) return
+                    SystemClock.sleep(100)
+                }
+            }
+            await(name) { true.takeIf { visibleIme() } }
+        }
         fun keyboardTop(): Int {
             var top = 0
             instrument.runOnMainSync {
@@ -116,8 +130,7 @@ class CustomDurationKeyboardIntegrationTest {
             sameCenter(presets, custom)
             assertTrue("Custom pane should be shorter: $presets, $custom", custom.height() < presets.height())
             assertEquals(listOf("0", "30"), initialFields.map { it.text.toString() })
-            tap(initialFields.last())
-            await("visible Android IME") { true.takeIf { visibleIme() } }
+            openIme("visible Android IME")
             ui.waitForIdle(120, 4000)
             val focused = await("focused Minutes above the keyboard") {
                 fields().firstOrNull { it.isFocused }
@@ -143,8 +156,7 @@ class CustomDurationKeyboardIntegrationTest {
             assertEquals(listOf("0", "30"), closed.map { it.text.toString() })
             val restored = dialogBounds()
             sameCenter(custom, restored)
-            tap(closed.last())
-            await("reopened Android IME") { true.takeIf { visibleIme() } }
+            openIme("reopened Android IME")
             ui.waitForIdle(120, 4000)
             tap(await("Back to presets") { labelled("Back to presets") })
             await("IME closed by the dialog back arrow") { true.takeIf { !visibleIme() } }

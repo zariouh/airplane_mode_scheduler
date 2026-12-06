@@ -103,21 +103,6 @@ if [[ "$api" != 35 ]]; then
 fi
 prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 ime_prefix="Custom-duration-keyboard-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-"$adb" shell settings put secure show_ime_with_hard_keyboard 1
-"$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 50 \
-    /sdcard/custom-duration-transition.mp4 &
-recording=$!
-run_tests custom-duration-keyboard.txt -e customKeyboardFixture true \
-    -e class com.airplane.scheduler.CustomDurationKeyboardIntegrationTest
-"$adb" shell pkill -INT -x screenrecord || true
-# Stopping the recorder can return SIGINT after it finishes writing the MP4.
-wait "$recording" || true
-if ! "$adb" pull /sdcard/custom-duration-transition.mp4 "$output/$ime_prefix.mp4"; then
-    printf 'The emulator recorder did not produce an MP4. The keyboard test and screenshot still ran.\n'
-fi
-"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.png "$output/$ime_prefix.png"
-"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.txt "$RUNNER_TEMP/custom-duration-ime.txt"
-cat "$RUNNER_TEMP/custom-duration-ime.txt"
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
 "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
@@ -132,8 +117,7 @@ tr '\n' ' ' < "$RUNNER_TEMP/shade-ocr.txt" | tr -s ' ' > "$RUNNER_TEMP/shade-lab
 grep -Fiq 'Scheduling paused' "$RUNNER_TEMP/shade-labels.txt"
 grep -Fiq 'Resume now' "$RUNNER_TEMP/shade-labels.txt"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
-cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" \
-    "$RUNNER_TEMP/custom-duration-keyboard.txt" "$RUNNER_TEMP/custom-duration-ime.txt" >> "$output/$prefix.txt"
+cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
 # Run the cold-periodic fixture in a separate process with clean application storage.
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
@@ -156,5 +140,24 @@ smart_follow_up_tests
 cat "$RUNNER_TEMP/hybrid-evidence-$api.txt" >> "$output/$prefix.txt"
 temporary_tests
 cat "$RUNNER_TEMP/temporary-$api.txt" >> "$output/$prefix.txt"
+# Record the keyboard regression after the scheduler scenarios. Give the dialog
+# fixture fresh preferences and the stock keyboard on the warmed-up emulator.
+"$adb" shell pm clear com.airplane.scheduler
+"$adb" shell settings put secure show_ime_with_hard_keyboard 1
+"$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 50 \
+    /sdcard/custom-duration-transition.mp4 &
+recording=$!
+run_tests custom-duration-keyboard.txt -e customKeyboardFixture true \
+    -e class com.airplane.scheduler.CustomDurationKeyboardIntegrationTest
+"$adb" shell pkill -INT -x screenrecord || true
+# Stopping the recorder can return SIGINT after it finishes writing the MP4.
+wait "$recording" || true
+if ! "$adb" pull /sdcard/custom-duration-transition.mp4 "$output/$ime_prefix.mp4"; then
+    printf 'The emulator recorder did not produce an MP4. The keyboard test and screenshot still ran.\n'
+fi
+"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.png "$output/$ime_prefix.png"
+"$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/custom-duration-ime.txt "$RUNNER_TEMP/custom-duration-ime.txt"
+cat "$RUNNER_TEMP/custom-duration-ime.txt"
+cat "$RUNNER_TEMP/custom-duration-keyboard.txt" "$RUNNER_TEMP/custom-duration-ime.txt" >> "$output/$prefix.txt"
 printf 'SESSION_EVIDENCE=%s\n' "$prefix" >> "$GITHUB_ENV"
 printf 'IME_EVIDENCE=%s\n' "$ime_prefix" >> "$GITHUB_ENV"
