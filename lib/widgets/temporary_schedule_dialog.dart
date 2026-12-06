@@ -66,6 +66,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     60: '1 hour',
     120: '2 hours',
   };
+  static const _pendingDelay = Duration(milliseconds: 300);
   final _hours = TextEditingController();
   final _minutes = TextEditingController();
   final _scroll = ScrollController();
@@ -99,11 +100,13 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   bool _initializedCustom = false;
   bool _returningToPresets = false;
   int _revision = 0;
-  (TemporaryAction, int?)? _lastRequest;
+  (TemporaryAction, int?, String?, String?)? _lastRequest;
   Map<Object?, Object?>? _displayed;
   Map<String, Object?>? _validated;
   String? _problem;
   bool _checking = false;
+  bool _showPending = false;
+  Timer? _pendingTimer;
   bool _retry = false;
   bool _busy = false;
 
@@ -135,6 +138,12 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
       : _inputError == null
       ? _enteredDuration
       : null;
+
+  (TemporaryAction, int?, String?, String?) get _request =>
+      (_action, _duration, widget.scheduleId, widget.occurrence?.date);
+
+  bool get _canConfirm =>
+      !_busy && _validated != null && _lastRequest == _request;
 
   String get _customTitle => switch (_action) {
     TemporaryAction.delay => 'Custom delay',
@@ -172,6 +181,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
 
   @override
   void dispose() {
+    _pendingTimer?.cancel();
     unawaited(_imeSubscription?.cancel());
     _modeAnimation.dispose();
     _scroll.dispose();
@@ -239,8 +249,8 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   }
 
   Future<void> _load({bool retry = false}) async {
-    final duration = _duration;
-    final request = (_action, duration);
+    final request = _request;
+    final (action, duration, scheduleId, date) = request;
     if (!retry && request == _lastRequest) {
       // Different incomplete edits can share a null duration.
       setState(() {});
@@ -250,33 +260,39 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     final revision = ++_revision;
     final problem = _validation(duration);
     final canRequest =
-        problem == null && (!_action.hasDuration || duration != null);
+        problem == null && (!action.hasDuration || duration != null);
+    _pendingTimer?.cancel();
     setState(() {
+      if (action.hasDuration && !canRequest) _displayed = null;
       _validated = null;
       _problem = problem;
       _checking = canRequest;
+      _showPending = canRequest && _showPending;
       _retry = false;
     });
     if (!canRequest) return;
 
     final arguments = <String, Object?>{
-      'action': _action.name,
-      if (_action.hasDuration) 'minutes': duration,
-      if (widget.scheduleId != null) 'id': widget.scheduleId,
-      if (widget.occurrence != null) 'date': widget.occurrence!.date,
+      'action': action.name,
+      if (action.hasDuration) 'minutes': duration,
+      if (scheduleId != null) 'id': scheduleId,
+      if (date != null) 'date': date,
     };
+    if (action.hasDuration && !_showPending) {
+      _pendingTimer = Timer(_pendingDelay, () {
+        if (mounted && revision == _revision && _request == request) {
+          setState(() => _showPending = true);
+        }
+      });
+    }
     try {
       final result = await widget.preview(arguments);
-      if (mounted && revision == _revision) {
+      if (mounted && revision == _revision && _request == request) {
         setState(() => _acceptPreview(result, arguments));
       }
     } catch (error) {
-      if (mounted && revision == _revision) {
-        setState(() {
-          _checking = false;
-          _problem = _explain(error);
-          _retry = true;
-        });
+      if (mounted && revision == _revision && _request == request) {
+        setState(() => _previewFailed(error));
       }
     }
   }
@@ -286,7 +302,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     Map<String, Object?> arguments, {
     bool review = false,
   }) {
-    _checking = false;
+    _finishPreview();
     _displayed = preview;
     if (preview['durationLimit'] case final int limit) _limit = limit;
     if (preview['token'] case final String token) {
@@ -303,18 +319,35 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     }
   }
 
+  void _finishPreview() {
+    _pendingTimer?.cancel();
+    _checking = false;
+    _showPending = false;
+  }
+
+  void _previewFailed(Object error) {
+    _finishPreview();
+    if (_action.hasDuration) _displayed = null;
+    _validated = null;
+    _problem = _explain(error);
+    _retry = true;
+  }
+
   String _explain(Object error) => error is StateError
       ? error.message
       : 'Couldn’t check scheduling. Try again.';
 
   Future<void> _confirm() async {
-    final arguments = _validated;
-    if (arguments == null || _busy) return;
+    if (!_canConfirm) return;
+    final arguments = _validated!;
+    final revision = _revision;
+    final request = _request;
     setState(() => _busy = true);
     try {
       final result = await widget.apply(arguments);
       if (!mounted) return;
       if (result['temporaryPreview'] case final Map updated) {
+        if (revision != _revision || _request != request) return;
         setState(
           () => _acceptPreview(
             Map<Object?, Object?>.from(updated),
@@ -326,12 +359,8 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
         Navigator.pop(context, true);
       }
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _validated = null;
-          _problem = _explain(error);
-          _retry = true;
-        });
+      if (mounted && revision == _revision && _request == request) {
+        setState(() => _previewFailed(error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -539,8 +568,10 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     ].join(' ');
   }
 
-  String get _previewStatus => _checking
+  String get _previewStatus => _showPending
       ? 'Updating preview…'
+      : _checking
+      ? '\u00a0'
       : _problem != null
       ? 'Preview unavailable'
       : _action == TemporaryAction.delay
@@ -549,12 +580,9 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
 
   Widget _choicePreview(double contentWidth) {
     final colors = Theme.of(context).colorScheme;
-    final preview = _validated == null ? null : _displayed;
-    // An ordinary refresh can keep the dimensions of supplementary notes.
-    // Old warnings are hidden from view and accessibility until revalidated.
-    final contextPreview = _checking ? _displayed : preview;
+    final preview = _displayed?['token'] is String ? _displayed : null;
     final end = _time(preview?['effectiveEnd']);
-    final ongoing = _checking ? 'Updating schedule preview' : null;
+    final ongoing = _showPending && preview != null ? 'Previous preview' : null;
     if (_action == TemporaryAction.delay) {
       final occurrence = widget.occurrence!;
       final start = _time(_displayed?['start']) ?? occurrence.start;
@@ -563,6 +591,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
       final delay = adjusted?.difference(start).inMinutes;
       return Semantics(
         label: ongoing,
+        liveRegion: _showPending,
         child: Column(
           children: [
             _range(start, originalEnd, label: 'Original session', muted: true),
@@ -574,7 +603,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
               children: [
                 Icon(Icons.south, size: 16, color: colors.primary),
                 Text(
-                  _delayPhrase(delay),
+                  _showPending ? _previewStatus : _delayPhrase(delay),
                   textAlign: TextAlign.center,
                   style: AppTypography.meta.copyWith(color: colors.primary),
                 ),
@@ -593,19 +622,16 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
               textAlign: TextAlign.center,
             ),
             _previewNotes(
-              _overlapDetails(
-                contextPreview,
-                _time(contextPreview?['effectiveEnd']),
-              ),
+              _overlapDetails(preview, _time(preview?['effectiveEnd'])),
             ),
           ],
         ),
       );
     }
-    final own = _time(contextPreview?['quickEnd']);
-    final contextEnd = _time(contextPreview?['effectiveEnd']);
+    final own = _time(preview?['quickEnd']);
     return Semantics(
       label: ongoing,
+      liveRegion: _showPending,
       child: Column(
         children: [
           Text(
@@ -615,25 +641,26 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
           ),
           _deadline(end, contentWidth),
           Text(
-            end == null ? _previewStatus : formatDay(context, end),
+            end == null || _showPending
+                ? _previewStatus
+                : formatDay(context, end),
             style: AppTypography.meta,
             textAlign: TextAlign.center,
           ),
           _previewNotes([
-            if (own != null && contextEnd != null && own != contextEnd)
+            if (own != null && end != null && own != end)
               _note(
                 'Quick session ends ${formatTransition(context, own, relative: true)}. A recurring schedule extends airplane mode.',
               ),
-            if (contextPreview?['adopt'] == true)
+            if (preview?['adopt'] == true)
               _note(
                 'Starting gives Go Airplane control of the automatic turn-off.',
               ),
-            if (contextPreview?['resume'] == true)
+            if (preview?['resume'] == true)
               _note(
                 'Starting resumes automation and can turn airplane mode back on immediately.',
               ),
-            if (_action == TemporaryAction.extend &&
-                contextPreview?['paused'] == true)
+            if (_action == TemporaryAction.extend && preview?['paused'] == true)
               _note(
                 'Scheduling stays paused until you resume or the window ends.',
               ),
@@ -644,7 +671,9 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   }
 
   Widget _previewNotes(List<Widget> notes) => Visibility(
-    visible: !_checking,
+    // Brief refreshes preserve the complete old frame. Longer ones reserve
+    // the same space while suppressing old consent and overlap statements.
+    visible: !_showPending,
     maintainState: true,
     maintainAnimation: true,
     maintainSize: true,
@@ -714,11 +743,28 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
       onPressed: _busy ? null : () => Navigator.pop(context),
       child: const Text('Cancel'),
     ),
-    FilledButton(
-      onPressed: _busy || _validated == null ? null : _confirm,
-      child: Text(_busy ? 'Saving…' : _action.confirm),
-    ),
+    _confirmationButton(),
   ];
+
+  Widget _confirmationButton() {
+    final colors = Theme.of(context).colorScheme;
+    final keepColor =
+        _action.hasDuration &&
+        _checking &&
+        !_showPending &&
+        _displayed?['token'] is String;
+    return FilledButton(
+      onPressed: _canConfirm ? _confirm : null,
+      // Disabled semantics and input handling take effect immediately.
+      style: keepColor
+          ? FilledButton.styleFrom(
+              disabledBackgroundColor: colors.primary,
+              disabledForegroundColor: colors.onPrimary,
+            )
+          : null,
+      child: Text(_busy ? 'Saving…' : _action.confirm),
+    );
+  }
 
   List<Widget> _problemDetails() => [
     if (_problem case final message?)

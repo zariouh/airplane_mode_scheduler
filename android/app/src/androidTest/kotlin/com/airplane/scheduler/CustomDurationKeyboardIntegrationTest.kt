@@ -14,6 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.time.ZonedDateTime
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -32,6 +33,14 @@ class CustomDurationKeyboardIntegrationTest {
         LaunchSetupStore(context).save(LaunchStage.COMPLETE)
         val prefs = context.getSharedPreferences("native_scheduler", Context.MODE_PRIVATE)
         check(prefs.edit().putBoolean("rootAllowed", true).putString("switchingCapability", "supported").commit())
+        val now = ZonedDateTime.now()
+        val later = now.plusHours(8)
+        val start = later.withHour(later.hour / 4 * 4).withMinute(0)
+        fun time(at: ZonedDateTime) = """{"hour":${at.hour},"minute":${at.minute}}"""
+        DatabaseHelper(context).use { db ->
+            db.save(SchedulePreset.WIND_DOWN.defaults() + mapOf("name" to "Preview schedule",
+                "enableTime" to time(start), "disableTime" to time(start.plusHours(3))), now.toInstant())
+        }
         fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))
             .bufferedReader().use { it.readText() }
         shell("cmd connectivity airplane-mode disable")
@@ -110,6 +119,20 @@ class CustomDurationKeyboardIntegrationTest {
             assertEquals("Dialog horizontal center", first.centerX(), second.centerX())
             assertTrue("Dialog centers differ: $first, $second", abs(first.centerY() - second.centerY()) <= 3)
         }
+        fun exercisePreviews(confirm: String, delay: Boolean) {
+            val before = dialogBounds()
+            val sequence = listOf("15 minutes" to "15 min later", "1 hour" to "1 hr later",
+                "30 minutes" to "30 min later", "2 hours" to "2 hr later", "30 minutes" to "30 min later")
+            for ((choice, phrase) in sequence) {
+                tap(await(choice) { labelled(choice) })
+                await("validated $choice") {
+                    labelled(confirm)?.takeIf { it.isEnabled && labelled(choice)?.isSelected == true &&
+                        (!delay || labelled(phrase) != null) }
+                }
+                assertEquals(before, dialogBounds())
+                assertNull(labelled("Updating preview…"))
+            }
+        }
         val samples = mutableListOf<Pair<Long, Int>>()
         val started = SystemClock.uptimeMillis()
         val listener = ViewTreeObserver.OnPreDrawListener {
@@ -120,8 +143,10 @@ class CustomDurationKeyboardIntegrationTest {
         instrument.runOnMainSync { decor.viewTreeObserver.addOnPreDrawListener(listener) }
         try {
             tap(await("Quick session") { labelled("Quick session") })
-            val customChoice = await("Custom duration choice") { labelled("Custom duration") }
+            await("validated Quick session") { labelled("Start session")?.takeIf { it.isEnabled } }
             ui.waitForIdle(150, 4000)
+            exercisePreviews("Start session", delay = false)
+            val customChoice = await("Custom duration choice") { labelled("Custom duration") }
             val presets = dialogBounds()
             tap(customChoice)
             val initialFields = await("Hours and Minutes") { fields().takeIf { it.size == 2 } }
@@ -167,13 +192,21 @@ class CustomDurationKeyboardIntegrationTest {
             tap(await("Cancel") { labelled("Cancel") })
             await("Schedules") { labelled("Schedules") }
             assertNull(TemporarySchedules.read(prefs).quick)
+            tap(await("schedule options") { labelled("Options for Preview schedule") })
+            tap(await("delay menu item") { labelled("Delay next start") })
+            await("validated Delay next start") { labelled("Delay start")?.takeIf { it.isEnabled } }
+            ui.waitForIdle(150, 4000)
+            exercisePreviews("Delay start", delay = true)
+            tap(await("Cancel") { labelled("Cancel") })
+            assertTrue(TemporarySchedules.read(prefs).exceptions.isEmpty())
             instrument.runOnMainSync { decor.viewTreeObserver.removeOnPreDrawListener(listener) }
             File(context.getExternalFilesDir(null), "custom-duration-ime.txt").writeText(
                 "Real Android IME on API ${Build.VERSION.SDK_INT}\n" +
                     "Dialog bounds (pixels), presets/custom/IME/closed: $presets / $custom / $keyboard / $restored\n" +
                     "Focused Minutes bounds with IME: $open\n" +
                     samples.joinToString(prefix = "IME inset frames (uptime ms, px): ", separator = ", ") { "${it.first}:${it.second}" } +
-                    "\nBack closed the IME and restored presets. Cancel created no Quick session.\n",
+                    "\nBack closed the IME and restored presets. Both duration sequences validated with stable bounds. " +
+                    "Cancel created no Quick session or schedule exception.\n",
             )
         } finally {
             instrument.runOnMainSync {

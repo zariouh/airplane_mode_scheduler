@@ -22,7 +22,13 @@ void main() {
       for (final brightness in ThemeMode.values.where(
         (mode) => mode != ThemeMode.system,
       ))
-        for (final scene in ['quick', 'delay', 'custom-review'])
+        for (final scene in [
+          'quick',
+          'delay',
+          'custom-review',
+          'quick-refresh',
+          'delay-refresh',
+        ])
           (palette, brightness, scene),
     for (final scene in [
       'schedules',
@@ -46,7 +52,6 @@ void main() {
       'delay-keyboard',
       'delay-overnight',
       'delay-invalid',
-      'delay-refresh',
       'skipped',
       'delayed',
       'setup',
@@ -54,7 +59,12 @@ void main() {
       'recovery',
     ])
       (Palette.violet, ThemeMode.dark, scene),
-    for (final scene in ['quick-narrow', 'delay-narrow'])
+    for (final scene in [
+      'quick-narrow',
+      'delay-narrow',
+      'quick-refresh-narrow',
+      'delay-refresh-narrow',
+    ])
       (Palette.mint, ThemeMode.dark, scene),
   ];
   for (final (palette, brightness, scene) in configurations) {
@@ -88,12 +98,9 @@ void main() {
           'end',
           'paused',
         ].contains(scene),
-        overlap: [
-          'overlap',
-          'extend',
-          'end',
-          'delay-overnight',
-        ].contains(scene),
+        overlap:
+            ['overlap', 'extend', 'end', 'delay-overnight'].contains(scene) ||
+            scene.contains('-refresh'),
         setup: scene == 'setup',
         recovery: scene == 'recovery',
         paused: scene == 'paused',
@@ -125,7 +132,8 @@ void main() {
         appearance: (palette: palette, mode: brightness),
         captureKey: key,
       );
-      if (['quick', 'quick-narrow', 'overlap'].contains(scene) ||
+      if (scene.startsWith('quick') ||
+          scene == 'overlap' ||
           scene.startsWith('transition-') ||
           scene.startsWith('custom') && scene != 'custom-extend') {
         await tester.tap(find.text('Quick session'));
@@ -201,10 +209,12 @@ void main() {
         }
         await tester.pumpAndSettle();
       }
-      if (scene == 'delay-refresh') {
+      final refresh = scene.contains('-refresh');
+      if (refresh) {
         fixture.deferPreviews = true;
         await tester.tap(find.text('15 minutes'));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.text('Updating preview…'), findsNothing);
       }
       if (scene == 'quick-narrow' || scene == 'delay-narrow') {
         final preset = find.widgetWithText(DurationChoice, '15 minutes');
@@ -228,21 +238,32 @@ void main() {
       if (scene == 'quick' && brightness == ThemeMode.light) {
         expect(find.text('22:30'), findsOneWidget);
       }
-      final boundary =
-          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      await tester.runAsync(() async {
-        final rendered = await boundary.toImage();
-        final bytes = (await rendered.toByteData(
-          format: ui.ImageByteFormat.png,
-        ))!.buffer.asUint8List();
-        File(
-          '${out.path}/${palette.name}-${brightness.name}-$scene.png',
-        ).writeAsBytesSync(bytes);
-        rendered.dispose();
-      });
-      if (scene == 'delay-refresh') {
-        fixture.completePreview(15, action: 'delay');
+      Future<void> capture(String suffix) async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        await tester.runAsync(() async {
+          final rendered = await boundary.toImage();
+          final bytes = (await rendered.toByteData(
+            format: ui.ImageByteFormat.png,
+          ))!.buffer.asUint8List();
+          File(
+            '${out.path}/${palette.name}-${brightness.name}-$scene$suffix.png',
+          ).writeAsBytesSync(bytes);
+          rendered.dispose();
+        });
+      }
+
+      await capture(refresh ? '-50ms' : '');
+      if (refresh) {
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Updating preview…'), findsOneWidget);
+        await capture('-300ms');
+        fixture.completePreview(
+          15,
+          action: scene.startsWith('delay') ? 'delay' : 'start',
+        );
         await tester.pumpAndSettle();
+        await capture('-validated');
       }
     });
   }

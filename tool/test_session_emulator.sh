@@ -144,7 +144,7 @@ cat "$RUNNER_TEMP/temporary-$api.txt" >> "$output/$prefix.txt"
 # fixture fresh preferences and the stock keyboard on the warmed-up emulator.
 "$adb" shell pm clear com.airplane.scheduler
 "$adb" shell settings put secure show_ime_with_hard_keyboard 1
-"$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 50 \
+"$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 100 \
     /sdcard/custom-duration-transition.mp4 &
 recording=$!
 run_tests custom-duration-keyboard.txt -e customKeyboardFixture true \

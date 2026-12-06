@@ -622,8 +622,12 @@ void main() {
       );
       tester.testTextInput.updateEditingValue(editing);
       await tester.pump();
-      expect(find.text('Updating preview…'), findsOneWidget);
-      expect(find.text('10:30 PM'), findsNothing);
+      expect(find.text('Updating preview…'), findsNothing);
+      expect(find.text('10:30 PM'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(confirmation('Start session')).onPressed,
+        isNull,
+      );
       service.completePreview(45);
       await tester.pumpAndSettle();
       expect(minutes.focusNode!.hasFocus, isTrue);
@@ -980,15 +984,26 @@ void main() {
       final dialog = dialogSurface;
       final button = confirmation('Start session');
       final before = (tester.getRect(dialog), tester.getRect(button));
-      for (final label in ['15 minutes', '1 hour']) {
+      final fill = find.descendant(of: button, matching: find.byType(Material));
+      final normalColor = tester.widget<Material>(fill).color;
+      Completer<Map<Object?, Object?>>? first;
+      for (final label in [
+        '15 minutes',
+        '1 hour',
+        '30 minutes',
+        '2 hours',
+        '15 minutes',
+      ]) {
         await tester.tap(choice(label));
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 65));
+        first ??= service.pending[15];
         expect(tester.widget<DurationChoice>(choice(label)).selected, isTrue);
         expect(tester.widget<FilledButton>(button).onPressed, isNull);
+        expect(tester.widget<Material>(fill).color, normalColor);
         expect((tester.getRect(dialog), tester.getRect(button)), before);
-        expect(find.text('10:30 PM'), findsNothing);
-        expect(find.text('—:—'), findsOneWidget);
-        expect(find.text('Updating preview…'), findsOneWidget);
+        expect(find.text('10:30 PM'), findsOneWidget);
+        expect(find.text('—:—'), findsNothing);
+        expect(find.text('Updating preview…'), findsNothing);
         expect(find.byType(LinearProgressIndicator), findsNothing);
       }
       await tester.tap(button, warnIfMissed: false);
@@ -996,21 +1011,108 @@ void main() {
         service.changes.every((call) => call.$1 == 'temporaryPreview'),
         isTrue,
       );
-      service.completePreview(60);
-      await tester.pumpAndSettle();
-      expect((tester.getRect(dialog), tester.getRect(button)), before);
-      expect(find.text('11:00 PM'), findsOneWidget);
+      service.completePreview(120);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect(find.text('10:30 PM'), findsOneWidget);
       service.completePreview(15);
       await tester.pumpAndSettle();
-      expect(find.text('11:00 PM'), findsOneWidget);
-      expect(find.text('10:15 PM'), findsNothing);
+      expect((tester.getRect(dialog), tester.getRect(button)), before);
+      expect(find.text('10:15 PM'), findsOneWidget);
+      first!.complete({'token': 'obsolete'});
+      service.completePreview(60);
+      service.completePreview(30);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('10:15 PM'), findsOneWidget);
+      expect(find.text('Updating preview…'), findsNothing);
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(service.changes.last.$2, {
         'action': 'start',
-        'minutes': 60,
-        'token': 'start:60',
+        'minutes': 15,
+        'token': 'start:15',
       });
+    },
+  );
+
+  for (final (milliseconds, label, minutes, result) in [
+    (10, '15 minutes', 15, '15 min later'),
+    (50, '1 hour', 60, '1 hr later'),
+    (100, '2 hours', 120, '2 hr later'),
+  ]) {
+    testWidgets(
+      'delay refresh keeps notes and the last range for ${milliseconds}ms',
+      (tester) async {
+        final service = TemporaryFixture(overlap: true);
+        await mountTemporary(tester, service);
+        await openDelay(tester);
+        final note = find.textContaining('Another schedule can still');
+        final button = confirmation('Delay start');
+        final before = (tester.getRect(dialogSurface), tester.getRect(button));
+        service.deferPreviews = true;
+        await tester.tap(choice(label));
+        Timer(
+          Duration(milliseconds: milliseconds),
+          () => service.completePreview(minutes, action: 'delay'),
+        );
+        await tester.pump();
+        for (var frame = 0; frame < milliseconds; frame += 5) {
+          expect(tester.widget<FilledButton>(button).onPressed, isNull);
+          expect(find.text('30 min later'), findsOneWidget);
+          expect(find.text('Updating preview…'), findsNothing);
+          expect(find.text('—:—'), findsNothing);
+          expect(note, findsOneWidget);
+          expect((
+            tester.getRect(dialogSurface),
+            tester.getRect(button),
+          ), before);
+          await tester.pump(const Duration(milliseconds: 5));
+        }
+        expect(find.text(result), findsOneWidget);
+        expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+        expect(note, findsOneWidget);
+        expect((tester.getRect(dialogSurface), tester.getRect(button)), before);
+      },
+    );
+  }
+
+  testWidgets(
+    'slow refresh marks the previous range and hides outdated notes in place',
+    (tester) async {
+      final service = TemporaryFixture(overlap: true);
+      await mountTemporary(tester, service);
+      await openDelay(tester);
+      final button = confirmation('Delay start');
+      final note = find.textContaining('Another schedule can still');
+      bool noteVisible() => tester
+          .widget<Visibility>(
+            find.ancestor(of: note, matching: find.byType(Visibility)).first,
+          )
+          .visible;
+      final before = (tester.getRect(dialogSurface), tester.getRect(button));
+      final semantics = tester.ensureSemantics();
+      service.deferPreviews = true;
+      await tester.tap(choice('15 minutes'));
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(find.text('Updating preview…'), findsNothing);
+      expect(noteVisible(), isTrue);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.text('Updating preview…'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Previous preview')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Original session,')),
+        findsOneWidget,
+      );
+      expect(noteVisible(), isFalse);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      expect((tester.getRect(dialogSurface), tester.getRect(button)), before);
+      service.completePreview(15, action: 'delay');
+      await tester.pump();
+      expect(find.text('Updating preview…'), findsNothing);
+      expect(find.text('15 min later'), findsOneWidget);
+      expect(noteVisible(), isTrue);
+      semantics.dispose();
     },
   );
 
@@ -1040,10 +1142,48 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       service.completePreview(15);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byType(Dialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'invalid custom edits discard the preview and its pending callback',
+    (tester) async {
+      final service = TemporaryFixture();
+      await mountTemporary(tester, service);
+      await tester.tap(find.text('Quick session'));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('Custom duration'));
+      await tester.pumpAndSettle();
+      service.deferPreviews = true;
+      final minutes = field('Minutes');
+      final button = confirmation('Start session');
+      await tester.enterText(minutes, '45');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('10:30 PM'), findsOneWidget);
+      await tester.enterText(minutes, '');
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(find.text('—:—'), findsOneWidget);
+      expect(find.text('10:30 PM'), findsNothing);
+      expect(find.text('Updating preview…'), findsNothing);
+      await tester.enterText(minutes, '60');
+      await tester.pump();
+      expect(find.text('0–59 minutes'), findsOneWidget);
+      service.completePreview(45);
+      await tester.pump();
+      expect(find.text('10:45 PM'), findsNothing);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.enterText(minutes, '46');
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('—:—'), findsOneWidget);
+      service.completePreview(46);
+      await tester.pump();
+      expect(find.text('10:46 PM'), findsOneWidget);
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     },
   );
 
