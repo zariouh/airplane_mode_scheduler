@@ -1,6 +1,7 @@
 package com.airplane.scheduler
 
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -182,6 +183,8 @@ class SmartFollowUpIntegrationTest {
     private fun verifyScreenOff(fixture: String?, off: Long, ticket: DeferredResumeTicket) {
         val originalReader = runtime.readPhoneRest
         val swipeKeyguard = fixture !in setOf("live-cycles", "cold")
+        assertFalse("Use a disposable emulator with no secure credential",
+            context.getSystemService(KeyguardManager::class.java)!!.isDeviceSecure)
         shell("locksettings set-disabled ${!swipeKeyguard}")
         assertEquals((!swipeKeyguard).toString(), shell("locksettings get-disabled").trim().substringAfterLast(' '))
         // Keep actual power events in both trials. The settling fixture delays the
@@ -212,6 +215,7 @@ class SmartFollowUpIntegrationTest {
                         if (immediate) {
                             waitFor("immediate authorization") { window().optBoolean("autoAttempted") }
                             assertFalse(trace().contains("settling scheduled"))
+                            verifyUnprivilegedCommand()
                         }
                     }
                     "screen-on" -> {
@@ -244,13 +248,8 @@ class SmartFollowUpIntegrationTest {
                         }
                         assertTrue(trace().contains("source=opportunity decision=keyguard not engaged"))
                         assertTrue(window().optBoolean("autoAttempted"))
-                        waitFor("successful airplane mode readback") {
-                            android.provider.Settings.Global.getInt(context.contentResolver,
-                                android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1 &&
-                                trace().contains("outcome=SUCCESS after=true")
-                        }
+                        verifyUnprivilegedCommand()
                         assertNull(job())
-                        assertEquals(1, "Auto-resume command".toRegex().findAll(trace()).count())
                     }
                     "live-cycles", "cold" -> {
                         waitFor("unsuccessful settling $index") { request()?.settlingChecks == index }
@@ -287,5 +286,16 @@ class SmartFollowUpIntegrationTest {
             shell("wm dismiss-keyguard")
             shell("locksettings set-disabled false")
         }
+    }
+
+    private fun verifyUnprivilegedCommand() {
+        // These hosted AVDs provide shell control for fixtures but deny root to
+        // the application. Exercise submission and the normal failure path.
+        waitFor("single command handled without app root") {
+            trace().lineSequence().any { "Consumed completion" in it && "outcome=UNSUPPORTED after=false" in it }
+        }
+        assertEquals(1, "Auto-resume command".toRegex().findAll(trace()).count())
+        assertFalse(PhoneRest.read(context).interactive ?: true)
+        assertTrue(PhoneRest.read(context).keyguard ?: false)
     }
 }
