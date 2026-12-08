@@ -44,7 +44,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun controls() = notificationPreferences.selected(NoticeChannel.SESSION)
     fun allowed() = notificationPreferences.allowed(NoticeChannel.SESSION)
-    fun enabled() = controls() && allowed()
+    fun enabled() = notificationPreferences.enabled(NoticeChannel.SESSION)
     fun policy() = ResumePolicy.read(prefs.getString("interruptionPolicy", null))
     fun delay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
     fun followUp() = SmartFollowUp.read(prefs.getString("smartResumeFollowUp", null))

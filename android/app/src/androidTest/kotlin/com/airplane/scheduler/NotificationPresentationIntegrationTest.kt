@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -99,7 +100,10 @@ class NotificationPresentationIntegrationTest {
             val problem = awaitNotice(ScheduleNotifications.PROBLEM_ID, "Couldn’t turn airplane mode off")
             assertNull(notice(ScheduleNotifications.UPDATE_ID))
             assertNull(notice(ScheduleNotifications.SESSION_ID))
-            assertEquals(0L, problem.timeoutAfter)
+            assertTrue("Android 16 may supply its own three-day timeout: ${problem.timeoutAfter}",
+                problem.timeoutAfter == 0L || Build.VERSION.SDK_INT >= 36 &&
+                    problem.timeoutAfter == TimeUnit.DAYS.toMillis(3))
+            reports += "Problem shade timeoutMs=${problem.timeoutAfter} (Android-provided when present)"
             assertEquals("Airplane mode settings", problem.actions.single().title)
             assertTrue(problem.actions.single().actionIntent.isActivity)
             shell("cmd uimode night yes")
