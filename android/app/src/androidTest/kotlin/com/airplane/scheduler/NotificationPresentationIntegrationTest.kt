@@ -104,9 +104,8 @@ class NotificationPresentationIntegrationTest {
             assertTrue(problem.actions.single().actionIntent.isActivity)
             shell("cmd uimode night yes")
             shell("settings put system font_scale 1.25")
-            captureNotificationShade(ui, File(dir, "notification-recovery.png"), "Couldn’t turn airplane mode off", "Airplane mode settings")
-            shell("cmd statusbar collapse")
-            problem.actions.single().actionIntent.send()
+            captureNotificationShade(ui, File(dir, "notification-recovery.png"),
+                "Couldn’t turn airplane mode off", "Airplane mode settings", tapAction = true)
             val settingsDeadline = SystemClock.elapsedRealtime() + 8_000
             while (ui.rootInActiveWindow?.packageName != "com.android.settings" && SystemClock.elapsedRealtime() < settingsDeadline) {
                 SystemClock.sleep(100)

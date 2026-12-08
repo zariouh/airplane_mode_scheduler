@@ -99,14 +99,13 @@ class SessionNotificationIntegrationTest {
             val alarms = requireNotNull(context.getSystemService(AlarmManager::class.java))
             assertEquals(until, alarms.nextAlarmClock.triggerTime)
             val dir = requireNotNull(context.getExternalFilesDir(null))
-            captureNotificationShade(ui, File(dir, "native-session.png"), "Session paused", "Resume now")
-            shell("cmd statusbar collapse")
-            paused.actions.last().actionIntent.send()
+            captureNotificationShade(ui, File(dir, "native-session.png"), "Session paused", "Stay paused", tapAction = true)
             waitFor("Stay paused acknowledged") {
                 val notice = notice(SessionMonitor.SESSION_NOTICE)
                 notice?.actions?.size == 1 && notice.extras.getCharSequence(Notification.EXTRA_TEXT) ==
                     "Auto-resume is off for this session."
             }
+            shell("cmd statusbar collapse")
             waitFor("cutoff and service cleanup") {
                 JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
                     notice(SessionMonitor.SERVICE_NOTICE) == null && !monitoringService()

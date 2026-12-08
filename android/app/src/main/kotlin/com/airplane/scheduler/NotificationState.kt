@@ -19,7 +19,7 @@ internal data class SessionNotice(
 
 internal fun sessionNotice(
     state: SessionState, window: ObservationWindow?, end: Instant?, protectedOff: Instant?,
-    now: Instant, elapsed: Long, access: Boolean, policy: ResumePolicy, fresh: Boolean, actionsAllowed: Boolean = true,
+    now: Instant, elapsed: Long, access: Boolean, policy: ResumePolicy, actionsAllowed: Boolean = true,
 ): SessionNotice? {
     val w = window ?: return null
     if (end == null || end <= now || !w.eligible || state.keepOn) return null
@@ -52,7 +52,9 @@ internal fun sessionNotice(
         else -> SessionNoticeKind.PAUSED
     }
     return SessionNotice(kind, w.id, end, pause, earliest,
-        resume = actionsAllowed && access && fresh && state.observed != null && state.manualUntil == end,
+        // A settings-only update may reuse the last reading. Resume independently
+        // checks the current setting and protected deadline before executing.
+        resume = actionsAllowed && access && state.observed != null && state.manualUntil == end,
         stayPaused = actionsAllowed && request != null, offConfirmed = state.observed == false)
 }
 

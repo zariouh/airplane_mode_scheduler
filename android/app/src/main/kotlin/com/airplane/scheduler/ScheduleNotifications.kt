@@ -75,7 +75,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
             reconciled = true
         }
         val model = sessionNotice(state, window, plan.nextOff, protectedOff, now,
-            SystemClock.elapsedRealtime(), root && exact, policy, fresh, actionsAllowed)
+            SystemClock.elapsedRealtime(), root && exact, policy, actionsAllowed)
         val activeDismissed = model?.kind == SessionNoticeKind.ACTIVE && prefs.getString("dismissedActiveNotice", null) == model.session
         val canShowSession = available(NoticeChannel.SESSION)
         safely("session") {

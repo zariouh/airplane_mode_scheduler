@@ -14,7 +14,7 @@ class NotificationStateTest {
         .copy(interruption = "pause")
     private fun project(state: SessionState, metadata: ObservationWindow = window, at: Instant = now,
         elapsed: Long = 200L, access: Boolean = true, policy: ResumePolicy = ResumePolicy.SMART,
-        protectedOff: Instant? = end) = sessionNotice(state, metadata, end, protectedOff, at, elapsed, access, policy, fresh = true)
+        protectedOff: Instant? = end) = sessionNotice(state, metadata, end, protectedOff, at, elapsed, access, policy)
 
     @Test fun successOutranksAnObsoletePauseThroughoutTheSettlementFence() {
         val request = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 1, 100, 5))

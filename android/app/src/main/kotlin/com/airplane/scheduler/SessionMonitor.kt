@@ -416,8 +416,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             log("Content observation result setting=$setting classification=${state.overrideReason} " +
                 "resumeCreated=${request != null && request != old?.resumeRequest?.pause}")
         }
-        // A same-ID replacement releases the old job's execution lifetime. All
-        // classification, Resume alarm and notification work is complete before it.
+        // A same-ID replacement releases the old job's execution lifetime. Commit
+        // the classification and Resume alarm before handing the job back to Android.
         configureContent(state, old?.contentArmed == true, repair, delivery)
         if (!usedStandard && usesStandard()) {
             advance(now)

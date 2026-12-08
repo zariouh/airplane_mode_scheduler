@@ -11,7 +11,8 @@ import java.io.File
 
 /** Capture Android's compositor only after SystemUI exposes both visible notification labels. */
 internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTitle: String,
-    expectedAction: String? = null, collapsed: Boolean = false) {
+    expectedAction: String? = null, collapsed: Boolean = false, tapAction: Boolean = false) {
+    require(!tapAction || expectedAction != null)
     fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))
         .bufferedReader().use { it.readText() }
     ui.serviceInfo = ui.serviceInfo.apply {
@@ -37,7 +38,8 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
     while (SystemClock.elapsedRealtime() < until) {
         val visible = systemNodes().toList()
         val title = visible.firstOrNull { matches(it, expectedTitle) }
-        if (title != null && (expectedAction == null || visible.any { matches(it, expectedAction) })) {
+        val action = expectedAction?.let { text -> visible.firstOrNull { matches(it, text) } }
+        if (title != null && (expectedAction == null || action != null)) {
             val collapse = if (collapsed) visible.firstOrNull {
                 it.isClickable && it.contentDescription?.startsWith("Collapse", true) == true &&
                     it.viewIdResourceName?.endsWith("/expand_button") == true
@@ -49,6 +51,10 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
             SystemClock.sleep(400)
             ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("screencap -p")).use { input ->
                 output.outputStream().use { input.copyTo(it) }
+            }
+            if (tapAction && action != null) {
+                val bounds = Rect().also(action::getBoundsInScreen)
+                shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
             }
             return
         }
