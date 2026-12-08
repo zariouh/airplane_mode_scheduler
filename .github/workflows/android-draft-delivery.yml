@@ -15,12 +15,12 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 06fc4e345bd696cd967cdc7e7c30e8b6e92d2cb9
+  SOURCE_COMMIT: 39ebb59e94afd031ed3e9ffef35144c144876fbf
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  NOTICE_QA: preview
+  NOTICE_QA: delivery
   API35_EVIDENCE_RUN: ''
-  API35_EVIDENCE_SOURCE: fca25715bd2bbf0a37401433cb671246a0f059a6
+  API35_EVIDENCE_SOURCE: ''
   VERSION_NAME: '1.13.2'
   ARM64_VERSION_CODE: '2029'
   # Public certificate fingerprint verified from the delivered 1.13.1 APK.
