@@ -83,7 +83,7 @@ class NotificationPresentationIntegrationTest {
             render(paused, pausedWindow.copy(resumeRequest = smart))
             val waiting = awaitNotice(ScheduleNotifications.SESSION_ID, "Session paused")
             assertEquals(listOf("Resume now", "Stay paused"), waiting.actions.map { it.title.toString() })
-            assertTrue(waiting.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Smart Resume is waiting"))
+            assertTrue(waiting.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Smart Resume waiting"))
             assertTrue(waiting.actions.first().isAuthenticationRequired)
             captureNotificationShade(ui, File(dir, "notification-smart.png"), "Session paused", "Stay paused")
             shell("cmd statusbar collapse")

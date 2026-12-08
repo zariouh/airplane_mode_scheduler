@@ -116,7 +116,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
             SessionNoticeKind.TIMED_WAITING -> Message("Session paused", end.inSentence("Waiting to resume · Ends at "),
                 end.inSentence("Session ends at ", ". Android may delay the check.$manual"))
             SessionNoticeKind.SMART_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Smart Resume after "), smartExpanded)
-            SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Smart Resume is waiting · Ends at "), smartExpanded)
+            SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Smart Resume waiting · Ends at "), smartExpanded)
             SessionNoticeKind.STAY_PAUSED -> Message("Session paused", NoticeText("Auto-resume is off for this session."), ending)
             SessionNoticeKind.MANUAL_RESUME -> Message("Session paused",
                 end.inSentence(if (model.resume) "Resume manually · Ends at " else "Ends at "), ending)

@@ -143,7 +143,7 @@ class NotificationThemeIntegrationTest {
             }
         }
         fun assertPaused(n: Notification) {
-            assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Smart Resume is waiting"))
+            assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Smart Resume waiting"))
             assertEquals(listOf("Resume now", "Stay paused"), n.actions.map { it.title.toString() })
             assertTrue(n.actions.first().isAuthenticationRequired)
             assertTrue(n.actions.first().actionIntent.isImmutable)

@@ -42,7 +42,7 @@ internal data class NoticeText(val value: String, val clock: IntRange? = null) {
         }
     }
 
-    // Preserve the presentation key used to deduplicate previously posted notifications.
+    // The plain wording, independent of its color or ranges, is the presentation key.
     override fun toString() = value
 }
 
