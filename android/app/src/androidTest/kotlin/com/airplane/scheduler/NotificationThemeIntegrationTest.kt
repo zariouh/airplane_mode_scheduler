@@ -197,6 +197,11 @@ class NotificationThemeIntegrationTest {
                 }
             }
 
+            if (!probe) {
+                // Match the app and system appearance in the 1.13.1 comparison capture.
+                system(false)
+                configureAppearance("violet/dark")
+            }
             publish(paletteRenderer)
             val pausedNotice = card("Session paused").notification
             assertPaused(pausedNotice)
@@ -231,6 +236,7 @@ class NotificationThemeIntegrationTest {
             }
 
             if (!comparisonOnly && !probe) {
+                system(true)
                 val earlyElapsed = SystemClock.elapsedRealtime() + 2 * RESUME_MINUTE
                 val early = pausedWindow.copy(id = "early", resumeRequest = ResumeRequest.create(
                     ResumePolicy.SMART, "theme-pause", 1, earlyElapsed - 5 * RESUME_MINUTE, 5))
@@ -336,7 +342,7 @@ class NotificationThemeIntegrationTest {
                 assertEquals(Notification.BigTextStyle::class.java.name, narrow.extras.getString(Notification.EXTRA_TEMPLATE))
                 capture("320dp-165", "Session paused", "Stay paused")
                 reports += "Theme changes kept the original post, expiry and action. Confirmed ON used the new palette. " +
-                    "Recovery dismissal and finished receipt were preserved. Native fallback used at 320dp and 165%."
+                    "Recovery dismissal and finished receipt were preserved. Native template used at 320dp and 165%."
             }
             File(dir, "notification-theme-report.txt").writeText(reports.joinToString("\n", postfix = "\n"))
         } finally {
