@@ -358,6 +358,8 @@ class NotificationThemeIntegrationTest {
                         Notification.BigTextStyle::class.java)
                     captureTransparentProbe(native)
                 }.onFailure { reports += "Transparent probe unavailable: ${it.message}" }
+                // The next instrumentation process starts cold with this preset saved.
+                configureAppearance("mint/light")
             }
             File(dir, "notification-theme-report.txt").writeText(reports.joinToString("\n", postfix = "\n"))
         } finally {
