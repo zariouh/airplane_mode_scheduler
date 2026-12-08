@@ -97,6 +97,7 @@ class NotificationThemeIntegrationTest {
         }
         fun card(title: String, id: Int = ScheduleNotifications.SESSION_ID) =
             await(title) { notice(id)?.takeIf { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) == title } }
+        fun removed(id: Int) = await("Android cancellation for $id") { true.takeIf { notice(id) == null } }
         fun capture(name: String, title: String, action: String? = null, collapsed: Boolean = false, keepOpen: Boolean = false) {
             try {
                 captureNotificationShade(ui, File(dir, "notification-theme-$name.png"), title, action, collapsed)
@@ -246,7 +247,11 @@ class NotificationThemeIntegrationTest {
                 publish(renderer, failure, null, done, end)
                 assertEquals(problem.postTime, card("Couldn’t turn airplane mode off", ScheduleNotifications.PROBLEM_ID).postTime)
                 renderer.dismiss("problem", delivery.getString("noticeProblemToken", null)!!)
+                removed(ScheduleNotifications.PROBLEM_ID)
+                val afterProblemDismissed = reports.count { it.startsWith("Notification posted") }
+                configureAppearance("mint/dark")
                 publish(renderer, failure, null, done, end)
+                assertEquals(afterProblemDismissed, reports.count { it.startsWith("Notification posted") })
                 assertNull(notice(ScheduleNotifications.PROBLEM_ID))
 
                 delivery.edit().putBoolean("notifications", true).apply()
@@ -258,8 +263,11 @@ class NotificationThemeIntegrationTest {
                 publish(renderer, SessionState(observed = false), null, done, end.plusSeconds(2))
                 assertEquals(receipt.postTime, card("Airplane mode off", ScheduleNotifications.UPDATE_ID).postTime)
                 manager.cancel(ScheduleNotifications.UPDATE_ID)
+                removed(ScheduleNotifications.UPDATE_ID)
+                val afterReceiptDismissed = reports.count { it.startsWith("Notification posted") }
                 configureAppearance("mint/light")
                 publish(renderer, SessionState(observed = false), null, done, end.plusSeconds(3))
+                assertEquals(afterReceiptDismissed, reports.count { it.startsWith("Notification posted") })
                 assertNull(notice(ScheduleNotifications.UPDATE_ID))
 
                 shell("wm size 720x1600")
