@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Verified against Palette.scheme in test/appearance_test.dart. -->
+    <color name="notice_violet_light_accent">#5740a5</color>
+    <color name="notice_violet_light_tint">#e9e3fc</color>
+    <color name="notice_violet_light_ink">#24212c</color>
+    <color name="notice_violet_light_muted">#625c70</color>
+    <color name="notice_violet_dark_accent">#b8aaff</color>
+    <color name="notice_violet_dark_tint">#252038</color>
+    <color name="notice_violet_dark_ink">#f5f3fa</color>
+    <color name="notice_violet_dark_muted">#b2adbf</color>
+    <color name="notice_blue_light_accent">#1b5b9d</color>
+    <color name="notice_blue_light_tint">#e1eefd</color>
+    <color name="notice_blue_light_ink">#192535</color>
+    <color name="notice_blue_light_muted">#506277</color>
+    <color name="notice_blue_dark_accent">#91c6ff</color>
+    <color name="notice_blue_dark_tint">#14283e</color>
+    <color name="notice_blue_dark_ink">#edf4ff</color>
+    <color name="notice_blue_dark_muted">#a7b7cb</color>
+    <color name="notice_mint_light_accent">#146b50</color>
+    <color name="notice_mint_light_tint">#ddf2e8</color>
+    <color name="notice_mint_light_ink">#17332c</color>
+    <color name="notice_mint_light_muted">#506a61</color>
+    <color name="notice_mint_dark_accent">#92e0c1</color>
+    <color name="notice_mint_dark_tint">#14352b</color>
+    <color name="notice_mint_dark_ink">#eef7f3</color>
+    <color name="notice_mint_dark_muted">#a7bfb6</color>
+    <color name="notice_light_error">#a03024</color>
+    <color name="notice_dark_error">#ffb4a7</color>
+</resources>

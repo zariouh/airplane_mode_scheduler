@@ -44,7 +44,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     // Instruments delayed keyguard reporting without replacing the independent pre-write read.
     @VisibleForTesting @Volatile
     internal var readPhoneRest = { PhoneRest.read(context) }
-    private val notices by lazy { ScheduleNotifications(context, prefs, diagnostics::add) }
+    private val notices by lazy { ScheduleNotifications(context, prefs, log = diagnostics::add) }
     private val monitor by lazy { SessionMonitor(context, prefs, log = diagnostics::add) }
     private var foreground = false
     private var observerService: SessionObservationService? = null

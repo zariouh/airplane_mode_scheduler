@@ -49,7 +49,7 @@ class NotificationPresentationIntegrationTest {
         val pausedWindow = ObservationWindow.start("evidence-session", now, SystemClock.elapsedRealtime(), 1, plan)
             .copy(interruption = "interruption")
         val reports = mutableListOf<String>()
-        fun renderer() = ScheduleNotifications(context, prefs, reports::add)
+        fun renderer() = ScheduleNotifications(context, prefs, log = reports::add)
         var notices = renderer()
         val active = SessionState(owned = true, observed = true)
         fun render(state: SessionState, window: ObservationWindow? = pausedWindow, currentPlan: SchedulePlan = plan,

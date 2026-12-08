@@ -69,6 +69,8 @@ dependencies {
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+    // Access the same native DataStore used by shared_preferences_android.
+    implementation 'androidx.datastore:datastore-preferences:1.1.7'
 
     // libsu (modern root library)
     implementation "com.github.topjohnwu.libsu:core:5.2.2"

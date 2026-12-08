@@ -87,6 +87,45 @@ fixture_process() {
     run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
     "$adb" shell am force-stop com.airplane.scheduler
 }
+if [[ -n "${NOTICE_QA:-}" ]]; then
+    prefix="Go-Airplane-notification-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-api$api"
+    "$adb" shell settings put system screen_off_timeout 600000
+    "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+    fixture_files=/sdcard/Android/data/com.airplane.scheduler/files
+    if [[ "$NOTICE_QA" == preview ]]; then
+        compare=true
+    else
+        compare=false
+        "$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 160 /sdcard/themed-notification.mp4 &
+        recording=$!
+    fi
+    result=0
+    run_tests "notification-theme-$api.txt" -e notificationTheme true -e compareOnly "$compare" \
+        -e class com.airplane.scheduler.NotificationThemeIntegrationTest || result=$?
+    if [[ "$compare" == false ]]; then
+        "$adb" shell pkill -INT -x screenrecord || true
+        wait "$recording" || true
+        "$adb" pull /sdcard/themed-notification.mp4 "$output/$prefix-theme.mp4" || true
+    fi
+    while IFS= read -r path; do
+        [[ -n "$path" ]] || continue
+        file=${path##*/}
+        "$adb" pull "$path" "$output/$prefix-${file#notification-theme-}"
+    done < <("$adb" shell "ls $fixture_files/notification-theme-*" 2>/dev/null | tr -d '\r')
+    cp "$RUNNER_TEMP/notification-theme-$api.txt" "$output/$prefix-instrumentation.txt"
+    (( result == 0 )) || exit "$result"
+    if [[ "$compare" == false ]]; then
+        "$adb" shell pm clear com.airplane.scheduler
+        "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+        "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+        "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+        run_tests "notification-presentation-$api.txt" -e notificationPresentation true \
+            -e class com.airplane.scheduler.NotificationPresentationIntegrationTest
+        cat "$RUNNER_TEMP/notification-presentation-$api.txt" >> "$output/$prefix-instrumentation.txt"
+    fi
+    exit 0
+fi
+
 source tool/test_content_emulator.sh
 source tool/test_smart_follow_up_emulator.sh
 temporary_tests() {

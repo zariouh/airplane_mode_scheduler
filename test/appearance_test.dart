@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:airplane_mode_scheduler/design/appearance.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
@@ -25,6 +26,39 @@ void main() {
         InMemorySharedPreferencesAsync.empty(),
   );
   tearDown(() => SharedPreferencesAsyncPlatform.instance = null);
+  test('Android notification tokens match the Flutter appearance', () {
+    final resources = File(
+      'android/app/src/main/res/values/notification_colors.xml',
+    ).readAsStringSync();
+    Color token(String name) {
+      final value = RegExp(
+        '<color name="notice_$name">#([a-fA-F0-9]{6})</color>',
+      ).firstMatch(resources)?.group(1);
+      expect(value, isNotNull, reason: name);
+      return Color(int.parse('ff$value', radix: 16));
+    }
+
+    for (final palette in Palette.values) {
+      for (final brightness in Brightness.values) {
+        final scheme = palette.scheme(brightness);
+        final prefix = '${palette.name}_${brightness.name}';
+        final tint = token('${prefix}_tint');
+        expect(tint, scheme.primaryContainer);
+        expect(token('${prefix}_ink'), scheme.onPrimaryContainer);
+        expect(token('${prefix}_muted'), scheme.onSurfaceVariant);
+        expect(token('${prefix}_accent'), scheme.primary);
+        expect(token('${brightness.name}_error'), scheme.error);
+        for (final role in ['ink', 'muted', 'accent']) {
+          expect(
+            contrast(token('${prefix}_$role'), tint),
+            greaterThanOrEqualTo(4.5),
+            reason: '$prefix $role',
+          );
+        }
+      }
+    }
+  });
+
   for (final palette in Palette.values) {
     for (final b in Brightness.values) {
       testWidgets(
