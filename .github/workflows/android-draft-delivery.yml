@@ -15,12 +15,12 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 16bd78e405df3ca797f5cb450c9b64567f034480
+  SOURCE_COMMIT: 608a2426a4466c195109e06ad1ca59979fc4d301
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.12.5'
-  ARM64_VERSION_CODE: '2026'
-  # Public certificate fingerprint verified from the delivered 1.12.4 APK.
+  VERSION_NAME: '1.13.0'
+  ARM64_VERSION_CODE: '2027'
+  # Public certificate fingerprint verified from the delivered 1.12.5 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
@@ -168,6 +168,14 @@ jobs:
           cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
               "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
 
+      - name: Stage native notification shade evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-notification-shade
+          path: ${{ runner.temp }}/draft-assets/Go-Airplane-notification-*
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Sign, build and test the ARM64 release variant
         if: env.EVIDENCE_ONLY != 'true'
         env:
@@ -223,6 +231,9 @@ jobs:
           gh api "$endpoint" > release.json
           validate_draft < release.json
           files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          for file in Go-Airplane-notification-*; do
+            if [[ -f "$file" ]]; then files+=("$file"); fi
+          done
           if [[ -n "${IME_EVIDENCE:-}" ]]; then
             files+=("$IME_EVIDENCE.png")
             if [[ -s "$IME_EVIDENCE.mp4" ]]; then
