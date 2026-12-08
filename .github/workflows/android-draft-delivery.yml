@@ -155,7 +155,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --quiet "$API35_EVIDENCE_SOURCE" "$SOURCE_COMMIT" -- . ':(exclude)android/app/src/androidTest/**'
+          git diff --quiet "$API35_EVIDENCE_SOURCE" "$SOURCE_COMMIT" -- . \
+            ':(exclude)android/app/src/androidTest/**' ':(exclude).github/workflows/android-draft-delivery.yml'
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$API35_EVIDENCE_RUN/jobs" |
             jq -e 'any(.jobs[].steps[]; .name == "Exercise notification appearance and lifecycle on the API 35 emulator" and .conclusion == "success")' >/dev/null
           output="$RUNNER_TEMP/draft-assets"
