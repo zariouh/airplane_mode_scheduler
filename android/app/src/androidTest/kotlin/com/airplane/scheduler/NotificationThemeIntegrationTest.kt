@@ -101,13 +101,21 @@ class NotificationThemeIntegrationTest {
             captureNotificationShade(ui, File(dir, "notification-theme-$name.png"), title, action, collapsed)
             shell("cmd statusbar collapse")
         }
-        fun expectStyle(title: String, color: Int, template: Class<out Notification.Style>): Notification =
-            await("$title style ${template.simpleName}") {
-                notice()?.notification?.takeIf {
-                    it.extras.getCharSequence(Notification.EXTRA_TITLE) == title && it.color == color &&
-                        it.extras.getString(Notification.EXTRA_TEMPLATE) == template.name
+        fun expectStyle(title: String, color: Int, template: Class<out Notification.Style>): Notification {
+            return try {
+                await("$title style ${template.simpleName} color=${color.toUInt().toString(16)}") {
+                    notice()?.notification?.takeIf {
+                        it.extras.getCharSequence(Notification.EXTRA_TITLE) == title && it.color == color &&
+                            it.extras.getString(Notification.EXTRA_TEMPLATE) == template.name
+                    }
                 }
+            } catch (error: IllegalStateException) {
+                val actual = notice()?.notification
+                error("${error.message}; actual=${actual?.extras?.getCharSequence(Notification.EXTRA_TITLE)} " +
+                    "style=${actual?.extras?.getString(Notification.EXTRA_TEMPLATE)} " +
+                    "color=${actual?.color?.toUInt()?.toString(16)}; recent=${reports.takeLast(5)}")
             }
+        }
         fun system(dark: Boolean) {
             shell("cmd statusbar collapse")
             shell("cmd uimode night " + if (dark) "yes" else "no")
@@ -152,14 +160,12 @@ class NotificationThemeIntegrationTest {
 
             if (!comparisonOnly) {
                 // Explicit app appearance diverges from the surrounding system shade.
+                val paletteRenderer = ScheduleNotifications(context, delivery, log = reports::add)
                 for ((systemDark, appMode) in listOf(false to "dark", true to "light")) {
                     system(systemDark)
                     for (palette in listOf("violet", "blue", "mint")) {
                         configureAppearance("$palette/$appMode")
-                        manager.cancelAll()
-                        delivery.edit().remove("noticePresentation32").apply()
-                        val renderer = ScheduleNotifications(context, delivery, log = reports::add)
-                        publish(renderer)
+                        publish(paletteRenderer, window = pausedWindow.copy(id = "palette-$palette-$appMode"))
                         val accent = when (palette to appMode) {
                             "violet" to "light" -> R.color.notice_violet_light_accent
                             "violet" to "dark" -> R.color.notice_violet_dark_accent
@@ -177,8 +183,6 @@ class NotificationThemeIntegrationTest {
                 // Same persisted interruption and notification ID across a process-independent
                 // renderer recreation and a preference change. No post or timeout reset.
                 configureAppearance("violet/light")
-                manager.cancelAll()
-                delivery.edit().remove("noticePresentation32").apply()
                 val renderer = ScheduleNotifications(context, delivery, log = reports::add)
                 publish(renderer)
                 val before = card("Session paused")
