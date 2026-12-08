@@ -34,6 +34,7 @@ cleanup() {
     result=$?
     if (( result )); then
         "$adb" devices -l
+        "$adb" logcat -d -b crash -t 60 || true
         grep -Ei 'warning|error|fatal|boot completed|disk space' "$log" | tail -30 || true
         # Only the bounded diagnostic trace from the disposable fixture, never shell or key material.
         "$adb" exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml 2>/dev/null | \
@@ -91,6 +92,10 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     prefix="Go-Airplane-notification-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-api$api"
     "$adb" shell settings put system screen_off_timeout 600000
     "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
+    # A fresh API 36 image can still be initializing Pixel Launcher after boot_completed.
+    # Wait for a stock foreground activity before driving SystemUI.
+    timeout 60s "$adb" shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/notification-settings-ready-$api.txt"
+    grep -Fq 'Status: ok' "$RUNNER_TEMP/notification-settings-ready-$api.txt"
     fixture_files=/sdcard/Android/data/com.airplane.scheduler/files
     if [[ "$NOTICE_QA" == preview ]]; then
         compare=true
