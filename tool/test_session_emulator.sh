@@ -94,8 +94,12 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
     # A fresh API 36 image can still be initializing Pixel Launcher after boot_completed.
     # Wait for a stock foreground activity before driving SystemUI.
-    timeout 60s "$adb" shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/notification-settings-ready-$api.txt"
-    grep -Fq 'Status: ok' "$RUNNER_TEMP/notification-settings-ready-$api.txt"
+    readiness="$RUNNER_TEMP/notification-settings-ready-$api.txt"
+    for attempt in {1..3}; do
+        timeout 20s "$adb" shell am start -W -a android.settings.SETTINGS | tee "$readiness" || true
+        if grep -Fq 'Status: ok' "$readiness"; then break; fi
+    done
+    grep -Fq 'Status: ok' "$readiness"
     # The test uses controlled scheduler snapshots. Isolate them from Android's
     # deferred first-launch BOOT_COMPLETED and the real notification migration.
     fixture_process

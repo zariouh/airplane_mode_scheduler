@@ -162,6 +162,31 @@ class NotificationThemeIntegrationTest {
             expectedColor?.let { assertEquals(it, span.foregroundColor) }
         }
 
+        fun captureTransparentProbe(pausedNotice: Notification) {
+            val testPackage = instrument.context.packageName
+            fun view(key: String, lines: Int) = RemoteViews(testPackage, com.airplane.scheduler.test.R.layout.inline_time_probe).apply {
+                setTextViewText(com.airplane.scheduler.test.R.id.probe_title, "Session paused")
+                setTextViewText(com.airplane.scheduler.test.R.id.probe_body, pausedNotice.extras.getCharSequence(key))
+                setInt(com.airplane.scheduler.test.R.id.probe_body, "setMaxLines", lines)
+                setColorInt(com.airplane.scheduler.test.R.id.probe_title, "setTextColor", 0xff202126.toInt(), 0xffe9e9ee.toInt())
+                setColorInt(com.airplane.scheduler.test.R.id.probe_body, "setTextColor", 0xff474750.toInt(), 0xffc9c8d0.toInt())
+            }
+            val candidate = Notification.Builder.recoverBuilder(context, pausedNotice.clone())
+                .setCustomContentView(view(Notification.EXTRA_TEXT, 1))
+                .setCustomBigContentView(view(Notification.EXTRA_BIG_TEXT, 8))
+                .setStyle(Notification.DecoratedCustomViewStyle())
+                .setOnlyAlertOnce(true)
+                .build()
+            manager.notify(ScheduleNotifications.SESSION_ID, candidate)
+            expectStyle("Session paused", pausedNotice.color, Notification.DecoratedCustomViewStyle::class.java)
+            runCatching {
+                capture("transparent-probe-collapsed", "Session paused", collapsed = true)
+                capture("transparent-probe-expanded", "Session paused", "Stay paused")
+                system(false)
+                capture("transparent-probe-live", "Session paused", "Stay paused")
+            }.onFailure { reports += "Transparent probe visibility: ${it.message}" }
+        }
+
         try {
             system(false)
             configureAppearance("violet/light")
@@ -210,30 +235,7 @@ class NotificationThemeIntegrationTest {
             capture("paused-collapsed", "Session paused", collapsed = true)
             capture("paused-expanded", "Session paused", "Stay paused")
 
-            if (probe && Build.VERSION.SDK_INT >= 36) {
-                val testPackage = instrument.context.packageName
-                fun view(key: String, lines: Int) = RemoteViews(testPackage, com.airplane.scheduler.test.R.layout.inline_time_probe).apply {
-                    setTextViewText(com.airplane.scheduler.test.R.id.probe_title, "Session paused")
-                    setTextViewText(com.airplane.scheduler.test.R.id.probe_body, pausedNotice.extras.getCharSequence(key))
-                    setInt(com.airplane.scheduler.test.R.id.probe_body, "setMaxLines", lines)
-                    setColorInt(com.airplane.scheduler.test.R.id.probe_title, "setTextColor", 0xff202126.toInt(), 0xffe9e9ee.toInt())
-                    setColorInt(com.airplane.scheduler.test.R.id.probe_body, "setTextColor", 0xff474750.toInt(), 0xffc9c8d0.toInt())
-                }
-                val candidate = Notification.Builder.recoverBuilder(context, pausedNotice.clone())
-                    .setCustomContentView(view(Notification.EXTRA_TEXT, 1))
-                    .setCustomBigContentView(view(Notification.EXTRA_BIG_TEXT, 8))
-                    .setStyle(Notification.DecoratedCustomViewStyle())
-                    .setOnlyAlertOnce(true)
-                    .build()
-                manager.notify(ScheduleNotifications.SESSION_ID, candidate)
-                expectStyle("Session paused", pausedNotice.color, Notification.DecoratedCustomViewStyle::class.java)
-                runCatching {
-                    capture("transparent-probe-collapsed", "Session paused", collapsed = true)
-                    capture("transparent-probe-expanded", "Session paused", "Stay paused")
-                    system(false)
-                    capture("transparent-probe-live", "Session paused", "Stay paused")
-                }.onFailure { reports += "Transparent probe visibility: ${it.message}" }
-            }
+            if (probe && Build.VERSION.SDK_INT >= 36) captureTransparentProbe(pausedNotice)
 
             if (!comparisonOnly && !probe) {
                 system(true)
@@ -343,6 +345,19 @@ class NotificationThemeIntegrationTest {
                 capture("320dp-165", "Session paused", "Stay paused")
                 reports += "Theme changes kept the original post, expiry and action. Confirmed ON used the new palette. " +
                     "Recovery dismissal and finished receipt were preserved. Native template used at 320dp and 165%."
+                if (Build.VERSION.SDK_INT >= 36) runCatching {
+                    // Compare the transparent custom candidate on the same system without
+                    // letting a prototype affect the preceding native lifecycle assertions.
+                    shell("wm size reset")
+                    shell("wm density reset")
+                    shell("settings put system font_scale 1.0")
+                    system(true)
+                    configureAppearance("violet/dark")
+                    publish(renderer, window = pausedWindow.copy(id = "transparent-probe"))
+                    val native = expectStyle("Session paused", context.getColor(R.color.notice_violet_dark_accent),
+                        Notification.BigTextStyle::class.java)
+                    captureTransparentProbe(native)
+                }.onFailure { reports += "Transparent probe unavailable: ${it.message}" }
             }
             File(dir, "notification-theme-report.txt").writeText(reports.joinToString("\n", postfix = "\n"))
         } finally {
