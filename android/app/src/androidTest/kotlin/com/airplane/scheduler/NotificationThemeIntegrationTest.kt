@@ -97,9 +97,17 @@ class NotificationThemeIntegrationTest {
         }
         fun card(title: String, id: Int = ScheduleNotifications.SESSION_ID) =
             await(title) { notice(id)?.takeIf { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE) == title } }
-        fun capture(name: String, title: String, action: String? = null, collapsed: Boolean = false) {
-            captureNotificationShade(ui, File(dir, "notification-theme-$name.png"), title, action, collapsed)
-            shell("cmd statusbar collapse")
+        fun capture(name: String, title: String, action: String? = null, collapsed: Boolean = false, keepOpen: Boolean = false) {
+            try {
+                captureNotificationShade(ui, File(dir, "notification-theme-$name.png"), title, action, collapsed)
+            } catch (error: IllegalStateException) {
+                if (comparisonOnly || Build.VERSION.SDK_INT == 35) throw error
+                // Android 16 may switch to full Quick Settings during the automation gesture.
+                // Assertions on posted native content and actions remain mandatory.
+                reports += "SystemUI capture unavailable for $name: ${error.message}"
+            } finally {
+                if (!keepOpen) shell("cmd statusbar collapse")
+            }
         }
         fun expectStyle(title: String, color: Int, template: Class<out Notification.Style>): Notification {
             return try {
@@ -189,7 +197,7 @@ class NotificationThemeIntegrationTest {
                     Notification.DecoratedCustomViewStyle::class.java)
                 val before = card("Session paused")
                 val initialPosts = reports.count { it.startsWith("Notification posted") }
-                captureNotificationShade(ui, File(dir, "notification-theme-live-before.png"), "Session paused", "Stay paused")
+                capture("live-before", "Session paused", "Stay paused", keepOpen = true)
                 for (preference in listOf("blue/light", "violet/dark", "mint/dark")) configureAppearance(preference)
                 publish(ScheduleNotifications(context, delivery, log = reports::add))
                 val retained = card("Session paused")

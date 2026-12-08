@@ -1,6 +1,5 @@
 package com.airplane.scheduler
 
-import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.graphics.Rect
@@ -32,7 +31,6 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
     val x = size.component1().toInt() / 3
     val h = size.component2().toInt()
     shell("cmd statusbar expand-notifications")
-    ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
     val until = SystemClock.elapsedRealtime() + 25_000
     var lastGesture = 0L
     while (SystemClock.elapsedRealtime() < until) {
@@ -60,7 +58,11 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
         }
         if (SystemClock.elapsedRealtime() - lastGesture > 1800) {
             lastGesture = SystemClock.elapsedRealtime()
-            if (title == null) {
+            if (visible.any { matches(it, "Display brightness") }) {
+                shell("cmd statusbar collapse")
+                SystemClock.sleep(250)
+                shell("cmd statusbar expand-notifications")
+            } else if (title == null) {
                 shell("cmd statusbar expand-notifications")
                 if (visible.none { it.viewIdResourceName?.contains("notification_stack") == true }) {
                     shell("input swipe $x 1 $x ${h * 3 / 4} 450")
@@ -70,13 +72,14 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
                 var expand: AccessibilityNodeInfo? = null
                 while (row != null && expand == null) {
                     expand = nodes(row).firstOrNull { it.isClickable &&
-                        (it.contentDescription?.startsWith("Expand", true) == true ||
-                            it.viewIdResourceName?.endsWith("/expand_button") == true) }
+                        it.contentDescription?.startsWith("Expand", true) == true }
                     row = row.parent
                 }
                 if (expand?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
                     val bounds = Rect().also(title::getBoundsInScreen)
-                    shell("input swipe ${bounds.centerX()} ${bounds.centerY()} ${bounds.centerX()} ${bounds.centerY() + h / 5} 450")
+                    // A visible expanded title can still have actions below the viewport.
+                    val lower = (bounds.bottom + h / 5).coerceAtMost(h * 9 / 10)
+                    shell("input swipe ${bounds.centerX()} $lower ${bounds.centerX()} ${bounds.top} 400")
                 }
             }
         }
