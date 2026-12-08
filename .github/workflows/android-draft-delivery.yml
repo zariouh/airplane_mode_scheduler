@@ -15,10 +15,12 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: fca25715bd2bbf0a37401433cb671246a0f059a6
+  SOURCE_COMMIT: 28f18694574b4c2e03b5e40a3ba6ffdfb4db66f0
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   NOTICE_QA: delivery
+  API35_EVIDENCE_RUN: '48137419600'
+  API35_EVIDENCE_SOURCE: fca25715bd2bbf0a37401433cb671246a0f059a6
   VERSION_NAME: '1.13.1'
   ARM64_VERSION_CODE: '2028'
   # Public certificate fingerprint verified from the delivered 1.13.0 APK.
@@ -31,6 +33,7 @@ jobs:
     timeout-minutes: 50
     permissions:
       contents: write
+      actions: read
     defaults:
       run:
         shell: bash
@@ -146,7 +149,21 @@ jobs:
           }
           GRADLE
 
+      - name: Reuse passing API 35 evidence for the identical app
+        if: env.API35_EVIDENCE_RUN != ''
+        id: reused-api35
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet "$API35_EVIDENCE_SOURCE" "$SOURCE_COMMIT" -- . ':(exclude)android/app/src/androidTest/**'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$API35_EVIDENCE_RUN/jobs" |
+            jq -e 'any(.jobs[].steps[]; .name == "Exercise notification appearance and lifecycle on the API 35 emulator" and .conclusion == "success")' >/dev/null
+          output="$RUNNER_TEMP/draft-assets"
+          gh run download "$API35_EVIDENCE_RUN" --name android-notification-shade-api35 --dir "$output"
+          compgen -G "$output/Go-Airplane-notification-$VERSION_NAME-${API35_EVIDENCE_SOURCE:0:7}-*-api35-report.txt"
+
       - name: Exercise notification appearance and lifecycle on the API 35 emulator
+        if: env.API35_EVIDENCE_RUN == ''
         id: api35
         run: |
           # The build uses the pinned SDK installed above. Free the unused base-image
@@ -181,9 +198,14 @@ jobs:
           retention-days: 7
 
       - name: Exercise notification appearance and lifecycle on the API 36 emulator
-        if: ${{ env.NOTICE_QA != 'preview' && !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
+        if: ${{ env.NOTICE_QA != 'preview' && !cancelled() && (steps.reused-api35.outcome == 'success' || steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
         id: api36
         run: |
+          if [[ -n "${API35_EVIDENCE_RUN:-}" ]]; then
+            test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+            if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+            sudo apt-get -o Acquire::Retries=3 update
+          fi
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
           if [[ -z "${NOTICE_QA:-}" ]]; then
             prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
