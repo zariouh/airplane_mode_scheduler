@@ -185,11 +185,15 @@ class NotificationThemeIntegrationTest {
                 configureAppearance("violet/light")
                 val renderer = ScheduleNotifications(context, delivery, log = reports::add)
                 publish(renderer)
+                expectStyle("Session paused", context.getColor(R.color.notice_violet_light_accent),
+                    Notification.DecoratedCustomViewStyle::class.java)
                 val before = card("Session paused")
+                val initialPosts = reports.count { it.startsWith("Notification posted") }
                 captureNotificationShade(ui, File(dir, "notification-theme-live-before.png"), "Session paused", "Stay paused")
                 for (preference in listOf("blue/light", "violet/dark", "mint/dark")) configureAppearance(preference)
                 publish(ScheduleNotifications(context, delivery, log = reports::add))
                 val retained = card("Session paused")
+                assertEquals(initialPosts, reports.count { it.startsWith("Notification posted") })
                 assertEquals(before.postTime, retained.postTime)
                 assertEquals(before.notification.timeoutAfter, retained.notification.timeoutAfter)
                 assertEquals(before.notification.actions.first().actionIntent, retained.notification.actions.first().actionIntent)
@@ -198,7 +202,8 @@ class NotificationThemeIntegrationTest {
                 // Leave the existing notification posted while Android changes its own shade theme.
                 system(false)
                 capture("live-system-change", "Session paused", "Stay paused")
-                assertEquals(before.postTime, card("Session paused").postTime)
+                assertEquals(initialPosts, reports.count { it.startsWith("Notification posted") })
+                assertEquals(before.notification.timeoutAfter, card("Session paused").notification.timeoutAfter)
                 val settlingFrame = active.copy(pendingOn = true, command = ModeCommand(
                     "starting", true, now, CommandPhase.RUNNING, CommandPurpose.SCHEDULE_START,
                 ))
