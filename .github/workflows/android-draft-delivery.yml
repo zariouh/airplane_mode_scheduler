@@ -15,15 +15,15 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 423dc26ef1b998c7dd81cecd218274f597ea7335
+  SOURCE_COMMIT: 06fc4e345bd696cd967cdc7e7c30e8b6e92d2cb9
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  NOTICE_QA: delivery
-  API35_EVIDENCE_RUN: '48137419600'
+  NOTICE_QA: preview
+  API35_EVIDENCE_RUN: ''
   API35_EVIDENCE_SOURCE: fca25715bd2bbf0a37401433cb671246a0f059a6
-  VERSION_NAME: '1.13.1'
-  ARM64_VERSION_CODE: '2028'
-  # Public certificate fingerprint verified from the delivered 1.13.0 APK.
+  VERSION_NAME: '1.13.2'
+  ARM64_VERSION_CODE: '2029'
+  # Public certificate fingerprint verified from the delivered 1.13.1 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
@@ -199,7 +199,7 @@ jobs:
           retention-days: 7
 
       - name: Exercise notification appearance and lifecycle on the API 36 emulator
-        if: ${{ env.NOTICE_QA != 'preview' && !cancelled() && (steps.reused-api35.outcome == 'success' || steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.reused-api35.outcome == 'success' || steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
         id: api36
         run: |
           if [[ -n "${API35_EVIDENCE_RUN:-}" ]]; then
