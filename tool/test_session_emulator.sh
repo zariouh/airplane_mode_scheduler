@@ -121,16 +121,20 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     (( result == 0 )) || exit "$result"
     if [[ "$compare" == false ]]; then
         # A second instrumentation process receives no Flutter startup hint.
+        result=0
         run_tests "notification-cold-$api.txt" -e coldNoticeAppearance true \
-            -e class com.airplane.scheduler.NotificationThemeIntegrationTest#savedAppearanceStylesTheFirstColdNativeNotification
+            -e class com.airplane.scheduler.NotificationThemeIntegrationTest#savedAppearanceStylesTheFirstColdNativeNotification || result=$?
         cat "$RUNNER_TEMP/notification-cold-$api.txt" >> "$output/$prefix-instrumentation.txt"
+        (( result == 0 )) || exit "$result"
         "$adb" shell pm clear com.airplane.scheduler
         "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
         "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
         "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+        result=0
         run_tests "notification-presentation-$api.txt" -e notificationPresentation true \
-            -e class com.airplane.scheduler.NotificationPresentationIntegrationTest
+            -e class com.airplane.scheduler.NotificationPresentationIntegrationTest || result=$?
         cat "$RUNNER_TEMP/notification-presentation-$api.txt" >> "$output/$prefix-instrumentation.txt"
+        (( result == 0 )) || exit "$result"
     fi
     exit 0
 fi

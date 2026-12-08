@@ -53,7 +53,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
     layout: NoticeLayout = NoticeLayout.HYBRID, private val log: (String) -> Unit) {
     val preferences = NotificationPreferences(context, prefs)
     private val manager get() = preferences.manager
-    private val appearance = NotificationAppearance(context, layout)
+    private val appearance = NotificationAppearance(context, layout, log)
     private data class Message(val title: String, val body: String, val expanded: String = body)
     private val published = mutableMapOf<Int, String>()
     private val lastAvailability = mutableMapOf<NoticeChannel, String>()

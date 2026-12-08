@@ -39,7 +39,11 @@ internal enum class NoticeLayout { NATIVE, ACCENT, DECORATED, HYBRID }
 internal fun decoratedNoticeFits(api: Int, widthDp: Int, fontScale: Float, landscape: Boolean): Boolean =
     api >= 31 && widthDp >= 360 && fontScale <= 1.30f && !landscape
 
-internal class NotificationAppearance(private val context: Context, private val layout: NoticeLayout) {
+internal class NotificationAppearance(
+    private val context: Context,
+    private val layout: NoticeLayout,
+    private val log: (String) -> Unit,
+) {
     private data class Colors(val accent: Int, val tint: Int, val ink: Int, val muted: Int, val error: Int)
 
     private fun colors(appearance: NoticeAppearance): Colors {
@@ -70,13 +74,18 @@ internal class NotificationAppearance(private val context: Context, private val 
         builder.setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
         if (layout == NoticeLayout.NATIVE) return
         val config = context.resources.configuration
-        val saved = runCatching {
-            // Only runs when a new native notification is being built, after scheduler state is committed.
-            // Reuse the plugin's singleton store, including preferences written before the upgrade.
-            runBlocking { withTimeoutOrNull(100L) { context.sharedPreferencesDataStore.data.first()[APPEARANCE] } }
-        }.getOrNull()
         val systemDark = config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val palette = runCatching { colors(noticeAppearance(saved, systemDark)) }.getOrNull() ?: return
+        val stored = runCatching {
+            // Reuse Flutter's singleton DataStore. This is after scheduling and is
+            // bounded so slow or unavailable storage can fall back to native text.
+            runBlocking { withTimeoutOrNull(500L) { context.sharedPreferencesDataStore.data.first() } }
+                ?.let { noticeAppearance(it[APPEARANCE], systemDark) }
+        }.onFailure { log("Notification appearance unavailable type=${it.javaClass.simpleName}") }
+        val selected = stored.getOrNull() ?: run {
+            if (stored.isSuccess) log("Notification appearance preference read timed out")
+            return
+        }
+        val palette = runCatching { colors(selected) }.getOrNull() ?: return
         builder.setColor(if (problem) palette.error else palette.accent)
         if (layout == NoticeLayout.ACCENT || !decoratedNoticeFits(Build.VERSION.SDK_INT, config.screenWidthDp,
                 config.fontScale, config.orientation == Configuration.ORIENTATION_LANDSCAPE)) return
