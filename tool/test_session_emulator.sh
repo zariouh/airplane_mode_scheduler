@@ -96,6 +96,9 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     # Wait for a stock foreground activity before driving SystemUI.
     timeout 60s "$adb" shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/notification-settings-ready-$api.txt"
     grep -Fq 'Status: ok' "$RUNNER_TEMP/notification-settings-ready-$api.txt"
+    # The test uses controlled scheduler snapshots. Isolate them from Android's
+    # deferred first-launch BOOT_COMPLETED and the real notification migration.
+    fixture_process
     fixture_files=/sdcard/Android/data/com.airplane.scheduler/files
     if [[ "$NOTICE_QA" == preview ]]; then
         compare=true
@@ -130,6 +133,7 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
         "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
         "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
         "$adb" shell appops set com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
+        fixture_process
         result=0
         run_tests "notification-presentation-$api.txt" -e notificationPresentation true \
             -e class com.airplane.scheduler.NotificationPresentationIntegrationTest || result=$?
