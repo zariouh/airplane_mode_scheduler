@@ -1,6 +1,6 @@
 # Appearance in 1.4
 
-Settings → Appearance stores the palette and brightness together in the Android preferences store. The first launch uses Refined Violet and Follow system. The Flutter app reads the saved choice at launch and applies changes to the open interface immediately. Changing appearance does not call the scheduler platform channel.
+Settings → Appearance stores the palette and brightness together in the Android preferences store. The first launch uses Refined Violet and Follow system. The Flutter app reads the saved choice at launch and applies changes to the open interface immediately. Appearance preferences and Android’s launch-window brightness are updated independently of schedule evaluation.
 
 ## Typography and layout
 
@@ -69,3 +69,19 @@ A restoration problem keeps its own identity across retries and observation expi
 Android 16 can apply its own three-day expiration to notifications without an app-assigned timeout. A platform removal arrives through the same delete intent as a swipe. Go Airplane respects that removal for the incident, while the outstanding problem and restoration controls remain available in the app. The protected OFF and recovery rules follow scheduler state. [Android 16 notification service](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-16.0.0_r1/services/core/java/com/android/server/notification/NotificationManagerService.java)
 
 Android template, privacy, and navigation conventions follow the platform guidance. [Notification design](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications) · [Channels](https://developer.android.com/develop/ui/views/notifications/channels) · [Notification navigation](https://developer.android.com/develop/ui/views/notifications/navigation)
+
+### Themed notification content
+
+On API 35, the accent-only prototype changed the header icon treatment and left the body and actions in SystemUI colors. A decorated compact prototype clipped the second line of the Smart Resume message in the same shade. The hybrid kept the native compact hierarchy and gave the expanded content a recognizable palette, without displacing the action row. The comparison uses actual Android captures of the 1.13.0 layout, both prototypes, and the hybrid.
+
+Use the native compact and heads-up templates. They keep the status and essential text legible in Android's limited space. Expanded cards can use a decorated, lightly tinted content strip with an accent edge, readable title, and real native text. Highlight a known session time when the expanded text contains it. Give recovery problems their semantic error accent and keep the problem wording and available actions explicit.
+
+The system draws the outer surface, header, icon treatment, expand control, and action buttons. Android may adapt the requested accent. Keep the notification title, collapsed text, expanded description, and private/public versions populated in either layout. Public notifications and the required foreground service keep their native layout.
+
+Use `Palette.scheme` as the source for the tint, primary and secondary text, accent, and error colors. The Flutter appearance test compares all six Android resource sets against those tokens and checks at least 4.5:1 contrast for app-controlled text on the tint. Treat the foreground and surface as a pair. Use scalable native text and avoid decorative text or bitmap lettering.
+
+Native presentation reads the same `appearance.v1` DataStore entry as Flutter, including values saved before the upgrade. This read is bounded and happens only when the notification is built, after scheduler state and restoration protection are committed. System resolves the current Android configuration. Missing or unreadable data uses Refined Violet in System appearance. The compact template remains native, and narrow, landscape, enlarged-text, and older Android configurations use native expanded text as well.
+
+A palette preference applies to the next genuine notification update. Changing appearance leaves an existing card's posting time, expiry, incident, actions, and dismissal alone. Android has no conditional update API for a notification that may have just been swiped away. This presentation never makes an appearance change behave like a new event.
+
+On Android 12 and later, even custom content is presented within a system frame. Go Airplane cannot control native action colors, its outer surface, or SystemUI recoloring bugs. Custom text and tint are always paired, while those system-owned elements can still show the platform's contrast issue during a live theme transition. [Android custom layouts](https://developer.android.com/develop/ui/views/notifications/custom-notification) · [DecoratedCustomViewStyle](https://developer.android.com/reference/androidx/core/app/NotificationCompat.DecoratedCustomViewStyle) · [Notification design guidance](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications)

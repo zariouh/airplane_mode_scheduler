@@ -21,6 +21,36 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NotificationThemeIntegrationTest {
+    @Test fun savedAppearanceStylesTheFirstColdNativeNotification() {
+        val instrument = InstrumentationRegistry.getInstrumentation()
+        assumeTrue(InstrumentationRegistry.getArguments().getString("coldNoticeAppearance") == "true")
+        val context = instrument.targetContext
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        val saved = context.getSharedPreferences("cold-theme-fixture", Context.MODE_PRIVATE)
+        check(saved.edit().putBoolean("sessionControls", true).commit())
+        val now = Instant.now()
+        val end = now.plusSeconds(600)
+        val plan = SchedulePlan(setOf("cold-theme"), emptyList(), null, end)
+        val window = ObservationWindow.start("cold-theme", now, SystemClock.elapsedRealtime(), 1, plan)
+        try {
+            ScheduleNotifications(context, saved) {}.render(SessionState(owned = true, observed = true), window,
+                plan, end, now, true, true, ResumePolicy.MANUAL, fresh = true)
+            val until = SystemClock.elapsedRealtime() + 5_000
+            do {
+                val notification = manager.activeNotifications.singleOrNull { it.id == ScheduleNotifications.SESSION_ID }?.notification
+                if (notification != null) {
+                    assertEquals("Airplane mode on", notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+                    assertEquals(context.getColor(R.color.notice_mint_light_accent), notification.color)
+                    return
+                }
+                SystemClock.sleep(50)
+            } while (SystemClock.elapsedRealtime() < until)
+            error("The first cold native notification did not appear")
+        } finally {
+            manager.cancelAll()
+        }
+    }
+
     @Test fun compareNativeShadeAndVerifyThemeChangesArePresentationOnly() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val arguments = InstrumentationRegistry.getArguments()
@@ -71,6 +101,13 @@ class NotificationThemeIntegrationTest {
             captureNotificationShade(ui, File(dir, "notification-theme-$name.png"), title, action, collapsed)
             shell("cmd statusbar collapse")
         }
+        fun expectStyle(title: String, color: Int, template: Class<out Notification.Style>): Notification =
+            await("$title style ${template.simpleName}") {
+                notice()?.notification?.takeIf {
+                    it.extras.getCharSequence(Notification.EXTRA_TITLE) == title && it.color == color &&
+                        it.extras.getString(Notification.EXTRA_TEMPLATE) == template.name
+                }
+            }
         fun system(dark: Boolean) {
             shell("cmd statusbar collapse")
             shell("cmd uimode night " + if (dark) "yes" else "no")
@@ -99,7 +136,10 @@ class NotificationThemeIntegrationTest {
                 val isolated = prefs("theme-compare-$layout")
                 check(isolated.edit().putBoolean("sessionControls", true).commit())
                 publish(ScheduleNotifications(context, isolated, layout, reports::add))
-                val n = card("Session paused").notification
+                val color = if (layout == NoticeLayout.NATIVE) 0 else context.getColor(R.color.notice_violet_light_accent)
+                val template = if (layout == NoticeLayout.NATIVE || layout == NoticeLayout.ACCENT)
+                    Notification.BigTextStyle::class.java else Notification.DecoratedCustomViewStyle::class.java
+                val n = expectStyle("Session paused", color, template)
                 assertPaused(n)
                 val name = "compare-${layout.name.lowercase()}"
                 if (layout != NoticeLayout.HYBRID || comparisonOnly) {
@@ -107,7 +147,7 @@ class NotificationThemeIntegrationTest {
                     capture("$name-expanded", "Session paused", "Stay paused")
                 }
                 reports += "API ${Build.VERSION.SDK_INT} prototype=$layout color=${n.color.toUInt().toString(16)} " +
-                    "customExpanded=${n.bigContentView != null}"
+                    "template=${n.extras.getString(Notification.EXTRA_TEMPLATE)}"
             }
 
             if (!comparisonOnly) {
@@ -120,7 +160,16 @@ class NotificationThemeIntegrationTest {
                         delivery.edit().remove("noticePresentation32").apply()
                         val renderer = ScheduleNotifications(context, delivery, log = reports::add)
                         publish(renderer)
-                        assertPaused(card("Session paused").notification)
+                        val accent = when (palette to appMode) {
+                            "violet" to "light" -> R.color.notice_violet_light_accent
+                            "violet" to "dark" -> R.color.notice_violet_dark_accent
+                            "blue" to "light" -> R.color.notice_blue_light_accent
+                            "blue" to "dark" -> R.color.notice_blue_dark_accent
+                            "mint" to "light" -> R.color.notice_mint_light_accent
+                            else -> R.color.notice_mint_dark_accent
+                        }
+                        assertPaused(expectStyle("Session paused", context.getColor(accent),
+                            Notification.DecoratedCustomViewStyle::class.java))
                         capture("$palette-$appMode", "Session paused", "Stay paused")
                     }
                 }
@@ -142,6 +191,15 @@ class NotificationThemeIntegrationTest {
                 assertEquals(before.notification.actions.first().actionIntent, retained.notification.actions.first().actionIntent)
                 assertEquals(before.notification.color, retained.notification.color)
                 capture("live-retained", "Session paused", "Stay paused")
+                // Leave the existing notification posted while Android changes its own shade theme.
+                system(false)
+                capture("live-system-change", "Session paused", "Stay paused")
+                assertEquals(before.postTime, card("Session paused").postTime)
+                val settlingFrame = active.copy(pendingOn = true, command = ModeCommand(
+                    "starting", true, now, CommandPhase.RUNNING, CommandPurpose.SCHEDULE_START,
+                ))
+                publish(renderer, settlingFrame)
+                assertNull(card("Resuming…").notification.actions)
                 val settled = active.copy(command = ModeCommand(
                     "confirmed", true, now, CommandPhase.SETTLING, CommandPurpose.SCHEDULE_START,
                 ))
@@ -151,7 +209,14 @@ class NotificationThemeIntegrationTest {
                 assertEquals(before.id, confirmed.id)
                 capture("settled", "Airplane mode on", collapsed = true)
 
+                publish(renderer, window = pausedWindow.copy(stayPaused = true, resumeRequest = null))
+                val stayed = card("Session paused").notification
+                assertEquals("Auto-resume is off for this session.", stayed.extras.getCharSequence(Notification.EXTRA_TEXT))
+                assertEquals(listOf("Resume now"), stayed.actions.map { it.title.toString() })
+                capture("stay-paused", "Session paused", "Resume now")
+
                 // Recovery remains a separate OS notification. System mode uses Android's appearance.
+                system(true)
                 configureAppearance("blue/system")
                 val failure = active.copy(retryCount = 1, command = ModeCommand(
                     "failed", false, end, CommandPhase.UNCERTAIN, CommandPurpose.RESTORE,

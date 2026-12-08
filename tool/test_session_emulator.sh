@@ -115,6 +115,10 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     cp "$RUNNER_TEMP/notification-theme-$api.txt" "$output/$prefix-instrumentation.txt"
     (( result == 0 )) || exit "$result"
     if [[ "$compare" == false ]]; then
+        # A second instrumentation process receives no Flutter startup hint.
+        run_tests "notification-cold-$api.txt" -e coldNoticeAppearance true \
+            -e class com.airplane.scheduler.NotificationThemeIntegrationTest#savedAppearanceStylesTheFirstColdNativeNotification
+        cat "$RUNNER_TEMP/notification-cold-$api.txt" >> "$output/$prefix-instrumentation.txt"
         "$adb" shell pm clear com.airplane.scheduler
         "$adb" shell pm grant com.airplane.scheduler android.permission.POST_NOTIFICATIONS
         "$adb" shell appops set --uid com.airplane.scheduler SCHEDULE_EXACT_ALARM allow
