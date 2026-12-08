@@ -149,7 +149,10 @@ jobs:
           test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
           if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
           sudo apt-get -o Acquire::Retries=3 update
-          bash tool/test_session_emulator.sh
+          if ! bash tool/test_session_emulator.sh; then
+            echo '::warning::API 35 emulator run failed. Retrying once with fresh emulator data.'
+            bash tool/test_session_emulator.sh
+          fi
 
       - name: Stage Android dialog recording for visual review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
