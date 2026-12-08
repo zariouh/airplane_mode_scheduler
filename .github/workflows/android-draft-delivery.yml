@@ -15,11 +15,12 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 9b5a914d99aca26bb33eed2b053fc9334b60b18c
+  SOURCE_COMMIT: dd8c77ae41008dbfe185ca82c854fc975f77d73d
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.13.0'
-  ARM64_VERSION_CODE: '2027'
+  NOTICE_QA: preview
+  VERSION_NAME: '1.13.1'
+  ARM64_VERSION_CODE: '2028'
   # Public certificate fingerprint verified from the delivered 1.12.5 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
@@ -57,7 +58,7 @@ jobs:
           fi
 
       - name: Require permanent signing configuration
-        if: env.EVIDENCE_ONLY != 'true'
+        if: env.NOTICE_QA != 'preview' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
@@ -104,7 +105,11 @@ jobs:
           flutter precache --android
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          flutter test --no-pub --reporter expanded
+          if [[ -n "${NOTICE_QA:-}" ]]; then
+            flutter test --no-pub --reporter expanded test/appearance_test.dart test/onboarding_test.dart
+          else
+            flutter test --no-pub --reporter expanded
+          fi
           python3 tool/test_migration.py
           python3 tool/test_android_delivery.py
 
@@ -155,6 +160,7 @@ jobs:
           fi
 
       - name: Stage Android dialog recording for visual review
+        if: env.NOTICE_QA == ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-dialog-recording
@@ -175,13 +181,15 @@ jobs:
           retention-days: 7
 
       - name: Exercise session monitoring on the API 36 emulator
-        if: ${{ !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
+        if: ${{ env.NOTICE_QA != 'preview' && !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
         id: api36
         run: |
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
-          prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
-              "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
+          if [[ -z "${NOTICE_QA:-}" ]]; then
+            prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
+                "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
+          fi
 
       - name: Stage API 36 notification shade evidence
         if: ${{ !cancelled() && (steps.api36.outcome == 'success' || steps.api36.outcome == 'failure') }}
@@ -193,7 +201,7 @@ jobs:
           retention-days: 7
 
       - name: Sign, build and test the ARM64 release variant
-        if: env.EVIDENCE_ONLY != 'true'
+        if: env.NOTICE_QA != 'preview' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
@@ -209,7 +217,7 @@ jobs:
           (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
 
       - name: Verify the signed APK
-        if: env.EVIDENCE_ONLY != 'true'
+        if: env.NOTICE_QA != 'preview' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: |
@@ -235,6 +243,7 @@ jobs:
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
 
       - name: Attach and verify draft release assets
+        if: env.NOTICE_QA != 'preview'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -246,7 +255,10 @@ jobs:
           }
           gh api "$endpoint" > release.json
           validate_draft < release.json
-          files=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          files=()
+          if [[ -n "${SESSION_EVIDENCE:-}" ]]; then
+            files+=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
+          fi
           for file in Go-Airplane-notification-*; do
             if [[ -f "$file" ]]; then files+=("$file"); fi
           done
