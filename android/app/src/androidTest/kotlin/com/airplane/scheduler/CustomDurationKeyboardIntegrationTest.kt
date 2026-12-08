@@ -82,11 +82,15 @@ class CustomDurationKeyboardIntegrationTest {
             shell("input tap ${rect.centerX()} ${rect.centerY()}")
         }
         fun fields() = appNodes().filter { it.isEditable && it.isVisibleToUser }.sortedBy { bounds(it).left }
-        fun dialogBounds() = bounds(await("temporary scheduling dialog surface") {
-            appNodes().firstOrNull {
-                it.viewIdResourceName?.substringAfterLast('/') == "temporary-schedule-dialog" && it.isVisibleToUser
-            }
-        })
+        fun dialogSurface() = appNodes().firstOrNull {
+            it.viewIdResourceName?.substringAfterLast('/') == "temporary-schedule-dialog" && it.isVisibleToUser
+        }
+        fun dialogBounds() = bounds(await("temporary scheduling dialog surface", ::dialogSurface))
+        fun dismissDialog() {
+            assertNotNull(dialogSurface())
+            shell("input keyevent KEYCODE_BACK")
+            await("temporary scheduling dialog dismissed") { true.takeIf { dialogSurface() == null } }
+        }
         val decor = activity.window.decorView
         fun visibleIme(): Boolean {
             var visible = false
@@ -207,15 +211,14 @@ class CustomDurationKeyboardIntegrationTest {
             ui.waitForIdle(150, 4000)
             sameCenter(presets, dialogBounds())
             assertTrue(fields().isEmpty())
-            tap(await("Cancel") { labelled("Cancel") })
-            await("Schedules") { labelled("Schedules") }
+            dismissDialog()
             assertNull(TemporarySchedules.read(prefs).quick)
             tap(await("schedule options") { labelled("Options for Preview schedule") })
             tap(await("delay menu item") { labelled("Delay next start") })
             await("validated Delay next start") { labelled("Delay start")?.takeIf { it.isEnabled } }
             ui.waitForIdle(150, 4000)
             exercisePreviews("Delay start", delay = true)
-            tap(await("Cancel") { labelled("Cancel") })
+            dismissDialog()
             assertTrue(TemporarySchedules.read(prefs).exceptions.isEmpty())
             instrument.runOnMainSync { decor.viewTreeObserver.removeOnPreDrawListener(listener) }
             File(context.getExternalFilesDir(null), "custom-duration-ime.txt").writeText(
@@ -225,7 +228,7 @@ class CustomDurationKeyboardIntegrationTest {
                     samples.joinToString(prefix = "IME inset frames (uptime ms, px): ", separator = ", ") { "${it.first}:${it.second}" } +
                     "\nBack closed the IME and restored presets. Both duration sequences validated with stable bounds. " +
                     "A notification tap preserved the custom dialog and entered values. " +
-                    "Cancel created no Quick session or schedule exception.\n",
+                    "Dismissing created no Quick session or schedule exception.\n",
             )
         } finally {
             instrument.runOnMainSync {
