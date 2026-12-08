@@ -15,7 +15,7 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: ee3d8139223ae150e1a39150ebbfe79a6680f1b8
+  SOURCE_COMMIT: 9b5a914d99aca26bb33eed2b053fc9334b60b18c
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   VERSION_NAME: '1.13.0'
@@ -142,6 +142,7 @@ jobs:
           GRADLE
 
       - name: Exercise session monitoring and record the dialog on the API 35 emulator
+        id: api35
         run: |
           # The build uses the pinned SDK installed above. Free the unused base-image
           # SDK on this ephemeral runner for the emulator's system and userdata images.
@@ -162,14 +163,17 @@ jobs:
           retention-days: 7
 
       - name: Stage API 35 notification shade evidence
+        if: ${{ !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-notification-shade-api35
           path: ${{ runner.temp }}/draft-assets/Go-Airplane-notification-*-api35*
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Exercise session monitoring on the API 36 emulator
+        if: ${{ !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
+        id: api36
         run: |
           DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
           prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -177,11 +181,12 @@ jobs:
               "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
 
       - name: Stage API 36 notification shade evidence
+        if: ${{ !cancelled() && (steps.api36.outcome == 'success' || steps.api36.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-notification-shade-api36
           path: ${{ runner.temp }}/draft-assets/Go-Airplane-notification-*-api36*
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Sign, build and test the ARM64 release variant
