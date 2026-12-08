@@ -15,13 +15,13 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: dd8c77ae41008dbfe185ca82c854fc975f77d73d
+  SOURCE_COMMIT: 2aceb6b26fab40307a1afe124d5f1cc70370f0d0
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  NOTICE_QA: preview
+  NOTICE_QA: delivery
   VERSION_NAME: '1.13.1'
   ARM64_VERSION_CODE: '2028'
-  # Public certificate fingerprint verified from the delivered 1.12.5 APK.
+  # Public certificate fingerprint verified from the delivered 1.13.0 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
@@ -146,7 +146,7 @@ jobs:
           }
           GRADLE
 
-      - name: Exercise session monitoring and record the dialog on the API 35 emulator
+      - name: Exercise notification appearance and lifecycle on the API 35 emulator
         id: api35
         run: |
           # The build uses the pinned SDK installed above. Free the unused base-image
@@ -180,7 +180,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Exercise session monitoring on the API 36 emulator
+      - name: Exercise notification appearance and lifecycle on the API 36 emulator
         if: ${{ env.NOTICE_QA != 'preview' && !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
         id: api36
         run: |
