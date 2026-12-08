@@ -50,11 +50,14 @@ internal class NotificationPreferences(context: Context, private val prefs: Shar
 
 /** Projection and delivery only. No alarms, root calls, or scheduler state mutations. */
 internal class ScheduleNotifications(private val context: Context, private val prefs: SharedPreferences,
-    layout: NoticeLayout = NoticeLayout.HYBRID, private val log: (String) -> Unit) {
+    private val log: (String) -> Unit) {
     val preferences = NotificationPreferences(context, prefs)
     private val manager get() = preferences.manager
-    private val appearance = NotificationAppearance(context, layout, log)
-    private data class Message(val title: String, val body: String, val expanded: String = body)
+    private val appearance = NotificationAppearance(context, log)
+    private data class Message(val title: String, val body: NoticeText, val expanded: NoticeText = body) {
+        constructor(title: String, body: String, expanded: String = body) :
+            this(title, NoticeText(body), NoticeText(expanded))
+    }
     private val published = mutableMapOf<Int, String>()
     private val lastAvailability = mutableMapOf<NoticeChannel, String>()
     private var startFailed = false
@@ -99,28 +102,31 @@ internal class ScheduleNotifications(private val context: Context, private val p
     private fun showSession(model: SessionNotice, now: Instant) {
         val end = time(model.end, now)
         val earliest = model.earliest?.let { time(it, now) }
-        val ending = "Session ends at $end."
         val manual = if (model.resume) " Resume now turns airplane mode back on." else " Open Go Airplane to review the session."
         val smart = "Airplane mode can resume while your phone is locked and the screen is off. Android may delay the check."
+        val ending = end.inSentence("Session ends at ", ".$manual")
+        val smartExpanded = end.inSentence("$smart Session ends at ")
         val message = when (model.kind) {
-            SessionNoticeKind.ACTIVE -> Message("Airplane mode on", "Scheduled off at $end.")
+            SessionNoticeKind.ACTIVE -> Message("Airplane mode on", end.inSentence("Scheduled off at "))
             SessionNoticeKind.RESUMING -> Message("Resuming…", "Turning airplane mode on.")
-            SessionNoticeKind.PAUSED -> Message("Session paused", "Ends at $end.",
-                (if (model.offConfirmed) "Airplane mode was off at the last check. " else "") + ending + manual)
-            SessionNoticeKind.TIMED_EARLY -> Message("Session paused", "Auto-resume no earlier than $earliest.", ending + manual)
-            SessionNoticeKind.TIMED_WAITING -> Message("Session paused", "Waiting to resume · Ends at $end.",
-                "$ending Android may delay the check.$manual")
-            SessionNoticeKind.SMART_EARLY -> Message("Session paused", "Smart Resume after $earliest.", "$smart $ending")
-            SessionNoticeKind.SMART_WAITING -> Message("Session paused", "Smart Resume is waiting · Ends at $end.", "$smart $ending")
-            SessionNoticeKind.STAY_PAUSED -> Message("Session paused", "Auto-resume is off for this session.", ending + manual)
-            SessionNoticeKind.MANUAL_RESUME -> Message("Session paused", if (model.resume) "Resume manually · Ends at $end." else "Ends at $end.", ending + manual)
+            SessionNoticeKind.PAUSED -> Message("Session paused", end.inSentence("Ends at "),
+                end.inSentence((if (model.offConfirmed) "Airplane mode was off at the last check. " else "") +
+                    "Session ends at ", ".$manual"))
+            SessionNoticeKind.TIMED_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Auto-resume no earlier than "), ending)
+            SessionNoticeKind.TIMED_WAITING -> Message("Session paused", end.inSentence("Waiting to resume · Ends at "),
+                end.inSentence("Session ends at ", ". Android may delay the check.$manual"))
+            SessionNoticeKind.SMART_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Smart Resume after "), smartExpanded)
+            SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Smart Resume is waiting · Ends at "), smartExpanded)
+            SessionNoticeKind.STAY_PAUSED -> Message("Session paused", NoticeText("Auto-resume is off for this session."), ending)
+            SessionNoticeKind.MANUAL_RESUME -> Message("Session paused",
+                end.inSentence(if (model.resume) "Resume manually · Ends at " else "Ends at "), ending)
         }
         val token = model.pause ?: "active"
         val newInterruption = model.pause != null && model.kind != SessionNoticeKind.RESUMING &&
             prefs.getString("lastNoticeInterruption", null) != model.pause
         val key = "${model.kind}/${model.session}/$token/${model.resume}/${model.stayPaused}/${model.end}/$message"
         publish(SESSION_ID, NoticeChannel.SESSION, key, model.kind.name) {
-            val b = builder(NoticeChannel.SESSION, message, emphasis = earliest ?: end)
+            val b = builder(NoticeChannel.SESSION, message)
                 .setDeleteIntent(action(SessionMonitor.DISMISS, model.session, token))
                 .setTimeoutAfter((model.end.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(1))
                 .setSilent(!newInterruption).setOnlyAlertOnce(!newInterruption)
@@ -268,7 +274,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
         log("Notification removed id=$id")
     }
 
-    private fun builder(channel: NoticeChannel, message: Message, emphasis: String? = null): NotificationCompat.Builder {
+    private fun builder(channel: NoticeChannel, message: Message): NotificationCompat.Builder {
         ensureChannel(context, channel)
         val public = NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle("Go Airplane").setContentText("Notification details are hidden.")
@@ -276,13 +282,13 @@ internal class ScheduleNotifications(private val context: Context, private val p
         val open = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val builder = NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_airplane)
-            .setContentTitle(message.title).setContentText(message.body)
+            .setContentTitle(message.title).setContentText(message.body.value)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public).setShowWhen(false)
             .setOnlyAlertOnce(true).setCategory(if (channel == NoticeChannel.PROBLEMS) NotificationCompat.CATEGORY_ERROR
                 else NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(PendingIntent.getActivity(context, 32, open, PendingIntent.FLAG_IMMUTABLE))
-        if (channel == NoticeChannel.SERVICE) builder.setStyle(NotificationCompat.BigTextStyle().bigText(message.expanded))
-        else appearance.apply(builder, message.title, message.body, message.expanded, channel == NoticeChannel.PROBLEMS, emphasis)
+        if (channel == NoticeChannel.SERVICE) builder.setStyle(NotificationCompat.BigTextStyle().bigText(message.expanded.value))
+        else appearance.apply(builder, message.body, message.expanded, channel == NoticeChannel.PROBLEMS)
         return builder
     }
 
@@ -298,11 +304,11 @@ internal class ScheduleNotifications(private val context: Context, private val p
         return PendingIntent.getActivity(context, id, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun time(at: Instant, now: Instant): String {
+    private fun time(at: Instant, now: Instant): NoticeTime {
         val zone = ZoneId.systemDefault()
         val clock = DateFormat.getTimeFormat(context).format(Date.from(at))
-        return if (at.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()) clock
-            else "$clock, ${DateFormat.getMediumDateFormat(context).format(Date.from(at))}"
+        return if (at.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate()) NoticeTime(clock)
+            else NoticeTime(clock, ", ${DateFormat.getMediumDateFormat(context).format(Date.from(at))}")
     }
 
     private inline fun safely(operation: String, action: () -> Unit) {

@@ -1,13 +1,12 @@
 package com.airplane.scheduler
 
-import android.app.Notification
+import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
+import android.content.res.Resources
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
-import android.widget.RemoteViews
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.core.app.NotificationCompat
 import io.flutter.plugins.sharedpreferences.sharedPreferencesDataStore
@@ -34,90 +33,58 @@ internal fun noticeAppearance(saved: String?, systemDark: Boolean): NoticeAppear
     return NoticeAppearance(palette, dark)
 }
 
-internal enum class NoticeLayout { NATIVE, ACCENT, DECORATED, HYBRID }
+internal data class NoticeText(val value: String, val clock: IntRange? = null) {
+    fun styled(color: Int?): CharSequence {
+        val range = clock ?: return value
+        if (color == null) return value
+        return SpannableString(value).apply {
+            setSpan(ForegroundColorSpan(color), range.first, range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
 
-internal fun decoratedNoticeFits(api: Int, widthDp: Int, fontScale: Float, landscape: Boolean): Boolean =
-    api >= 31 && widthDp >= 360 && fontScale <= 1.30f && !landscape
+    // Preserve the presentation key used to deduplicate previously posted notifications.
+    override fun toString() = value
+}
+
+internal data class NoticeTime(val clock: String, val dateSuffix: String = "") {
+    fun inSentence(prefix: String, suffix: String = "."): NoticeText =
+        NoticeText(prefix + clock + dateSuffix + suffix, prefix.length until prefix.length + clock.length)
+}
 
 internal class NotificationAppearance(
     private val context: Context,
-    private val layout: NoticeLayout,
     private val log: (String) -> Unit,
 ) {
-    private data class Colors(val accent: Int, val tint: Int, val ink: Int, val muted: Int, val error: Int)
+    private fun accent(appearance: NoticeAppearance): Int = context.getColor(when (appearance.palette) {
+        NoticePalette.VIOLET -> if (appearance.dark) R.color.notice_violet_dark_accent else R.color.notice_violet_light_accent
+        NoticePalette.BLUE -> if (appearance.dark) R.color.notice_blue_dark_accent else R.color.notice_blue_light_accent
+        NoticePalette.MINT -> if (appearance.dark) R.color.notice_mint_dark_accent else R.color.notice_mint_light_accent
+    })
 
-    private fun colors(appearance: NoticeAppearance): Colors {
-        val dark = appearance.dark
-        return when (appearance.palette) {
-            NoticePalette.VIOLET -> if (dark) colors(R.color.notice_violet_dark_accent, R.color.notice_violet_dark_tint,
-                R.color.notice_violet_dark_ink, R.color.notice_violet_dark_muted, dark)
-                else colors(R.color.notice_violet_light_accent, R.color.notice_violet_light_tint,
-                    R.color.notice_violet_light_ink, R.color.notice_violet_light_muted, dark)
-            NoticePalette.BLUE -> if (dark) colors(R.color.notice_blue_dark_accent, R.color.notice_blue_dark_tint,
-                R.color.notice_blue_dark_ink, R.color.notice_blue_dark_muted, dark)
-                else colors(R.color.notice_blue_light_accent, R.color.notice_blue_light_tint,
-                    R.color.notice_blue_light_ink, R.color.notice_blue_light_muted, dark)
-            NoticePalette.MINT -> if (dark) colors(R.color.notice_mint_dark_accent, R.color.notice_mint_dark_tint,
-                R.color.notice_mint_dark_ink, R.color.notice_mint_dark_muted, dark)
-                else colors(R.color.notice_mint_light_accent, R.color.notice_mint_light_tint,
-                    R.color.notice_mint_light_ink, R.color.notice_mint_light_muted, dark)
-        }
-    }
-
-    private fun colors(accent: Int, tint: Int, ink: Int, muted: Int, dark: Boolean) = Colors(
-        context.getColor(accent), context.getColor(tint), context.getColor(ink), context.getColor(muted),
-        context.getColor(if (dark) R.color.notice_dark_error else R.color.notice_light_error),
-    )
-
-    fun apply(builder: NotificationCompat.Builder, title: String, body: String, expanded: String,
-        problem: Boolean, emphasis: String?) {
-        builder.setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
-        if (layout == NoticeLayout.NATIVE) return
-        val config = context.resources.configuration
-        val systemDark = config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    fun apply(builder: NotificationCompat.Builder, body: NoticeText, expanded: NoticeText, problem: Boolean) {
+        var timingColor: Int? = null
+        val systemDark = systemDark()
         val stored = runCatching {
-            // Reuse Flutter's singleton DataStore. This is after scheduling and is
-            // bounded so slow or unavailable storage can fall back to native text.
+            // Reuse Flutter's singleton DataStore after scheduling, with a bounded native fallback.
             runBlocking { withTimeoutOrNull(500L) { context.sharedPreferencesDataStore.data.first() } }
                 ?.let { noticeAppearance(it[APPEARANCE], systemDark) }
         }.onFailure { log("Notification appearance unavailable type=${it.javaClass.simpleName}") }
-        val selected = stored.getOrNull() ?: run {
+        stored.getOrNull()?.let { selected ->
+            val icon = if (problem) context.getColor(if (selected.dark) R.color.notice_dark_error else R.color.notice_light_error)
+                else accent(selected)
+            builder.setColor(icon)
+            if (!problem) timingColor = accent(selected.copy(dark = systemDark))
+        } ?: run {
             if (stored.isSuccess) log("Notification appearance preference read timed out")
-            return
         }
-        val palette = runCatching { colors(selected) }.getOrNull() ?: return
-        builder.setColor(if (problem) palette.error else palette.accent)
-        if (layout == NoticeLayout.ACCENT || !decoratedNoticeFits(Build.VERSION.SDK_INT, config.screenWidthDp,
-                config.fontScale, config.orientation == Configuration.ORIENTATION_LANDSCAPE)) return
-
-        // Construct and validate both contents before changing the Android template.
-        // SystemUI still owns the outer surface, header, actions and privacy.
-        val views = runCatching {
-            val big = content(title, expanded, palette, problem, emphasis)
-            val small = if (layout == NoticeLayout.DECORATED) content(title, body, palette, problem, emphasis) else null
-            big to small
-        }.getOrNull() ?: return
-        builder.setCustomBigContentView(views.first)
-        views.second?.let(builder::setCustomContentView)
-        builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-        builder.extras.putCharSequence(Notification.EXTRA_BIG_TEXT, expanded)
+        builder.setContentText(body.styled(timingColor))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded.styled(timingColor)))
     }
 
-    private fun content(title: String, body: String, colors: Colors, problem: Boolean, emphasis: String?): RemoteViews {
-        val details = SpannableString(body)
-        val start = emphasis?.let(body::lastIndexOf) ?: -1
-        if (start >= 0 && emphasis != null) {
-            details.setSpan(ForegroundColorSpan(colors.accent), start, start + emphasis.length,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        return RemoteViews(context.packageName, R.layout.notification_themed).apply {
-            setInt(R.id.notice_surface, "setBackgroundColor", colors.tint)
-            setInt(R.id.notice_accent, "setBackgroundColor", if (problem) colors.error else colors.accent)
-            setTextColor(R.id.notice_title, colors.ink)
-            setTextColor(R.id.notice_details, colors.muted)
-            setTextViewText(R.id.notice_title, title)
-            setTextViewText(R.id.notice_details, details)
-        }
+    private fun systemDark(): Boolean = when (context.getSystemService(UiModeManager::class.java)?.nightMode) {
+        UiModeManager.MODE_NIGHT_YES -> true
+        UiModeManager.MODE_NIGHT_NO -> false
+        else -> Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
 
     companion object {

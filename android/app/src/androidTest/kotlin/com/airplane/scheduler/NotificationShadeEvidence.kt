@@ -10,7 +10,7 @@ import java.io.File
 
 /** Capture Android's compositor only after SystemUI exposes both visible notification labels. */
 internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTitle: String,
-    expectedAction: String? = null, collapsed: Boolean = false, tapAction: Boolean = false) {
+    expectedAction: String? = null, collapsed: Boolean = false, tapAction: Boolean = false, requireExpanded: Boolean = false) {
     require(!tapAction || expectedAction != null)
     fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))
         .bufferedReader().use { it.readText() }
@@ -37,7 +37,8 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
         val visible = systemNodes().toList()
         val title = visible.firstOrNull { matches(it, expectedTitle) }
         val action = expectedAction?.let { text -> visible.firstOrNull { matches(it, text) } }
-        if (title != null && (expectedAction == null || action != null)) {
+        val expandedBody = visible.any { it.viewIdResourceName?.endsWith("/big_text") == true }
+        if (title != null && (expectedAction == null || action != null) && (!requireExpanded || expandedBody)) {
             val collapse = if (collapsed) visible.firstOrNull {
                 it.isClickable && it.contentDescription?.startsWith("Collapse", true) == true &&
                     it.viewIdResourceName?.endsWith("/expand_button") == true

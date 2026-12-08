@@ -42,19 +42,19 @@ void main() {
       for (final brightness in Brightness.values) {
         final scheme = palette.scheme(brightness);
         final prefix = '${palette.name}_${brightness.name}';
-        final tint = token('${prefix}_tint');
-        expect(tint, scheme.primaryContainer);
-        expect(token('${prefix}_ink'), scheme.onPrimaryContainer);
-        expect(token('${prefix}_muted'), scheme.onSurfaceVariant);
-        expect(token('${prefix}_accent'), scheme.primary);
+        final accent = token('${prefix}_accent');
+        expect(accent, scheme.primary);
         expect(token('${brightness.name}_error'), scheme.error);
-        for (final role in ['ink', 'muted', 'accent']) {
-          expect(
-            contrast(token('${prefix}_$role'), tint),
-            greaterThanOrEqualTo(4.5),
-            reason: '$prefix $role',
-          );
-        }
+        expect(
+          contrast(
+            accent,
+            brightness == Brightness.dark
+                ? const Color(0xff26282c)
+                : const Color(0xffe9e8f2),
+          ),
+          greaterThanOrEqualTo(4.5),
+          reason: prefix,
+        );
       }
     }
   });

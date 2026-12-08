@@ -108,7 +108,7 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
         recording=$!
     fi
     result=0
-    run_tests "notification-theme-$api.txt" -e notificationTheme true -e compareOnly "$compare" \
+    run_tests "notification-theme-$api.txt" -e notificationTheme true -e compareOnly "$compare" -e accentProbe "$compare" \
         -e class com.airplane.scheduler.NotificationThemeIntegrationTest || result=$?
     if [[ "$compare" == false ]]; then
         "$adb" shell pkill -INT -x screenrecord || true
