@@ -7,6 +7,7 @@ import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/notification_preferences.dart';
 import '../widgets/system_airplane_settings.dart';
 import '../widgets/appearance_panel.dart';
 
@@ -121,25 +122,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _notificationControl(
     SchedulerSnapshot? snapshot,
-    String method,
-    String title,
-    String subtitle,
-    IconData icon,
-    bool value,
+    NotificationPreference option,
   ) => AlignedRow(
-    icon: icon,
-    title: title,
-    subtitle: subtitle,
+    icon: option.icon,
+    title: option.title,
+    subtitle: option.description,
     trailing: Semantics(
-      label: title,
+      label: option.title,
       child: Switch(
-        value: value,
+        value: option.selected(snapshot),
         onChanged: _busy || snapshot == null
             ? null
             : (enabled) => _run(() async {
                 final notifier = ref.read(scheduleProvider.notifier);
                 final service = ref.read(schedulerServiceProvider);
-                await notifier.update(method, {'enabled': enabled});
+                await notifier.update(option.method, {'enabled': enabled});
                 if (enabled && !snapshot.notificationsAllowed) {
                   await service.open('requestNotifications');
                   await notifier.refresh();
@@ -503,40 +500,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Panel(
           child: Column(
             children: [
-              _notificationControl(
-                snapshot,
-                'sessionControls',
-                'Session controls',
-                'Resume an interrupted schedule from a notification.',
-                Icons.pause_circle_outline,
-                snapshot?.sessionControls == true,
+              for (final option in NotificationPreference.values) ...[
+                if (option != NotificationPreference.session) ...[
+                  const SizedBox(height: Space.sm),
+                  const Divider(),
+                  const SizedBox(height: Space.sm),
+                ],
+                _notificationControl(snapshot, option),
+              ],
+              BlockedNotificationPreferences(
+                snapshot: snapshot,
+                openSettings: _busy ? null : _open,
               ),
-              const SizedBox(height: Space.sm),
-              const Divider(),
-              const SizedBox(height: Space.sm),
-              _notificationControl(
-                snapshot,
-                'notifications',
-                'Schedule notifications',
-                'Announce scheduled switching results.',
-                Icons.notifications_outlined,
-                snapshot?.notifications == true,
-              ),
-              const SizedBox(height: Space.row),
-              Text(
-                snapshot?.androidManagedDetection == true
-                    ? 'Android may delay interruption detection while the phone rests. Scheduled switching keeps its original deadlines.'
-                    : 'Interruption monitoring runs for the first 90 minutes of a session, then checks approximately every two hours. Android may delay background checks. Scheduled switching keeps its original deadlines.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (snapshot != null &&
-                  (!snapshot.notificationsAllowed ||
-                      !snapshot.sessionNotificationsAllowed ||
-                      !snapshot.scheduleNotificationsAllowed))
-                TextButton(
-                  onPressed: () => _open('notificationSettings'),
-                  child: const Text('Android notification settings'),
-                ),
             ],
           ),
         ),

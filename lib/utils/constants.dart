@@ -1,3 +1,3 @@
 abstract final class AppConstants {
-  static const appName = 'Airplane Mode Scheduler';
+  static const appName = 'Go Airplane';
 }

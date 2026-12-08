@@ -1,9 +1,6 @@
 package com.airplane.scheduler
 
 import android.app.AlarmManager
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -14,19 +11,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.format.DateFormat
 import java.time.Instant
-import java.util.Date
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Accessed on the scheduler worker, except construction of the service's immutable notification. */
+/** Accessed on the scheduler worker. */
 internal class SessionMonitor(private val context: Context, private val prefs: SharedPreferences,
     private val scheduleContent: (JobInfo) -> Int = { context.getSystemService(JobScheduler::class.java)!!.schedule(it) },
     private val log: (String) -> Unit) {
     private val alarms = context.getSystemService(AlarmManager::class.java)!!
-    private val notifications = context.getSystemService(NotificationManager::class.java)!!
+    private val notificationPreferences = NotificationPreferences(context, prefs)
     private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     var window: ObservationWindow? = prefs.getString(KEY, null)?.let { raw ->
         runCatching { read(JSONObject(raw)) }.onFailure { log("Invalid optional observation metadata") }.getOrNull()
@@ -35,7 +30,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private val jobs by lazy { requireNotNull(context.getSystemService(JobScheduler::class.java)) }
     private var armed: Pair<String, Long>? = null
     private var serviceRequested = false
-    private var posts = 0
     private var samples = 0
     private var resumeAlarm: Triple<String, String, Long>? = null
     private var resumeAlarms = 0
@@ -47,13 +41,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var deferredRegistrations = 0
     private var hadDeferredJob = prefs.getBoolean("smartResumeHadJob", false)
     private var activeDeferred: DeferredResumeTicket? = null
-    private var displayed = prefs.getString("sessionNotice", null)
 
-    fun controls() = prefs.getBoolean("sessionControls", prefs.getBoolean("notifications", false) &&
-        (Build.VERSION.SDK_INT < 26 || notifications.getNotificationChannel("airplane_execution")?.importance !=
-            NotificationManager.IMPORTANCE_NONE))
-    fun allowed() = notifications.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 26 ||
-        notifications.getNotificationChannel(PAUSE_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+    fun controls() = notificationPreferences.selected(NoticeChannel.SESSION)
+    fun allowed() = notificationPreferences.allowed(NoticeChannel.SESSION)
     fun enabled() = controls() && allowed()
     fun policy() = ResumePolicy.read(prefs.getString("interruptionPolicy", null))
     fun delay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
@@ -333,10 +323,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         }
         val w = ObservationWindow.start(id, now, SystemClock.elapsedRealtime(), boot, plan)
         save(w)
-        if (enabled()) {
-            notifications.cancel(1)
-            notifications.cancel(2)
-        }
         log("Observation established session=$id confirmed=$now cutoffElapsed=${w.cutoff}")
     }
 
@@ -375,11 +361,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun update(state: SessionState, plan: SchedulePlan, now: Instant, source: String, setting: Boolean?,
         fresh: Boolean = true, delivery: ContentDelivery? = null) {
-        if (source == Intent.ACTION_BOOT_COMPLETED) {
-            // Android cleared posted notifications on boot. The durable dismissal is authoritative.
-            displayed = null
-            prefs.edit().remove("sessionNotice").apply()
-        }
         val old = window
         if (old != null && !old.continues(plan, now, source == "schedule edit")) {
             log("Observation session ended id=${old.id} source=$source")
@@ -430,7 +411,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val usedStandard = usesStandard()
         configureStandard(state)
         scheduleResume()
-        render(state, setting)
         if (delivery != null) {
             val request = window?.resumeRequest?.pause
             log("Content observation result setting=$setting classification=${state.overrideReason} " +
@@ -550,7 +530,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "fallback=${w?.contentFailure} observerServiceRunning=$serviceRunning\n" +
             "Observation session=${w?.id} confirmedWall=${w?.confirmedAt} cutoffElapsed=${w?.cutoff} " +
             "periodic=${w?.periodic} nextCheckElapsed=${w?.nextCheck} detectedWall=${w?.detectedAt} " +
-            "processSamples=$samples processSessionPosts=$posts\n" +
+            "processSamples=$samples\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempted=${w?.autoAttempted} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
             "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms " +
@@ -653,107 +633,11 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun validDelivery(id: String?, token: String?) = usesStandard() && window?.id == id && id != null &&
         prefs.getString("monitorAlarmId", null) == id && prefs.getLong("monitorAlarmAt", 0).toString() == token
 
-    fun dismiss(id: String?, token: String?) {
-        window?.takeIf { it.id == id && token != null && it.interruption == token }?.let {
-            save(it.copy(dismissed = true))
-            clearNotice()
-            log("Interruption dismissed session=$id")
-        }
-    }
-
-    fun clearNotice() {
-        if (displayed == null) return
-        notifications.cancel(SESSION_NOTICE)
-        displayed = null
-        prefs.edit().remove("sessionNotice").apply()
-    }
-
-    @Suppress("DEPRECATION")
-    private fun builder(channel: String, name: String, importance: Int): Notification.Builder {
-        val b = if (Build.VERSION.SDK_INT >= 26) {
-            val config = NotificationChannel(channel, name, importance).apply {
-                setSound(null, null)
-                enableVibration(false)
-            }
-            notifications.createNotificationChannel(config)
-            Notification.Builder(context, channel)
-        } else Notification.Builder(context)
-        return b.setSmallIcon(R.drawable.ic_stat_airplane).setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(context, 32, Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), PendingIntent.FLAG_IMMUTABLE))
-    }
-
-    fun serviceNotice(): Notification = builder("session_observer", "Active session monitoring", NotificationManager.IMPORTANCE_LOW)
-        .setContentTitle("Scheduled session in progress").setContentText("Watching for airplane-mode interruptions.")
-        .setOngoing(true).build()
-
-    fun actionUnavailable(state: SessionState, setting: Boolean?) = render(state, setting, unavailable = true)
-
-    private fun render(state: SessionState, setting: Boolean?, unavailable: Boolean = false) {
-        val w = window
-        if (w == null || !enabled() || w.dismissed || w.interruption == null && !(w.resumed && (w.periodic || w.autoAttempted))) {
-            clearNotice()
-            return
-        }
-        val time = DateFormat.getTimeFormat(context).format(Date(w.end))
-        val access = prefs.getBoolean("rootAllowed", false) && (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms())
-        val ready = !unavailable && access && setting != null && state.interrupted() &&
-            state.command == null && state.retryCount == 0 && w.interruption != null
-        val title = when {
-            state.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) -> "Airplane mode needs attention"
-            state.pendingOn -> "Resuming automation"
-            w.resumed && w.interruption == null -> "Scheduling resumed"
-            state.overrideReason == OverrideReason.RECOVERY || state.retryCount > 0 -> "Airplane mode needs attention"
-            else -> "Scheduling paused"
-        }
-        val message = when {
-            title.endsWith("attention") -> "Open the app to review recovery."
-            state.pendingOn -> "Turning airplane mode on."
-            w.resumed && w.interruption == null -> "The scheduled session ends at $time."
-            unavailable || !access || setting == null -> "Open the app to check scheduling and resume."
-            !ready -> "Checking airplane mode."
-            w.resumeRequest != null -> {
-                val at = resumeTime()
-                val timing = when {
-                    at != null && at > System.currentTimeMillis() ->
-                        "Auto-resume after ${DateFormat.getTimeFormat(context).format(Date(at))}"
-                    resumeWait() == "android_opportunity" -> "Waiting for an Android-managed opportunity"
-                    resumeWait() == "observation" -> "Waiting for another observation"
-                    else -> "Waiting for a background check"
-                }
-                val condition = if (w.resumeRequest.policy == ResumePolicy.SMART) " when your phone is locked and resting" else ""
-                "$timing$condition."
-            }
-            setting == false && !w.periodic && !w.sampledPeriodically -> "Airplane mode was switched off. Resume turns it on until $time."
-            setting == false -> "Airplane mode was off at the last check. Resume the session until $time."
-            else -> "Resume the scheduled session until $time."
-        }
-        val key = "${w.id}/${w.interruption}/$ready/$title/$message/${w.end}"
-        if (key == displayed) return
-        val newInterruption = w.interruption != null && prefs.getString("lastNoticeInterruption", null) != w.interruption
-        val b = builder(PAUSE_CHANNEL, "Session controls", NotificationManager.IMPORTANCE_HIGH)
-            .setContentTitle(title).setContentText(message).setStyle(Notification.BigTextStyle().bigText(message))
-            .setShowWhen(false).setOnlyAlertOnce(!newInterruption)
-        w.interruption?.let { b.setDeleteIntent(pending(DISMISS, w.id, it)) }
-        if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((w.end - System.currentTimeMillis()).coerceAtLeast(1))
-        if (ready) {
-            val action = Notification.Action.Builder(null, "Resume now", pending(RESUME, w.id, requireNotNull(w.interruption)))
-            if (Build.VERSION.SDK_INT >= 31) action.setAuthenticationRequired(true)
-            b.addAction(action.build())
-        }
-        if (w.resumeRequest != null && w.interruption != null) {
-            b.addAction(Notification.Action.Builder(null, "Stay paused", pending(STAY_PAUSED, w.id, w.interruption)).build())
-        }
-        notifications.cancel(1)
-        notifications.cancel(2)
-        // Updates to the same shade entry use setOnlyAlertOnce. Its channel defaults
-        // to no sound and no vibration, including for the initial acknowledgement.
-        notifications.notify(SESSION_NOTICE, b.build())
-        posts++
-        displayed = key
-        prefs.edit().putString("sessionNotice", key).putString("lastNoticeInterruption", w.interruption).apply()
-        log("Session notification posted title=$title action=$ready")
+    fun dismiss(id: String, token: String): Boolean {
+        val current = window?.takeIf { it.id == id && it.interruption == token } ?: return false
+        save(current.copy(dismissed = true))
+        log("Interruption notification dismissed")
+        return true
     }
 
     companion object {
@@ -763,7 +647,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         const val STAY_PAUSED = "com.airplane.scheduler.STAY_PAUSED"
         const val DISMISS = "com.airplane.scheduler.DISMISS"
         const val SERVICE_NOTICE = 31
-        const val SESSION_NOTICE = 32
+        const val SESSION_NOTICE = ScheduleNotifications.SESSION_ID
         const val PAUSE_CHANNEL = "session_controls"
         private const val KEY = "observationWindow"
     }

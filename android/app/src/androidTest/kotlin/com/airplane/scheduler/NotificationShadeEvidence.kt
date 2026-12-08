@@ -10,7 +10,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import java.io.File
 
 /** Capture Android's compositor only after SystemUI exposes both visible notification labels. */
-internal fun capturePausedShade(ui: UiAutomation, output: File) {
+internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTitle: String,
+    expectedAction: String? = null, collapsed: Boolean = false) {
     fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))
         .bufferedReader().use { it.readText() }
     ui.serviceInfo = ui.serviceInfo.apply {
@@ -35,8 +36,16 @@ internal fun capturePausedShade(ui: UiAutomation, output: File) {
     var lastGesture = 0L
     while (SystemClock.elapsedRealtime() < until) {
         val visible = systemNodes().toList()
-        val title = visible.firstOrNull { matches(it, "Scheduling paused") }
-        if (title != null && visible.any { matches(it, "Resume now") }) {
+        val title = visible.firstOrNull { matches(it, expectedTitle) }
+        if (title != null && (expectedAction == null || visible.any { matches(it, expectedAction) })) {
+            val collapse = if (collapsed) visible.firstOrNull {
+                it.isClickable && it.contentDescription?.startsWith("Collapse", true) == true &&
+                    it.viewIdResourceName?.endsWith("/expand_button") == true
+            } else null
+            if (collapse?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+                SystemClock.sleep(300)
+                continue
+            }
             SystemClock.sleep(400)
             ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("screencap -p")).use { input ->
                 output.outputStream().use { input.copyTo(it) }
@@ -67,6 +76,6 @@ internal fun capturePausedShade(ui: UiAutomation, output: File) {
         }
         SystemClock.sleep(250)
     }
-    error("SystemUI did not expose the paused notification and its action: " +
+    error("SystemUI did not expose $expectedTitle and $expectedAction: " +
         systemNodes().mapNotNull { it.text?.toString() }.take(35).joinToString())
 }

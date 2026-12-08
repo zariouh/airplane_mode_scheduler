@@ -119,6 +119,11 @@ class SchedulerSnapshot {
       restorationFailed = data['restorationFailed'] == true,
       notifications = data['notifications'] == true,
       notificationsAllowed = data['notificationsAllowed'] == true,
+      problemNotifications = data['problemNotifications'] == true,
+      problemNotificationsAllowed =
+          (data['problemNotificationsAllowed'] ??
+              data['notificationsAllowed']) ==
+          true,
       scheduleNotificationsAllowed =
           (data['scheduleNotificationsAllowed'] ??
               data['notificationsAllowed']) ==
@@ -179,6 +184,8 @@ class SchedulerSnapshot {
   final bool restorationFailed;
   final bool notifications;
   final bool notificationsAllowed;
+  final bool problemNotifications;
+  final bool problemNotificationsAllowed;
   final bool scheduleNotificationsAllowed;
   final String switchingCapability;
   final bool sessionControls;

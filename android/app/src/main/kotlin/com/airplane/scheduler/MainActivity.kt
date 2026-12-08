@@ -71,6 +71,9 @@ class MainActivity : FlutterActivity() {
                         open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, null, result,
                             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                     } else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
+                    "notificationSessionSettings" -> openNotificationChannel(NoticeChannel.SESSION, result)
+                    "notificationUpdateSettings" -> openNotificationChannel(NoticeChannel.UPDATES, result)
+                    "notificationProblemSettings" -> openNotificationChannel(NoticeChannel.PROBLEMS, result)
                     "requestNotifications" -> requestNotifications(result)
                     "requestSetupNotifications" -> requestNotifications(result, onceDuringSetup = true)
                     "syncAppearanceBrightness" -> {
@@ -95,6 +98,23 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+    }
+
+    private fun openNotificationChannel(channel: NoticeChannel, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                ScheduleNotifications.ensureChannel(applicationContext, channel)
+                startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, channel.id))
+                result.success(null)
+                return
+            } catch (_: RuntimeException) {
+                open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, null, result,
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                return
+            }
+        }
+        open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
     }
 
     private fun requestNotifications(result: MethodChannel.Result, onceDuringSetup: Boolean = false) {

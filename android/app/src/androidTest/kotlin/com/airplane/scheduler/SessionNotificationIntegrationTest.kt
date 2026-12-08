@@ -63,7 +63,8 @@ class SessionNotificationIntegrationTest {
             val window = JSONObject(prefs.getString("observationWindow", null)!!).put("cutoff", cutoff)
                 .put("at", System.currentTimeMillis() - CONTINUOUS_MS + 40_000L).put("next", cutoff + PERIOD_MS)
             check(prefs.edit().putString("observationWindow", window.toString()).putBoolean("owned", true)
-                .putBoolean("observed", true).putBoolean("rootAllowed", true).putBoolean("sessionControls", true).commit())
+                .putBoolean("observed", true).putBoolean("rootAllowed", true).putBoolean("sessionControls", true)
+                .putString("interruptionPolicy", "smart").commit())
             // Foreground launch supplies a supported service-start opportunity. Return
             // to the launcher before the external OFF, then use only native actions.
             shell("am start -W -n com.airplane.scheduler/.MainActivity")
@@ -85,10 +86,10 @@ class SessionNotificationIntegrationTest {
             instrument.waitForIdleSync()
             assertTrue(monitoringService())
             shell("cmd connectivity airplane-mode disable")
-            waitFor("native Resume action") { notice(SessionMonitor.SESSION_NOTICE)?.actions?.size == 1 }
+            waitFor("native Resume and Stay paused actions") { notice(SessionMonitor.SESSION_NOTICE)?.actions?.size == 2 }
             val paused = requireNotNull(notice(SessionMonitor.SESSION_NOTICE))
-            assertEquals("Scheduling paused", paused.extras.getCharSequence(Notification.EXTRA_TITLE))
-            val action = paused.actions.single()
+            assertEquals("Session paused", paused.extras.getCharSequence(Notification.EXTRA_TITLE))
+            val action = paused.actions.first()
             assertEquals("Resume now", action.title)
             if (Build.VERSION.SDK_INT >= 31) {
                 assertTrue(action.isAuthenticationRequired)
@@ -98,8 +99,14 @@ class SessionNotificationIntegrationTest {
             val alarms = requireNotNull(context.getSystemService(AlarmManager::class.java))
             assertEquals(until, alarms.nextAlarmClock.triggerTime)
             val dir = requireNotNull(context.getExternalFilesDir(null))
-            capturePausedShade(ui, File(dir, "native-session.png"))
+            captureNotificationShade(ui, File(dir, "native-session.png"), "Session paused", "Resume now")
             shell("cmd statusbar collapse")
+            paused.actions.last().actionIntent.send()
+            waitFor("Stay paused acknowledged") {
+                val notice = notice(SessionMonitor.SESSION_NOTICE)
+                notice?.actions?.size == 1 && notice.extras.getCharSequence(Notification.EXTRA_TEXT) ==
+                    "Auto-resume is off for this session."
+            }
             waitFor("cutoff and service cleanup") {
                 JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
                     notice(SessionMonitor.SERVICE_NOTICE) == null && !monitoringService()
@@ -140,7 +147,7 @@ class SessionNotificationIntegrationTest {
             }
             action.actionIntent.send()
             waitFor("native resume") { prefs.getLong("manualUntil", 0) == 0L &&
-                notice(SessionMonitor.SESSION_NOTICE)?.extras?.getCharSequence(Notification.EXTRA_TITLE) == "Scheduling resumed" }
+                notice(SessionMonitor.SESSION_NOTICE)?.extras?.getCharSequence(Notification.EXTRA_TITLE) == "Airplane mode on" }
             val beforeRepeat = prefs.getString("boundedDiagnosticTrace", "")!!.lines().count { "Resume rejected" in it }
             action.actionIntent.send()
             waitFor("stale repeat rejected") {

@@ -80,7 +80,7 @@ class AutomaticResumeIntegrationTest {
             val notice = requireNotNull(context.getSystemService(NotificationManager::class.java))
                 .activeNotifications.first { it.id == SessionMonitor.SESSION_NOTICE }.notification
             assertEquals(listOf("Resume now", "Stay paused"), notice.actions.map { it.title.toString() })
-            assertTrue(notice.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("locked and resting"))
+            assertTrue(notice.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().contains("locked and the screen is off"))
             assertFalse(ResumePolicy.SMART.permitsNow(context))
             shell("locksettings set-disabled false")
             shell("input keyevent KEYCODE_SLEEP")

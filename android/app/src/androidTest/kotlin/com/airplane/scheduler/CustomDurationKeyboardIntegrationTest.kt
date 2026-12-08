@@ -1,6 +1,7 @@
 package com.airplane.scheduler
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -181,6 +182,23 @@ class CustomDurationKeyboardIntegrationTest {
             assertEquals(listOf("0", "30"), closed.map { it.text.toString() })
             val restored = dialogBounds()
             sameCenter(custom, restored)
+            check(prefs.edit().putBoolean("sessionControls", true).commit())
+            val sampleAt = now.toInstant()
+            val end = sampleAt.plusSeconds(3600L)
+            val sample = SchedulePlan(setOf("navigation-fixture"), emptyList(), null, end)
+            ScheduleNotifications(context, prefs) {}.render(SessionState(owned = true, observed = true),
+                ObservationWindow.start("navigation-fixture", sampleAt, SystemClock.elapsedRealtime(), 1, sample),
+                sample, end, sampleAt, true, true, ResumePolicy.MANUAL, fresh = true)
+            val manager = context.getSystemService(NotificationManager::class.java)!!
+            await("notification body action") { manager.activeNotifications.firstOrNull {
+                it.id == ScheduleNotifications.SESSION_ID
+            }?.notification?.contentIntent }.send()
+            ui.waitForIdle(150, 4000)
+            assertFalse(activity.isFinishing || activity.isDestroyed)
+            assertEquals(listOf("0", "30"), await("draft retained after notification tap") {
+                fields().takeIf { it.size == 2 }
+            }.map { it.text.toString() })
+            manager.cancel(ScheduleNotifications.SESSION_ID)
             openIme("reopened Android IME")
             ui.waitForIdle(120, 4000)
             tap(await("Back to presets") { labelled("Back to presets") })
@@ -206,6 +224,7 @@ class CustomDurationKeyboardIntegrationTest {
                     "Focused Minutes bounds with IME: $open\n" +
                     samples.joinToString(prefix = "IME inset frames (uptime ms, px): ", separator = ", ") { "${it.first}:${it.second}" } +
                     "\nBack closed the IME and restored presets. Both duration sequences validated with stable bounds. " +
+                    "A notification tap preserved the custom dialog and entered values. " +
                     "Cancel created no Quick session or schedule exception.\n",
             )
         } finally {

@@ -5,6 +5,7 @@ import '../design/theme.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/notification_preferences.dart';
 
 enum SetupStage {
   pending,
@@ -112,22 +113,29 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _setNotification(
-    SchedulerSnapshot snapshot, {
-    bool? session,
-    bool? results,
-  }) async {
+    SchedulerSnapshot snapshot,
+    NotificationPreference option,
+    bool enabled,
+  ) async {
     final service = ref.read(schedulerServiceProvider);
     final notifier = ref.read(scheduleProvider.notifier);
     final response = await notifier.update('configureNotifications', {
-      'session': session ?? snapshot.sessionControls,
-      'results': results ?? snapshot.notifications,
+      'session': option == NotificationPreference.session
+          ? enabled
+          : snapshot.sessionControls,
+      'results': option == NotificationPreference.updates
+          ? enabled
+          : snapshot.notifications,
+      'problems': option == NotificationPreference.problems
+          ? enabled
+          : snapshot.problemNotifications,
     });
     if (!mounted) return;
     final updated = SchedulerSnapshot(response);
-    final firstChoice = !snapshot.sessionControls && !snapshot.notifications;
-    if (firstChoice &&
-        (session == true || results == true) &&
-        !updated.notificationsAllowed) {
+    final firstChoice = !NotificationPreference.values.any(
+      (choice) => choice.selected(snapshot),
+    );
+    if (firstChoice && enabled && !updated.notificationsAllowed) {
       await service.open('requestSetupNotifications');
       if (mounted) await notifier.refresh(afterExternalChange: true);
     }
@@ -353,121 +361,40 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     ],
   );
 
-  Widget _notifications(SchedulerSnapshot? snapshot) {
-    final session = snapshot?.sessionControls ?? false;
-    final results = snapshot?.notifications ?? false;
-    final blocked = snapshot != null && (session || results)
-        ? _notificationProblem(snapshot)
-        : null;
-    return Panel(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+  Widget _notifications(SchedulerSnapshot? snapshot) => Panel(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final option in NotificationPreference.values) ...[
+          if (option != NotificationPreference.session) const _SetupDivider(),
           _NotificationOption(
-            title: 'Session controls',
-            icon: Icons.pause_circle_outline,
-            description: 'Resume directly from notifications.',
-            value: session,
+            title: option.title,
+            icon: option.icon,
+            description: option.description,
+            value: option.selected(snapshot),
             onChanged: snapshot == null || _busy
                 ? null
-                : (value) => _changeNotification(snapshot, session: value),
+                : (value) => _run(
+                    _Request.notifications,
+                    () => _setNotification(snapshot, option, value),
+                    error:
+                        'Couldn’t update notifications. Check Android notification settings.',
+                  ),
           ),
-          const _SetupDivider(),
-          _NotificationOption(
-            title: 'Schedule notifications',
-            icon: Icons.event_available_outlined,
-            description: 'Get notified of scheduled changes.',
-            value: results,
-            onChanged: snapshot == null || _busy
-                ? null
-                : (value) => _changeNotification(snapshot, results: value),
-          ),
-          if (blocked case (final heading, final description)) ...[
-            const _SetupDivider(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.panel,
-                Space.row,
-                Space.panel,
-                0,
-              ),
-              child: Semantics(
-                liveRegion: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      heading,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: Space.xs),
-                    Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    TextButton(
-                      style: inlineActionStyle,
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              _Request.notifications,
-                              () => ref
-                                  .read(schedulerServiceProvider)
-                                  .open('notificationSettings'),
-                              error: 'Couldn’t open notification settings.',
-                            ),
-                      child: const Text('Open notification settings'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
-      ),
-    );
-  }
-
-  (String, String)? _notificationProblem(SchedulerSnapshot snapshot) {
-    if (!snapshot.notificationsAllowed) {
-      return (
-        'Notifications are blocked',
-        'Allow notifications in Android Settings to use your selections.',
-      );
-    }
-    final sessionBlocked =
-        snapshot.sessionControls && !snapshot.sessionNotificationsAllowed;
-    final resultsBlocked =
-        snapshot.notifications && !snapshot.scheduleNotificationsAllowed;
-    return switch ((sessionBlocked, resultsBlocked)) {
-      (true, true) => (
-        'Notification channels are blocked',
-        'Allow both selected channels in Android Settings.',
-      ),
-      (true, false) => (
-        'Session controls are blocked',
-        'Allow the Session controls channel in Android Settings.',
-      ),
-      (false, true) => (
-        'Schedule notifications are blocked',
-        'Allow the Schedule notifications channel in Android Settings.',
-      ),
-      _ => null,
-    };
-  }
-
-  void _changeNotification(
-    SchedulerSnapshot snapshot, {
-    bool? session,
-    bool? results,
-  }) => _run(
-    _Request.notifications,
-    () => _setNotification(snapshot, session: session, results: results),
-    error:
-        'Couldn’t update notifications. Check Android notification settings.',
+        BlockedNotificationPreferences(
+          snapshot: snapshot,
+          openSettings: _busy
+              ? null
+              : (method) => _run(
+                  _Request.notifications,
+                  () => ref.read(schedulerServiceProvider).open(method),
+                  error: 'Couldn’t open notification settings.',
+                ),
+        ),
+      ],
+    ),
   );
 }
 

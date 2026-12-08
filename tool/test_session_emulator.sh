@@ -95,10 +95,30 @@ temporary_tests() {
         -e class com.airplane.scheduler.TemporarySchedulesIntegrationTest
     read_content_trace >> "$RUNNER_TEMP/temporary-$api.txt"
 }
+notification_tests() {
+    prepare_content_fixture
+    local prefix="Go-Airplane-notification-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-api$api"
+    local recording
+    "$adb" shell screenrecord --size 540x1200 --bit-rate 2000000 --time-limit 100 \
+        /sdcard/notification-presentation.mp4 &
+    recording=$!
+    run_tests "notification-presentation-$api.txt" -e notificationPresentation true \
+        -e class com.airplane.scheduler.NotificationPresentationIntegrationTest
+    "$adb" shell pkill -INT -x screenrecord || true
+    wait "$recording" || true
+    "$adb" pull /sdcard/notification-presentation.mp4 "$output/$prefix.mp4" || true
+    local fixture_files=/sdcard/Android/data/com.airplane.scheduler/files
+    local state
+    for state in active smart recovery finished; do
+        "$adb" pull "$fixture_files/notification-$state.png" "$output/$prefix-$state.png"
+    done
+    "$adb" pull "$fixture_files/notification-presentation.txt" "$output/$prefix.txt"
+}
 if [[ "$api" != 35 ]]; then
     content_tests
     smart_follow_up_tests
     temporary_tests
+    notification_tests
     exit 0
 fi
 prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -114,7 +134,7 @@ run_tests session-tests.txt -e sessionFixture true -e class com.airplane.schedul
 # Independently verify that the screenshot pixels show the action before delivery.
 tesseract "$output/$prefix.png" stdout -l eng --psm 11 > "$RUNNER_TEMP/shade-ocr.txt"
 tr '\n' ' ' < "$RUNNER_TEMP/shade-ocr.txt" | tr -s ' ' > "$RUNNER_TEMP/shade-labels.txt"
-grep -Fiq 'Scheduling paused' "$RUNNER_TEMP/shade-labels.txt"
+grep -Fiq 'Session paused' "$RUNNER_TEMP/shade-labels.txt"
 grep -Fiq 'Resume now' "$RUNNER_TEMP/shade-labels.txt"
 "$adb" pull /sdcard/Android/data/com.airplane.scheduler/files/session-evidence.txt "$output/$prefix.txt"
 cat "$RUNNER_TEMP/android-tests.txt" "$RUNNER_TEMP/session-tests.txt" >> "$output/$prefix.txt"
@@ -140,6 +160,7 @@ smart_follow_up_tests
 cat "$RUNNER_TEMP/hybrid-evidence-$api.txt" >> "$output/$prefix.txt"
 temporary_tests
 cat "$RUNNER_TEMP/temporary-$api.txt" >> "$output/$prefix.txt"
+notification_tests
 # Record the keyboard regression after the scheduler scenarios. Give the dialog
 # fixture fresh preferences and the stock keyboard on the warmed-up emulator.
 "$adb" shell pm clear com.airplane.scheduler

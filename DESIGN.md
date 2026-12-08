@@ -36,3 +36,34 @@ The airplane-mode card in Settings shows the observed setting and the manual con
 An explicit in-app switch can pause automatic scheduling. Android reporting an unexpected OFF during a schedule can also pause it, and the app cannot establish who made that change. A pause lasts to the boundary of the combined window, including any overlapping schedules. Outside a window the boundary is the next scheduled start. Expiry restores normal scheduling rules. Choosing Resume automation during an active window can switch airplane mode on if the phone reads OFF and the scheduler can register a safe end. If an automatic session still needs a scheduled switch-off, pausing can suppress the switch-on while leaving that protection in place. Airplane mode enabled independently remains under the user’s control.
 
 Quick Sleep lives in Quick tools. Adding the preset or enabling an existing disabled preset previews the time range, recurrence and possible immediate effect. Opening an already enabled preset goes straight to its saved schedule. Single-line actions center their label and icons inside the 48 dp touch target.
+
+## Android notifications
+
+### Baseline audit
+
+| Entry before 1.13 | Source and delivery | Lifecycle and gaps |
+| --- | --- | --- |
+| Active session monitoring | The Standard observer’s foreground service posted an ongoing low-importance, silent entry on `session_observer`. Android controlled lock-screen placement. | Required while the service runs. It could overlap with a separate resumed notice. The body tap cleared the app task. |
+| Session controls | The observation window supplied pause, resume-in-progress, resumed, and recovery text on `session_controls`. The channel defaulted to high importance with sound and vibration disabled. An initial interruption could alert under the channel’s settings. | A single entry had Resume now and Stay paused actions when eligible, plus durable interruption dismissal. It expired at the observation deadline. Interruption metadata could briefly override confirmed ON during command settlement. Recovery warnings could disappear with the window. |
+| Switch results | Command outcomes posted a separate entry on `airplane_execution`, default importance. Android and the channel controlled alerts. The same preference covered routine results and failures. | A dismissible result could remain after state changed. Generic OFF copy did not distinguish scheduled completion from other commands and suggested connectivity recovery. |
+
+### Presentation and channels
+
+The scheduler commits command, pause, and restoration state first. `NotificationState.kt` projects that state into a typed current-session or problem state. `ScheduleNotifications.kt` formats and delivers Android templates. The foreground service still has its required low-priority entry and its own bounded lifetime.
+
+- **Session controls** uses `session_controls`. One card presents confirmed active scheduling, Resume in progress, or the current pause. `Airplane mode on` includes a protected effective OFF time. A successful ON in settlement takes precedence over the prior pause. A pause may show the earliest possible automatic resume, a pending request, or the result of Stay paused. A past reading is described as a last check. Manual handover ends the active scheduling card.
+- **Start and end updates** uses `airplane_execution`. Start is a quiet receipt when a session card does not already communicate it. An ended session can say `Airplane mode off` and `Session finished.` after the effective window and any restoration obligation have cleared and the setting reads OFF. Receipts expire after two hours, or at the session end for a start receipt. API 24–25 remove expired receipts on the next scheduler event. Receipts never change the schedule.
+- **Problems needing attention** uses `schedule_problems`. It is an independent, explicit opt-in for new and upgraded installations. Existing selections and channels retain their prior configuration. An upgraded channel can keep its earlier Android label. Setup and Settings link to the selected channel when only that channel is blocked and to app notifications when Android blocks all notifications.
+- **Session monitoring** uses `session_observer` for the existing foreground service. It stays silent and subordinate to the session card. Android's foreground-service visibility rules still apply.
+
+### Attention, privacy, and actions
+
+Use one short sentence in the collapsed template. Expanded text can explain a meaningful action or timing limit. Use device-local 12- or 24-hour time and an absolute date beyond the current local day. The earliest Resume time is an eligibility limit. Android controls actual delivery. The shade uses system typography, sizing, and contrast. The small icon identifies Go Airplane. Its shape carries no airplane-mode state.
+
+Routine presentations and updates are silent by default. On API 30 and later, a routine receipt follows a sound explicitly configured for its channel. The first interruption and a new opted-in problem can alert according to their channels. Recovery retries keep the same problem entry and are quiet. Channels are created only when absent. The app never bypasses Do Not Disturb. Private templates and a minimal public version leave lock-screen disclosure to Android settings.
+
+Resume now and Stay paused carry immutable session, interruption, and displayed-deadline identities through the private receiver. The scheduler revalidates the action and Resume now requires secure-keyguard authentication where applicable. Swipe dismissal affects only the presentation. Body taps reopen the app task without clearing it. Restoration actions open Android’s airplane-mode settings directly, with wireless or general settings as fallbacks.
+
+A restoration problem keeps its own identity across retries and observation expiry. Dismissal lasts for that incident. A newly recurring problem can alert after the prior incident resolves. An ON assertion needs a reliable setting reading. A pending or unverified OFF is described independently of network connectivity. Resolution follows durable ownership and command state. Notification failures are logged and handled outside switching, alarm, and restoration code.
+
+Android template, privacy, and navigation conventions follow the platform guidance. [Notification design](https://developer.android.com/design/ui/mobile/guides/home-screen/notifications) · [Channels](https://developer.android.com/develop/ui/views/notifications/channels) · [Notification navigation](https://developer.android.com/develop/ui/views/notifications/navigation)

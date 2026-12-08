@@ -184,7 +184,7 @@ void main() {
     await reveal(tester, header);
     final more = find.text('More settings');
     final notifications = find.ancestor(
-      of: find.text('Schedule notifications').first,
+      of: find.text('Start and end updates').first,
       matching: find.byType(Panel),
     );
     expect(

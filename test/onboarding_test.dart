@@ -87,6 +87,7 @@ class SetupService extends SchedulerService {
         ...data,
         'sessionControls': args?['session'],
         'notifications': args?['results'],
+        'problemNotifications': args?['problems'],
       };
     }
     return data;
@@ -195,11 +196,12 @@ void main() {
       'Notifications',
       'Optional',
       'Session controls',
-      'Schedule notifications',
+      'Start and end updates',
+      'Problems needing attention',
     ]) {
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsNWidgets(3));
     for (final obsolete in [
       'Set up scheduling',
       'Allow root access',
@@ -350,7 +352,7 @@ void main() {
       expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
       final session = inside(option('Session controls'), find.byType(Switch));
       final results = inside(
-        option('Schedule notifications'),
+        option('Start and end updates'),
         find.byType(Switch),
       );
       expect(tester.widget<Switch>(session).value, isTrue);
@@ -368,7 +370,7 @@ void main() {
       expect(find.text('Go Airplane'), findsOneWidget);
       await image(tester, key, 'welcome-reopened-ready');
 
-      await tap(tester, 'Schedule notifications');
+      await tap(tester, 'Start and end updates');
       expect(tester.widget<Switch>(session).value, isTrue);
       expect(tester.widget<Switch>(results).value, isTrue);
       await tap(tester, 'Open schedules');
@@ -392,7 +394,7 @@ void main() {
       expect(tester.widget<Switch>(results).value, isTrue);
       expect(service.mutations, [
         {'stage': 'skipped'},
-        {'session': true, 'results': true},
+        {'session': true, 'results': true, 'problems': false},
       ]);
     },
   );
@@ -491,7 +493,7 @@ void main() {
     expectAccess(alarms, Icons.alarm_outlined, Icons.chevron_right);
     expect(navigation('Explore the app').hitTestable(), findsOneWidget);
     expect(option('Session controls').hitTestable(), findsOneWidget);
-    expect(option('Schedule notifications').hitTestable(), findsOneWidget);
+    expect(option('Start and end updates').hitTestable(), findsOneWidget);
     expect(find.text('Open notification settings'), findsNothing);
     await image(tester, key, 'initial');
     final initialIcon = tester.getCenter(
@@ -667,19 +669,23 @@ void main() {
       final key = await show(tester, service, SetupStage.pending);
       expectSinglePage();
       final session = option('Session controls');
-      final results = option('Schedule notifications');
+      final results = option('Start and end updates');
       final sessionSwitch = inside(session, find.byType(Switch));
       final resultsSwitch = inside(results, find.byType(Switch));
       expect(tester.widget<Switch>(sessionSwitch).value, isFalse);
       expect(tester.widget<Switch>(resultsSwitch).value, isFalse);
       await tester.tapAt(tester.getCenter(sessionSwitch));
       await tester.pumpAndSettle();
-      expect(service.mutations.single, {'session': true, 'results': false});
+      expect(service.mutations.single, {
+        'session': true,
+        'results': false,
+        'problems': false,
+      });
       expect(tester.widget<Switch>(sessionSwitch).value, isTrue);
-      await tap(tester, 'Get notified of scheduled changes.');
+      await tap(tester, 'Get notified when a session starts or finishes.');
       expect(service.mutations, [
-        {'session': true, 'results': false},
-        {'session': true, 'results': true},
+        {'session': true, 'results': false, 'problems': false},
+        {'session': true, 'results': true, 'problems': false},
       ]);
       expect(tester.widget<Switch>(resultsSwitch).value, isTrue);
       expect(service.openings, isEmpty);
@@ -712,7 +718,7 @@ void main() {
     await tap(tester, 'Session controls');
     expect(service.openings, ['requestSetupNotifications']);
     expect(find.text('Notifications are blocked'), findsOneWidget);
-    await tap(tester, 'Schedule notifications');
+    await tap(tester, 'Start and end updates');
     expect(service.openings, ['requestSetupNotifications']);
     await image(tester, key, 'notifications-denied');
     await tap(tester, 'Open notification settings');
@@ -721,7 +727,7 @@ void main() {
       'notificationSettings',
     ]);
     await tap(tester, 'Session controls');
-    await tap(tester, 'Schedule notifications');
+    await tap(tester, 'Start and end updates');
     expect(find.text('Open notification settings'), findsNothing);
     await tap(tester, 'Open schedules');
     expect(service.mutations.last, {'stage': 'complete'});
@@ -740,12 +746,32 @@ void main() {
       },
     );
     final key = await show(tester, service, SetupStage.parse('notifications'));
-    expect(find.text('Session controls are blocked'), findsOneWidget);
-    expect(find.text('Schedule notifications are blocked'), findsNothing);
+    expect(find.text('Session controls · Blocked by Android'), findsOneWidget);
+    expect(
+      find.text('Start and end updates · Blocked by Android'),
+      findsNothing,
+    );
     expect(find.text('Notifications are blocked'), findsNothing);
     expect(tester.widget<Switch>(find.byType(Switch).first).value, true);
-    expect(tester.widget<Switch>(find.byType(Switch).last).value, true);
+    expect(
+      tester
+          .widget<Switch>(
+            inside(option('Start and end updates'), find.byType(Switch)),
+          )
+          .value,
+      true,
+    );
+    expect(
+      tester
+          .widget<Switch>(
+            inside(option('Problems needing attention'), find.byType(Switch)),
+          )
+          .value,
+      false,
+    );
     expect(service.openings, isEmpty);
+    await tap(tester, 'Open notification settings');
+    expect(service.openings, ['notificationSessionSettings']);
     await image(tester, key, 'session-channel-blocked');
     service.update({'sessionNotificationsAllowed': true});
     await tester.pumpAndSettle();
@@ -770,7 +796,8 @@ void main() {
       expect(
         tester.getSemantics(session),
         matchesSemantics(
-          label: 'Session controls\nResume directly from notifications.',
+          label:
+              'Session controls\nView and control a session from notifications.',
           hasTapAction: true,
           hasFocusAction: true,
           hasToggledState: true,
@@ -783,10 +810,44 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
-      expect(service.mutations.single, {'session': true, 'results': false});
+      expect(service.mutations.single, {
+        'session': true,
+        'results': false,
+        'problems': false,
+      });
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('problems are opt-in and use their own blocked channel link', (
+    tester,
+  ) async {
+    final service = SetupService(
+      data: {
+        'notificationsAllowed': true,
+        'problemNotificationsAllowed': false,
+      },
+    );
+    await show(tester, service, SetupStage.pending);
+    final problems = option('Problems needing attention');
+    expect(
+      tester.widget<Switch>(inside(problems, find.byType(Switch))).value,
+      isFalse,
+    );
+    expect(find.text('Open notification settings'), findsNothing);
+    await tap(tester, 'Problems needing attention');
+    expect(service.mutations.single, {
+      'session': false,
+      'results': false,
+      'problems': true,
+    });
+    expect(
+      find.text('Problems needing attention · Blocked by Android'),
+      findsOneWidget,
+    );
+    await tap(tester, 'Open notification settings');
+    expect(service.openings, ['notificationProblemSettings']);
   });
 
   testWidgets('reduced motion uses static progress while access is pending', (
@@ -823,7 +884,7 @@ void main() {
           (root, find.byIcon(Icons.chevron_right)),
           (alarms, find.byIcon(Icons.check)),
           (option('Session controls'), find.byType(Switch)),
-          (option('Schedule notifications'), find.byType(Switch)),
+          (option('Start and end updates'), find.byType(Switch)),
         ]) {
           expectCentered(tester, row, inside(row, trailing));
         }
@@ -862,15 +923,18 @@ void main() {
         await tester.scrollUntilVisible(navigation('Explore the app'), 160);
         await tester.pumpAndSettle();
         expect(navigation('Explore the app').hitTestable(), findsOneWidget);
-        final title = tester.renderObject<RenderParagraph>(
-          find.text('Schedule notifications'),
-        );
-        expect(
-          title.getBoxesForSelection(
-            const TextSelection(baseOffset: 9, extentOffset: 22),
-          ),
-          hasLength(1),
-        );
+        for (final label in [
+          'Start and end updates',
+          'Problems needing attention',
+        ]) {
+          final title = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(title.didExceedMaxLines, isFalse);
+          final lines = title.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: label.length),
+          );
+          expect(lines, isNotEmpty);
+          expect(lines.last.bottom, lessThanOrEqualTo(title.size.height + 1));
+        }
         expect(tester.takeException(), isNull);
         expect(service.methods, ['snapshot']);
         expect(service.openings, isEmpty);
