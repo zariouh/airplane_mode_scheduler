@@ -58,22 +58,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final snapshot = ref.watch(scheduleProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(['Schedules', 'History', 'Settings'][_tab]),
-        actions: [
-          if (_tab == 0)
-            IconButton(
-              tooltip: 'Add schedule',
-              onPressed: _busy || !snapshot.hasValue ? null : () => _edit(),
-              style: IconButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                foregroundColor: Theme.of(context).colorScheme.primary,
-              ),
-              icon: const Icon(Icons.add),
+      appBar: _tab == 2
+          ? null
+          : AppBar(
+              title: Text(_tab == 0 ? 'Schedules' : 'History'),
+              actions: [
+                if (_tab == 0)
+                  IconButton(
+                    tooltip: 'Add schedule',
+                    onPressed: _busy || !snapshot.hasValue
+                        ? null
+                        : () => _edit(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                    ),
+                    icon: const Icon(Icons.add),
+                  ),
+                const SizedBox(width: Space.sm),
+              ],
             ),
-          const SizedBox(width: Space.sm),
-        ],
-      ),
       body: switch (_tab) {
         1 => const HistoryScreen(),
         2 => const SettingsScreen(),

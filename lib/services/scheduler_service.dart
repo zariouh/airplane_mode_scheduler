@@ -15,14 +15,17 @@ enum AirplaneControlAccess {
 }
 
 enum InterruptionPolicy {
-  manual('Manual resume', 'Stay paused until you resume or the session ends.'),
+  manual(
+    'Manually',
+    'Turn airplane mode back on yourself, or leave the session paused until it ends.',
+  ),
   timed(
-    'Timed resume',
-    'Resume after the delay, even while the phone is in use.',
+    'After a delay',
+    'Automatically turn airplane mode back on after the wait, even while you’re using your phone.',
   ),
   smart(
-    'Smart resume',
-    'Resume after the delay when the lock screen is engaged and the phone is noninteractive.',
+    'When locked',
+    'Automatically turn airplane mode back on after the wait, only when your phone is locked and the screen is off.',
   );
 
   const InterruptionPolicy(this.label, this.description);
@@ -37,13 +40,12 @@ enum InterruptionDetection {
   standard(
     'standard',
     'Standard',
-    'Uses the existing background monitoring system.',
+    'Watches for changes for up to 90 minutes, then checks about every two hours.',
   ),
   androidManaged(
     'android_managed',
     'Android-managed · Experimental',
-    'Lets Android detect airplane-mode changes without a dedicated monitoring '
-        'service. Detection may be delayed while the phone rests.',
+    'Lets Android report changes without continuous monitoring. Detection may be delayed.',
   );
 
   const InterruptionDetection(this.wire, this.label, this.description);
@@ -59,12 +61,12 @@ enum SmartResumeFollowUp {
   standard(
     'standard',
     'Standard',
-    'Uses up to two additional background alarms.',
+    'Up to two more scheduled checks, after 15 and then 30 minutes.',
   ),
   androidManaged(
     'android_managed',
     'Android-managed · Experimental',
-    'Lets Android find a later opportunity after the first check. It may take longer than Standard.',
+    'Looks for another opportunity when your phone rests. It may take longer.',
   );
 
   const SmartResumeFollowUp(this.wire, this.label, this.description);
@@ -201,6 +203,10 @@ class SchedulerSnapshot {
   final SmartResumeFollowUp? smartResumeFollowUpEffective;
   final bool smartResumeFollowUpFallback;
   final InterruptionPolicy? autoResumePolicy;
+
+  // The request is separate from an automatic ON command already in progress.
+  bool get hasAutomaticResumeRequest => autoResumePolicy != null;
+
   final DateTime? autoResumeAt;
   final String? autoResumeWait;
   final bool autoResumePending;

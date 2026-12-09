@@ -4,7 +4,7 @@ Settings → Appearance stores the palette and brightness together in the Androi
 
 ## Typography and layout
 
-We rendered Manrope and Inter on the same screens at the same sizes and weights. On the 390 dp overnight schedule, Manrope kept the end time and its AM marker together where Inter needed a second line. Manrope’s open shapes also kept the smaller permission labels legible beside large times. The APK includes the variable Manrope font and its SIL Open Font License. Settings → Advanced → Open-source licenses includes the license.
+We rendered Manrope and Inter on the same screens at the same sizes and weights. On the 390 dp overnight schedule, Manrope kept the end time and its AM marker together where Inter needed a second line. Manrope’s open shapes also kept the smaller permission labels legible beside large times. The APK includes the variable Manrope font and its SIL Open Font License. Settings → Help & about → Open-source licenses includes the license.
 
 | Role | Base size in sp | Weight |
 | --- | ---: | ---: |
@@ -37,6 +37,16 @@ An explicit in-app switch can pause automatic scheduling. Android reporting an u
 
 Quick Sleep lives in Quick tools. Adding the preset or enabling an existing disabled preset previews the time range, recurrence and possible immediate effect. Opening an already enabled preset goes straight to its saved schedule. Single-line actions center their label and icons inside the 48 dp touch target.
 
+## Pre-release Settings
+
+The Settings tab identifies the page. The first card shows **Airplane mode now** as a live phone control. Below it are **Automatic resume**, **Notifications**, **Appearance**, **Permissions**, and **Help & about**, in that order. Use expandable groups for details. Keep missing or unverified permissions visible and show **Satisfied** only when Android alarm access and switching capability are both verified. The version in **Help & about** comes from the installed Android package.
+
+**Automatic resume** presents **Manually**, **After a delay**, and **When locked**, backed by the existing native policies. Show the minimum wait only for automatic choices. Request consent when enabling an automatic behavior. Warn when a changed policy or delay would cancel a current waiting request. A switching command already in progress is a separate scheduler state. The pause remains available for manual resume, and the original ending time stays in effect. **Advanced options** contains **Detecting changes** and, for **When locked**, **Checking again**. Keep the user's selection visible when Standard is temporarily in use. Switching to Standard can take effect on the current request. A Standard check already completed can defer Android-managed follow-up to the next pause.
+
+The shared notification copy uses **Session controls**, **Start and end updates**, and **Problem alerts**. A blocked selection links to the most specific Android settings available. Use **Settings → Help & about → Copy diagnostic report** for the full native report. **Check airplane mode status** reads the current setting and verifies access without switching it.
+
+Run `flutter test tool/settings_refinement_qa_test.dart` to render the real Flutter screens in all six appearances at normal size and at 320 dp with 165% text. The Android snapshots in these renders are fixtures.
+
 ## Android notifications
 
 ### Baseline audit
@@ -53,7 +63,7 @@ The scheduler commits command, pause, and restoration state first. `Notification
 
 - **Session controls** uses `session_controls`. One card presents confirmed active scheduling, Resume in progress, or the current pause. `Airplane mode on` includes a protected effective OFF time. A successful ON in settlement takes precedence over the prior pause. A pause may show the earliest possible automatic resume, a pending request, or the result of Stay paused. A past reading is described as a last check. Manual handover ends the active scheduling card.
 - **Start and end updates** uses `airplane_execution`. Start is a quiet receipt when a session card does not already communicate it. An ended session can say `Airplane mode off` and `Session finished.` after the effective window and any restoration obligation have cleared and the setting reads OFF. Receipts expire after two hours, or at the session end for a start receipt. API 24–25 remove expired receipts on the next scheduler event. Receipts never change the schedule.
-- **Problems needing attention** uses `schedule_problems`. It is an independent, explicit opt-in for new and upgraded installations. Existing selections and channels retain their prior configuration. An upgraded channel can keep its earlier Android label. Setup and Settings link to the selected channel when only that channel is blocked and to app notifications when Android blocks all notifications.
+- **Problem alerts** uses `schedule_problems`. It is an independent, explicit opt-in for new and upgraded installations. Existing selections and channels retain their prior configuration. An upgraded channel can keep its earlier Android label. Setup and Settings link to the selected channel when only that channel is blocked and to app notifications when Android blocks all notifications.
 - **Session monitoring** uses `session_observer` for the existing foreground service. It stays silent and subordinate to the session card. Android's foreground-service visibility rules still apply.
 
 ### Attention, privacy, and actions

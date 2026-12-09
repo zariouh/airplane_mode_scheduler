@@ -6,20 +6,20 @@ import 'product_layout.dart';
 enum NotificationPreference {
   session(
     'Session controls',
-    'View and control a session from notifications.',
+    'Manage the current session without opening the app.',
     Icons.pause_circle_outline,
     'sessionControls',
     'notificationSessionSettings',
   ),
   updates(
     'Start and end updates',
-    'Get notified when a session starts or finishes.',
+    null,
     Icons.event_available_outlined,
     'notifications',
     'notificationUpdateSettings',
   ),
   problems(
-    'Problems needing attention',
+    'Problem alerts',
     'Get notified when scheduling needs your attention.',
     Icons.info_outline,
     'problemNotifications',
@@ -34,7 +34,7 @@ enum NotificationPreference {
     this.settings,
   );
   final String title;
-  final String description;
+  final String? description;
   final IconData icon;
   final String method;
   final String settings;
@@ -71,12 +71,7 @@ class BlockedNotificationPreferences extends StatelessWidget {
     );
     if (selected.isEmpty) return const SizedBox.shrink();
     if (!current.notificationsAllowed) {
-      return _guidance(
-        context,
-        'Notifications are blocked',
-        'Allow notifications in Android Settings to use your selections.',
-        'notificationSettings',
-      );
+      return _guidance(context, 'notificationSettings');
     }
     final blocked = selected.where((option) => !option.allowed(current));
     if (blocked.isEmpty) return const SizedBox.shrink();
@@ -84,56 +79,55 @@ class BlockedNotificationPreferences extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final option in blocked)
-          _guidance(
-            context,
-            '${option.title} · Blocked by Android',
-            'Allow this channel in Android Settings.',
-            option.settings,
-          ),
+          _guidance(context, option.settings, category: option.title),
       ],
     );
   }
 
-  Widget _guidance(
-    BuildContext context,
-    String title,
-    String message,
-    String settings,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Divider(indent: Space.panel, endIndent: Space.panel),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(
-          Space.panel,
-          Space.row,
-          Space.panel,
-          0,
-        ),
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: Space.xs),
-              Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+  Widget _guidance(BuildContext context, String settings, {String? category}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(indent: Space.panel, endIndent: Space.panel),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Space.panel,
+              Space.row,
+              Space.panel,
+              0,
+            ),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (category != null)
+                    Text(
+                      category,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  Text(
+                    'Blocked in Android settings',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: Space.xs),
+                  Text(
+                    'Allow these notifications to receive them.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  TextButton(
+                    style: inlineActionStyle,
+                    onPressed: openSettings == null
+                        ? null
+                        : () => openSettings!(settings),
+                    child: const Text('Open notification settings'),
+                  ),
+                ],
               ),
-              TextButton(
-                style: inlineActionStyle,
-                onPressed: openSettings == null
-                    ? null
-                    : () => openSettings!(settings),
-                child: const Text('Open notification settings'),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    ],
-  );
+        ],
+      );
 }

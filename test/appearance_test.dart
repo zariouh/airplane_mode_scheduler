@@ -258,6 +258,8 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       final calls = List.of(service.requests);
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Midnight Blue').hitTestable(),
         140,
@@ -306,7 +308,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     for (final (title, action) in [
-      ('Airplane mode', 'Keep airplane mode on'),
+      ('Airplane mode now', 'Keep on after session ends'),
       ('Root access', 'Allow root access'),
     ]) {
       await tester.scrollUntilVisible(find.text(action).hitTestable(), 100);

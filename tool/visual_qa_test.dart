@@ -372,11 +372,11 @@ void main() {
         }
         if (name == 'settings-advanced') {
           await tester.scrollUntilVisible(
-            find.text('Advanced').hitTestable(),
+            find.text('Help & about').hitTestable(),
             160,
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Advanced'));
+          await tester.tap(find.text('Help & about'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Copy diagnostic report'));
           await tester.pumpAndSettle();
