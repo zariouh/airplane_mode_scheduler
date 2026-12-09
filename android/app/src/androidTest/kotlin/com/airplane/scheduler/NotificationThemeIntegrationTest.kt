@@ -186,6 +186,15 @@ class NotificationThemeIntegrationTest {
                     reports += "API ${Build.VERSION.SDK_INT} $variant systemDark=$systemDark clock=$clock"
                     if (probe) break
                 }
+                if (!probe) {
+                    configureAppearance("blue/system")
+                    val mode = if (systemDark) "dark" else "light"
+                    publish(paletteRenderer, state = active, window = pausedWindow.copy(id = "system-$mode"))
+                    val color = context.getColor(if (systemDark) R.color.notice_blue_dark_accent else R.color.notice_blue_light_accent)
+                    expectStyle("Airplane mode on", color, Notification.DecoratedCustomViewStyle::class.java)
+                    capture("system-$mode-collapsed", "Airplane mode on", collapsed = true)
+                    capture("system-$mode-expanded", "Airplane mode on", expanded = true)
+                }
             }
 
             if (!probe) {
@@ -296,6 +305,11 @@ class NotificationThemeIntegrationTest {
                 assertEquals(afterReceiptDismissed, reports.count { it.startsWith("Notification posted") })
                 assertNull(notice(ScheduleNotifications.UPDATE_ID))
 
+                val rendererAppearance = NotificationAppearance(context, reports::add)
+                val landscape = Configuration(context.resources.configuration).apply {
+                    orientation = Configuration.ORIENTATION_LANDSCAPE
+                }
+                assertFalse(rendererAppearance.supportsClockContent(landscape))
                 shell("wm size 720x1600")
                 shell("wm density 360")
                 shell("settings put system font_scale 1.65")

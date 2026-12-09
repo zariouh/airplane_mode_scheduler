@@ -12,8 +12,10 @@ import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.RemoteViews
-import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.flutter.plugins.sharedpreferences.sharedPreferencesDataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -84,7 +86,7 @@ internal class NotificationAppearance(
         builder.setContentText(body.value)
             .setStyle(NotificationCompat.BigTextStyle().bigText(expanded.value))
         if (selected == null || problem || (body.clock == null && expanded.clock == null) ||
-            !supportsClockContent(Build.VERSION.SDK_INT, context.resources.configuration)) return
+            !supportsClockContent(context.resources.configuration)) return
 
         runCatching {
             val compact = clockContent(R.layout.notice_clock_compact, title, body, selected.palette)
@@ -95,6 +97,7 @@ internal class NotificationAppearance(
         }.onFailure { log("Notification clock layout unavailable type=${it.javaClass.simpleName}") }
     }
 
+    @RequiresApi(Build.VERSION_CODES.S)
     private fun clockContent(layout: Int, title: String, body: NoticeText, palette: NoticePalette): RemoteViews =
         RemoteViews(context.packageName, layout).apply {
             val titleId = if (layout == R.layout.notice_clock_expanded) R.id.notice_clock_expanded_title else R.id.notice_clock_title
@@ -110,8 +113,9 @@ internal class NotificationAppearance(
             }
         }
 
-    internal fun supportsClockContent(sdk: Int, configuration: Configuration) =
-        sdk >= Build.VERSION_CODES.S && configuration.screenWidthDp >= 360 &&
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
+    internal fun supportsClockContent(configuration: Configuration) =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && configuration.screenWidthDp >= 360 &&
             configuration.orientation == Configuration.ORIENTATION_PORTRAIT && configuration.fontScale <= 1.2f
 
     private fun systemDark(): Boolean = when (context.getSystemService(UiModeManager::class.java)?.nightMode) {
