@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:flutter/services.dart'; // NEW: for MethodChannel
-import '../providers/permission_provider.dart';
-import '../services/airplane_mode_service.dart';
+
+import '../design/theme.dart';
+import '../providers/schedule_provider.dart';
+import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
-import '../utils/logger.dart';
+import '../widgets/product_layout.dart';
+import '../widgets/notification_preferences.dart';
+import '../widgets/system_airplane_settings.dart';
+import '../widgets/appearance_panel.dart';
+
+const _actionPadding = EdgeInsets.symmetric(
+  horizontal: Space.panel,
+  vertical: Space.row,
+);
+// Full-width ink is clipped by the enclosing panel at its outer corners.
+const _groupDivider = Divider(
+  height: 1,
+  indent: Space.panel,
+  endIndent: Space.panel,
+);
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -16,352 +30,559 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _appVersion = '';
-  bool _isAirplaneModeOn = false;
+  bool _busy = false;
 
-  static const platformRoot = MethodChannel('com.airplane.scheduler/root'); // NEW channel
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAppInfo();
-    _checkAirplaneModeStatus();
-  }
-
-  Future<void> _loadAppInfo() async {
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      setState(() {
-        _appVersion = '${packageInfo.version}+${packageInfo.buildNumber}';
-      });
-    } catch (e) {
-      AppLogger.e('Error loading app info', e);
+      await action();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t complete this action. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _checkAirplaneModeStatus() async {
-    final status = await AirplaneModeService.isAirplaneModeOn();
-    setState(() {
-      _isAirplaneModeOn = status;
-    });
-  }
+  Future<void> _open(String method) =>
+      _run(() => ref.read(schedulerServiceProvider).open(method));
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final permissionStatus = ref.watch(permissionProvider);
+  Future<void> _openSystemSettings() =>
+      openSystemAirplaneSettings(context, ref.read(schedulerServiceProvider));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
-      body: ListView(
-        children: [
-          // Airplane Mode Status Card
-          Padding(
-            padding: const EdgeInsets.all(AppConstants.spacingMd),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppConstants.spacingMd),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: _isAirplaneModeOn
-                                ? colorScheme.primaryContainer
-                                : colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(
-                              AppConstants.borderRadiusMd,
-                            ),
-                          ),
-                          child: Icon(
-                            _isAirplaneModeOn
-                                ? LucideIcons.plane
-                                : LucideIcons.wifi,
-                            color: _isAirplaneModeOn
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: AppConstants.spacingMd),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Airplane Mode',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                _isAirplaneModeOn ? 'Currently ON' : 'Currently OFF',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _isAirplaneModeOn,
-                          onChanged: (value) => _toggleAirplaneMode(value),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+  Future<void> _copyDiagnostics() => _run(() async {
+    final result = await ref
+        .read(schedulerServiceProvider)
+        .call('diagnosticReport');
+    await Clipboard.setData(ClipboardData(text: result['report'] as String));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Diagnostic report copied.')),
+      );
+    }
+  });
+
+  Future<void> _confirmHandover() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Keep airplane mode on?'),
+        content: const Text(
+          'Airplane mode will stay on after this schedule ends. You can turn it off yourself at any time.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
-
-          // Permissions Section
-          _buildSectionHeader(context, 'Permissions'),
-          ListTile(
-            leading: Icon(
-              LucideIcons.alarmClock,
-              color: permissionStatus.hasExactAlarmPermission
-                  ? colorScheme.primary
-                  : colorScheme.error,
-            ),
-            title: const Text('Exact Alarm'),
-            subtitle: Text(
-              permissionStatus.hasExactAlarmPermission ? 'Granted' : 'Required',
-            ),
-            trailing: permissionStatus.hasExactAlarmPermission
-                ? const Icon(LucideIcons.checkCircle, color: Colors.green)
-                : const Icon(LucideIcons.alertCircle, color: Colors.orange),
-            onTap: () => _requestExactAlarmPermission(),
-          ),
-          ListTile(
-            leading: Icon(
-              LucideIcons.batteryCharging,
-              color: permissionStatus.hasBatteryOptimizationExemption
-                  ? colorScheme.primary
-                  : colorScheme.error,
-            ),
-            title: const Text('Battery Optimization'),
-            subtitle: Text(
-              permissionStatus.hasBatteryOptimizationExemption
-                  ? 'Exempted'
-                  : 'Required for background execution',
-            ),
-            trailing: permissionStatus.hasBatteryOptimizationExemption
-                ? const Icon(LucideIcons.checkCircle, color: Colors.green)
-                : const Icon(LucideIcons.alertCircle, color: Colors.orange),
-            onTap: () => _requestBatteryOptimization(),
-          ),          
-
-          const Divider(),
-
-          // Actions Section
-          _buildSectionHeader(context, 'Actions'),
-          ListTile(
-            leading: const Icon(LucideIcons.refreshCw),
-            title: const Text('Refresh Permissions'),
-            subtitle: const Text('Check permission status again'),
-            onTap: () => _refreshPermissions(),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.settings2),
-            title: const Text('Open System Settings'),
-            subtitle: const Text('Open app settings in Android'),
-            onTap: () => AirplaneModeService.openAirplaneModeSettings(),
-          ),
-
-          const Divider(),
-
-          // NEW: Grant Root Access button
-          ListTile(
-            leading: const Icon(LucideIcons.shield, color: Colors.green),
-            title: const Text('Grant Root Access'),
-            subtitle: const Text('Required for automatic airplane mode toggle (one-time Magisk popup)'),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () async {
-              try {
-                await platformRoot.invokeMethod('forceRootRequest');
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Root request triggered — check Magisk popup on your phone'),
-                    duration: Duration(seconds: 4),
-                  ),
-                );
-              } catch (e) {
-                AppLogger.e('Failed to trigger root request', e);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error triggering root: $e'),
-                    backgroundColor: Colors.orange,
-                  ),
-                );
-              }
-            },
-          ),
-
-          // Test Toggle Button
-          ListTile(
-            leading: const Icon(LucideIcons.plane, color: Colors.blue),
-            title: const Text('Test Airplane Mode Toggle'),
-            subtitle: const Text('ON → wait 5 seconds → OFF (diagnostic test)'),
-            trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () async {
-              try {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Turning Airplane Mode ON...')),
-                );
-
-                final successOn = await AirplaneModeService.toggleAirplaneMode(true);
-                if (!successOn) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to turn ON – check root grant'),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
-                  return;
-                }
-
-                await Future.delayed(const Duration(seconds: 5));
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Turning Airplane Mode OFF...')),
-                );
-
-                final successOff = await AirplaneModeService.toggleAirplaneMode(false);
-                if (successOff) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Test toggle completed successfully')),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to turn OFF – check root grant'),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
-                }
-
-                // Refresh status after test
-                await _checkAirplaneModeStatus();
-              } catch (e) {
-                AppLogger.e('Test toggle failed', e);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Error during test: $e'),
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                );
-              }
-            },
-          ),
-
-          const Divider(),
-
-          // About Section
-          _buildSectionHeader(context, 'About'),
-          ListTile(
-            leading: const Icon(LucideIcons.info),
-            title: const Text('Version'),
-            subtitle: Text(_appVersion.isEmpty ? 'Loading...' : _appVersion),
-          ),
-          ListTile(
-            leading: const Icon(LucideIcons.fileText),
-            title: const Text('Open Source Licenses'),
-            onTap: () => _showLicenses(),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keep on'),
           ),
         ],
       ),
     );
+    if (mounted && confirmed == true) await _toggle('keepAirplaneOn');
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppConstants.spacingMd,
-        AppConstants.spacingMd,
-        AppConstants.spacingMd,
-        AppConstants.spacingSm,
+  Future<void> _toggle(String method, [bool? value]) => _run(() async {
+    final result = method == 'diagnostic'
+        ? await ref.read(schedulerServiceProvider).call(method)
+        : await ref.read(scheduleProvider.notifier).update(method, {
+            'enabled': value,
+          });
+    final operation = result['operation'] as Map?;
+    if (mounted && operation != null) {
+      final message = switch ((method, operation['outcome'])) {
+        ('requestRoot', 'success') => 'Root access granted.',
+        ('requestRoot', _) =>
+          'Couldn’t get root access. Check your root manager.',
+        ('diagnostic', 'success') =>
+          'Airplane mode checked. The report is ready to copy.',
+        ('diagnostic', _) =>
+          'Couldn’t check airplane mode. See the diagnostic report.',
+        ('keepAirplaneOn', 'success') => 'Airplane mode will stay on.',
+        _ when operation['pending'] == true => 'Switching airplane mode…',
+        (_, 'success') => 'Airplane mode updated.',
+        (_, 'skipped') => 'Airplane mode stayed as it was.',
+        _ => 'Couldn’t confirm the change. Check Android Settings.',
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  });
+
+  Widget _notificationControl(
+    SchedulerSnapshot? snapshot,
+    NotificationPreference option,
+  ) => AlignedRow(
+    icon: option.icon,
+    title: option.title,
+    subtitle: option.description,
+    trailing: Semantics(
+      label: option.title,
+      child: Switch(
+        value: option.selected(snapshot),
+        onChanged: _busy || snapshot == null
+            ? null
+            : (enabled) => _run(() async {
+                final notifier = ref.read(scheduleProvider.notifier);
+                final service = ref.read(schedulerServiceProvider);
+                await notifier.update(option.method, {'enabled': enabled});
+                if (enabled && !snapshot.notificationsAllowed) {
+                  await service.open('requestNotifications');
+                  await notifier.refresh();
+                }
+              }),
       ),
-      child: Text(
-        title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
+    ),
+  );
+
+  Future<void> _chooseInterruptionDetection(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<InterruptionDetection>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Interruption detection'),
+        children: [
+          for (final mode in InterruptionDetection.values)
+            AlignedRow(
+              icon: mode == snapshot.interruptionDetection
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: mode.label,
+              subtitle: mode.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
       ),
     );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.interruptionDetection) {
+      return;
+    }
+    await _run(() async {
+      await ref.read(scheduleProvider.notifier).update(
+        'interruptionDetection',
+        {'mode': selected.wire},
+      );
+    });
   }
 
-  Future<void> _toggleAirplaneMode(bool enable) async {
-    try {
-      final success = await AirplaneModeService.toggleAirplaneMode(enable);
-      if (success) {
-        setState(() {
-          _isAirplaneModeOn = enable;
-        });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                enable ? 'Airplane mode enabled' : 'Airplane mode disabled',
+  Future<void> _chooseInterruptionPolicy(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<InterruptionPolicy>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('After an interruption'),
+        children: [
+          for (final policy in InterruptionPolicy.values)
+            AlignedRow(
+              icon: policy == snapshot.interruptionPolicy
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: policy.label,
+              subtitle: policy.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, policy),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.interruptionPolicy) {
+      return;
+    }
+    if (selected != InterruptionPolicy.manual) {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text('Enable ${selected.label.toLowerCase()}?'),
+          content: Text(
+            '${selected.description} Automatic resumption can interrupt calls or background activity. '
+            'The delay is the earliest it can resume. Android may check later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Enable'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || consent != true) return;
+    }
+    await _setInterruptionPreference(selected, snapshot.interruptionDelay);
+  }
+
+  Future<void> _chooseSmartFollowUp(SchedulerSnapshot snapshot) async {
+    final selected = await showDialog<SmartResumeFollowUp>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Smart Resume follow-up'),
+        children: [
+          for (final mode in SmartResumeFollowUp.values)
+            AlignedRow(
+              icon: mode == snapshot.smartResumeFollowUp
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: mode.label,
+              subtitle: mode.description,
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == snapshot.smartResumeFollowUp) {
+      return;
+    }
+    await _run(() async {
+      await ref.read(scheduleProvider.notifier).update('smartResumeFollowUp', {
+        'mode': selected.wire,
+      });
+    });
+  }
+
+  Future<void> _chooseInterruptionDelay(SchedulerSnapshot snapshot) async {
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Earliest resumption'),
+        children: [
+          for (final delay in [5, 10, 15, 30, 60])
+            AlignedRow(
+              icon: delay == snapshot.interruptionDelay
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              title: '$delay minutes',
+              padding: _actionPadding,
+              onTap: () => Navigator.pop(context, delay),
+            ),
+        ],
+      ),
+    );
+    if (mounted && minutes != null && minutes != snapshot.interruptionDelay) {
+      await _setInterruptionPreference(snapshot.interruptionPolicy, minutes);
+    }
+  }
+
+  Future<void> _setInterruptionPreference(
+    InterruptionPolicy policy,
+    int minutes,
+  ) => _run(() async {
+    await ref.read(scheduleProvider.notifier).update(
+      'interruptionPreferences',
+      {'policy': policy.name, 'minutes': minutes},
+    );
+  });
+
+  bool _advanced = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = ref.watch(scheduleProvider).valueOrNull;
+    final systemLinkStyle = inlineActionStyle.copyWith(
+      textStyle: WidgetStatePropertyAll(AppTypography.meta),
+    );
+    final root = snapshot?.root;
+    final observed = snapshot?.observed;
+    final locked = _busy || snapshot?.transitionPending == true;
+    final rootUnavailable =
+        root == 'denied' || root == 'available' || root == 'unavailable';
+    final switchingNeedsHelp =
+        snapshot != null &&
+        (observed == null ||
+            snapshot.overrideReason == 'recovery' ||
+            snapshot.commandPhase == 'uncertain' ||
+            snapshot.commandPhase == 'stalled' ||
+            snapshot.restorationFailed);
+    final rootExplanation = switch (root) {
+      'authorized' when snapshot?.switchingCapability == 'unsupported' =>
+        'Access granted. Airplane-mode switching is unavailable.',
+      'authorized' => 'Access granted',
+      'denied' => 'Access denied. Check your root manager.',
+      'available' => 'Allow access to switch airplane mode automatically.',
+      'unavailable' => 'Automatic switching requires a rooted Android phone.',
+      _ => 'Checking access…',
+    };
+    return PageList(
+      children: [
+        Panel(
+          child: AlignedRow(
+            icon: observed == true
+                ? Icons.airplanemode_active
+                : Icons.airplanemode_inactive,
+            title: 'Airplane mode',
+            subtitle: switch (observed) {
+              true => 'On',
+              false => 'Off',
+              null => 'Status unknown',
+            },
+            trailing: Semantics(
+              label: 'Airplane mode',
+              child: SizedBox(
+                height: Space.touch,
+                child: Switch(
+                  value: observed ?? false,
+                  onChanged: locked || root != 'authorized' || observed == null
+                      ? null
+                      : (value) => _toggle('manual', value),
+                ),
               ),
             ),
-          );
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Failed to toggle airplane mode. Please check root access.'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      AppLogger.e('Error toggling airplane mode', e);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            details: [
+              if ((snapshot?.restorationOwned == true ||
+                      snapshot?.scheduledOffAt != null) &&
+                  observed == true)
+                TextButton(
+                  style: inlineActionStyle,
+                  onPressed: locked ? null : _confirmHandover,
+                  child: const Text('Keep airplane mode on'),
+                ),
+              if (switchingNeedsHelp && !rootUnavailable)
+                TextButton(
+                  style: systemLinkStyle,
+                  onPressed: _openSystemSettings,
+                  child: const Text(systemAirplaneSettingsLabel),
+                ),
+            ],
           ),
-        );
-      }
-    }
-  }
-
-  Future<void> _requestExactAlarmPermission() async {
-    await ref.read(permissionProvider.notifier).requestExactAlarmPermission();
-  }
-
-  Future<void> _requestBatteryOptimization() async {
-    await ref.read(permissionProvider.notifier).requestBatteryOptimizationExemption();
-  }
-
-  
-  Future<void> _refreshPermissions() async {
-    await ref.read(permissionProvider.notifier).checkPermissions();
-    await _checkAirplaneModeStatus();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Permissions refreshed')),
-      );
-    }
-  }
-
-  void _showLicenses() {
-    showLicensePage(
-      context: context,
-      applicationName: AppConstants.appName,
-      applicationVersion: _appVersion,
+        ),
+        const SectionTitle('Permissions'),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              AlignedRow(
+                icon: Icons.security_outlined,
+                title: 'Root access',
+                subtitle: rootExplanation,
+                padding: const EdgeInsets.fromLTRB(
+                  Space.panel,
+                  Space.panel,
+                  Space.panel,
+                  Space.row,
+                ),
+                details: [
+                  if (rootUnavailable) ...[
+                    TextButton(
+                      style: inlineActionStyle,
+                      onPressed: locked ? null : () => _toggle('requestRoot'),
+                      child: Text(
+                        root == 'unavailable'
+                            ? 'Try root access'
+                            : 'Allow root access',
+                      ),
+                    ),
+                    TextButton(
+                      style: systemLinkStyle,
+                      onPressed: _openSystemSettings,
+                      child: const Text(systemAirplaneSettingsLabel),
+                    ),
+                  ],
+                ],
+              ),
+              _groupDivider,
+              AlignedRow(
+                icon: Icons.alarm_outlined,
+                title: 'Alarms & reminders',
+                subtitle: snapshot?.exact == true
+                    ? 'Access granted'
+                    : 'Allow alarms to run schedules on time.',
+                trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                onTap: _busy ? null : () => _open('exactAlarmSettings'),
+              ),
+            ],
+          ),
+        ),
+        const SectionTitle('Appearance'),
+        const AppearancePanel(),
+        const SectionTitle('Interruptions'),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AlignedRow(
+                icon: Icons.radar_outlined,
+                title: 'Interruption detection',
+                subtitle: snapshot?.detectionFallback == true
+                    ? 'Android-managed · Using Standard for this session'
+                    : snapshot?.interruptionDetection.label,
+                trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                onTap: _busy || snapshot == null
+                    ? null
+                    : () => _chooseInterruptionDetection(snapshot),
+              ),
+              _groupDivider,
+              AlignedRow(
+                icon: Icons.pause_circle_outline,
+                title:
+                    snapshot?.interruptionPolicy.label ??
+                    'After an interruption',
+                subtitle: snapshot?.interruptionPolicy.description,
+                trailing: const Icon(Icons.chevron_right),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                onTap: _busy || snapshot == null
+                    ? null
+                    : () => _chooseInterruptionPolicy(snapshot),
+              ),
+              if (snapshot != null &&
+                  snapshot.interruptionPolicy != InterruptionPolicy.manual) ...[
+                _groupDivider,
+                AlignedRow(
+                  icon: Icons.timer_outlined,
+                  title: '${snapshot.interruptionDelay} minute minimum delay',
+                  subtitle: 'Android may check later.',
+                  trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _busy
+                      ? null
+                      : () => _chooseInterruptionDelay(snapshot),
+                ),
+              ],
+              if (snapshot?.interruptionPolicy == InterruptionPolicy.smart) ...[
+                _groupDivider,
+                AlignedRow(
+                  icon: Icons.bedtime_outlined,
+                  title: 'Smart Resume follow-up',
+                  subtitle: snapshot!.smartResumeFollowUpFallback
+                      ? 'Android-managed · Using Standard for this pause'
+                      : snapshot.smartResumeFollowUpEffective != null &&
+                            snapshot.smartResumeFollowUpEffective !=
+                                snapshot.smartResumeFollowUp
+                      ? 'Android-managed · Applies to the next interruption'
+                      : snapshot.smartResumeFollowUp.label,
+                  trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _busy ? null : () => _chooseSmartFollowUp(snapshot),
+                ),
+              ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  Space.panel,
+                  Space.xs,
+                  Space.panel,
+                  Space.panel,
+                ),
+                child: Text(
+                  'Resume policy and delay changes apply to future interruptions.',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SectionTitle('Notifications'),
+        Panel(
+          child: Column(
+            children: [
+              for (final option in NotificationPreference.values) ...[
+                if (option != NotificationPreference.session) ...[
+                  const SizedBox(height: Space.sm),
+                  const Divider(),
+                  const SizedBox(height: Space.sm),
+                ],
+                _notificationControl(snapshot, option),
+              ],
+              BlockedNotificationPreferences(
+                snapshot: snapshot,
+                openSettings: _busy ? null : _open,
+              ),
+            ],
+          ),
+        ),
+        const SectionTitle('More settings'),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              AlignedRow(
+                icon: Icons.tune,
+                title: 'Advanced',
+                subtitle: 'Troubleshooting and licenses',
+                trailing: Icon(
+                  _advanced ? Icons.expand_less : Icons.expand_more,
+                ),
+                padding: _actionPadding,
+                feedbackRadius: 0,
+                expanded: _advanced,
+                onTap: () => setState(() => _advanced = !_advanced),
+              ),
+              if (_advanced) ...[
+                _groupDivider,
+                AlignedRow(
+                  icon: Icons.open_in_new,
+                  title: systemAirplaneSettingsLabel,
+                  trailing: const Icon(Icons.chevron_right),
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _openSystemSettings,
+                ),
+                if (root == 'authorized')
+                  AlignedRow(
+                    icon: Icons.security_outlined,
+                    title: 'Check root access',
+                    padding: _actionPadding,
+                    feedbackRadius: 0,
+                    onTap: locked ? null : () => _toggle('requestRoot'),
+                  ),
+                AlignedRow(
+                  icon: Icons.fact_check_outlined,
+                  title: 'Check airplane-mode control',
+                  subtitle: 'Read the current setting and root access.',
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: locked || root != 'authorized'
+                      ? null
+                      : () => _toggle('diagnostic'),
+                ),
+                AlignedRow(
+                  icon: Icons.copy_outlined,
+                  title: 'Copy diagnostic report',
+                  subtitle: 'Copy the full report for troubleshooting.',
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: _busy ? null : _copyDiagnostics,
+                ),
+                AlignedRow(
+                  icon: Icons.article_outlined,
+                  title: 'Open-source licenses',
+                  padding: _actionPadding,
+                  feedbackRadius: 0,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: AppConstants.appName,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

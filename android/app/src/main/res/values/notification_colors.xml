@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Verified against Palette.scheme in test/appearance_test.dart. -->
+    <color name="notice_violet_light_accent">#5740a5</color>
+    <color name="notice_violet_dark_accent">#b8aaff</color>
+    <color name="notice_blue_light_accent">#1b5b9d</color>
+    <color name="notice_blue_dark_accent">#91c6ff</color>
+    <color name="notice_mint_light_accent">#146b50</color>
+    <color name="notice_mint_dark_accent">#92e0c1</color>
+    <color name="notice_light_error">#a03024</color>
+    <color name="notice_dark_error">#ffb4a7</color>
+</resources>
