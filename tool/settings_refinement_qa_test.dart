@@ -134,6 +134,10 @@ void main() {
             return;
           }
           await open('Automatic resume');
+          final title = tester.renderObject<RenderParagraph>(
+            find.text('Automatic resume'),
+          );
+          expect(title.didExceedMaxLines, isFalse, reason: '$name page title');
           await capture('resume');
           await open('Advanced options');
           await show('Detecting changes');

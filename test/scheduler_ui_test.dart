@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
@@ -10,7 +11,6 @@ import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
 import 'package:airplane_mode_scheduler/widgets/system_airplane_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,23 +51,6 @@ void main() {
       find.text('After a delay · Wait at least 15 minutes'),
       findsOneWidget,
     );
-  });
-
-  testWidgets('the automatic resume title wraps at 320 dp and large text', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 700);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 1.65;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await openAutomaticResume(tester, FakeService());
-    final title = tester.renderObject<RenderParagraph>(
-      find.text('Automatic resume'),
-    );
-    expect(title.didExceedMaxLines, isFalse);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('all minimum delays persist and cancel only a waiting request', (

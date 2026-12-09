@@ -218,7 +218,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: MediaQuery.textScalerOf(context).scale(kToolbarHeight),
-        title: const Text('Automatic resume', maxLines: 2),
+        title: const Text('Automatic resume', softWrap: true, maxLines: 2),
       ),
       body: PageList(
         children: [
