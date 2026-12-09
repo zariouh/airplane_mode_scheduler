@@ -63,6 +63,11 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.airplane.scheduler/scheduler")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "appVersion" -> {
+                        @Suppress("DEPRECATION")
+                        val installed = packageManager.getPackageInfo(packageName, 0)
+                        result.success(mapOf("version" to installed.versionName))
+                    }
                     "airplaneSettings" -> open(Settings.ACTION_AIRPLANE_MODE_SETTINGS, null, result)
                     "exactAlarmSettings" -> if (Build.VERSION.SDK_INT >= 31) {
                         open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"), result)

@@ -4,7 +4,6 @@ import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/widgets/preset_row.dart';
 import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
 import 'package:airplane_mode_scheduler/widgets/schedule_card.dart';
-import 'package:airplane_mode_scheduler/widgets/system_airplane_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +13,14 @@ import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 import 'scheduler_ui_test.dart' show FakeService, openApp, reveal;
 
 void main() {
-  testWidgets('Advanced is one quiet, focusable disclosure', (tester) async {
+  testWidgets('Help & about is one quiet, focusable disclosure', (
+    tester,
+  ) async {
     await openApp(tester, FakeService({...snapshotData, 'root': 'authorized'}));
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    final title = find.text('Advanced');
-    final option = find.text(systemAirplaneSettingsLabel);
+    final title = find.text('Help & about');
+    final option = find.text('Android airplane mode settings');
     await reveal(tester, title);
 
     final target = find
@@ -28,13 +29,16 @@ void main() {
     final header = tester.widget<InkWell>(target);
     expect(header.splashFactory, NoSplash.splashFactory);
     expect(header.highlightColor, Colors.transparent);
-    final node = find.bySemanticsLabel(RegExp(r'^Advanced\b'));
+    final node = find.bySemanticsLabel(RegExp(r'^Help & about\b'));
     final collapsed = tester.getSemantics(node);
     expect(collapsed.flagsCollection.isExpanded, Tristate.isFalse);
     expect(collapsed.flagsCollection.isButton, isTrue);
     expect(collapsed.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
 
-    final arrow = find.byIcon(Icons.expand_more);
+    final arrow = find.descendant(
+      of: target,
+      matching: find.byIcon(Icons.expand_more),
+    );
     final cancelled = await tester.startGesture(tester.getCenter(arrow));
     await tester.pump(const Duration(milliseconds: 500));
     expect(option, findsNothing);
@@ -52,7 +56,10 @@ void main() {
     await tap.up();
     await tester.pumpAndSettle();
     expect(option, findsOneWidget);
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(
+      find.descendant(of: target, matching: find.byIcon(Icons.expand_less)),
+      findsOneWidget,
+    );
     expect(
       tester.getSemantics(node).flagsCollection.isExpanded,
       Tristate.isTrue,
@@ -180,31 +187,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.opened, ['exactAlarmSettings']);
 
-    final header = find.text('Advanced');
+    final header = find.text('Help & about');
     await reveal(tester, header);
-    final more = find.text('More settings');
-    final notifications = find.ancestor(
-      of: find.text('Start and end updates').first,
-      matching: find.byType(Panel),
-    );
-    expect(
-      tester.getRect(more).top - tester.getRect(notifications).bottom,
-      closeTo(Space.section, 0.001),
-    );
-    expect(
-      tester.getRect(inkFor(header)).top - tester.getRect(more).bottom,
-      closeTo(Space.row, 0.001),
-    );
     checkArrow(inkFor(header), Icons.expand_more);
     await tester.tap(header);
     await tester.pumpAndSettle();
-    final system = find.text(systemAirplaneSettingsLabel);
+    final system = find.text('Android airplane mode settings');
     await reveal(tester, system);
     checkArrow(inkFor(system), Icons.chevron_right);
     for (final label in [
-      systemAirplaneSettingsLabel,
+      'Android airplane mode settings',
       'Check root access',
-      'Check airplane-mode control',
+      'Check airplane mode status',
       'Copy diagnostic report',
       'Open-source licenses',
     ]) {

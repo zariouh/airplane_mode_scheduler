@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/theme.dart';
 import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
+import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
 import '../widgets/notification_preferences.dart';
 
@@ -164,7 +165,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       AirplaneControlAccess.denied => (
         _Access.retry,
-        'Access denied. Approve access in your root manager, then retry.',
+        'Access denied. Approve access in your root manager, then check access again.',
       ),
       AirplaneControlAccess.unavailable => (
         _Access.retry,
@@ -172,12 +173,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       AirplaneControlAccess.unverified => (
         _Access.retry,
-        'Couldn’t verify root access. Try again.',
+        'Couldn’t verify root access. Check your root manager.',
       ),
       AirplaneControlAccess.required =>
         _rootCheckFailed
-            ? (_Access.retry, 'Couldn’t verify root access. Try again.')
-            : (_Access.required, 'Enable automatic switching.'),
+            ? (
+                _Access.retry,
+                'Couldn’t verify root access. Check your root manager.',
+              )
+            : (_Access.required, AppConstants.rootAccessPurpose),
     };
   }
 
@@ -193,12 +197,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         'Couldn’t open Android Settings. Look under Special app access.',
       );
     }
-    return (_Access.required, 'Allow schedules to run on time.');
+    return (_Access.required, AppConstants.alarmsPurpose);
   }
 
   (_Access, String) _snapshotStatus(bool failed) =>
       failed && _request != _Request.refresh
-      ? (_Access.retry, 'Couldn’t check access. Tap to retry.')
+      ? (_Access.retry, 'Couldn’t check access. Tap to check again.')
       : (_Access.pending, 'Checking access…');
 
   @override
@@ -219,7 +223,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             () => widget.onFinished(
               ready ? SetupStage.complete : SetupStage.skipped,
             ),
-            error: 'Couldn’t save your setup choice. Try again.',
+            error: 'Couldn’t save your setup choice. Select it again.',
           );
     return Scaffold(
       appBar: AppBar(
@@ -456,7 +460,7 @@ class _Capability extends StatelessWidget {
   final String title;
   final IconData icon;
   final _Access access;
-  final String description;
+  final String? description;
   final VoidCallback? onTap;
 
   @override
@@ -507,7 +511,7 @@ class _NotificationOption extends StatelessWidget {
 
   final String title;
   final IconData icon;
-  final String description;
+  final String? description;
   final bool value;
   final ValueChanged<bool>? onChanged;
 

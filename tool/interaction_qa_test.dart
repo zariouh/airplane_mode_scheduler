@@ -117,7 +117,7 @@ void main() {
           final alarms = find.text('Alarms & reminders');
           await show(alarms);
           await press(alarms, 'alarms', cancelled: true);
-          final advanced = find.text('Advanced');
+          final advanced = find.text('Help & about');
           await show(advanced);
           await press(advanced, 'advanced', release: true);
           await capture('advanced-released');

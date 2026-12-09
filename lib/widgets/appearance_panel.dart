@@ -18,9 +18,7 @@ class AppearancePanel extends ConsumerWidget {
       } catch (_) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Couldn’t save your appearance. Try again.'),
-            ),
+            const SnackBar(content: Text('Couldn’t save your appearance.')),
           );
         }
       }

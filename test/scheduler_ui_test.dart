@@ -17,29 +17,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
-  testWidgets('automatic resumption requires a separate explicit choice', (
+  testWidgets('automatic resume is grouped and requires explicit consent', (
     tester,
   ) async {
-    final service = FakeService({...snapshotData, 'notifications': true});
-    await openApp(tester, service);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('Manual resume'));
-    await tester.tap(find.text('Manual resume'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Smart resume'));
+    final service = FakeService();
+    await openAutomaticResume(tester, service);
+    expect(find.text('Wait at least'), findsNothing);
+    expect(find.text('Manually'), findsOneWidget);
+    await tester.tap(find.text('When locked'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('can interrupt calls or background activity'),
+      find.text(
+        'Turning airplane mode back on can interrupt calls and downloads, even when your phone is locked.',
+      ),
       findsOneWidget,
     );
     expect(service.requests, isNot(contains('interruptionPreferences')));
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(service.requests, isNot(contains('interruptionPreferences')));
-    await tester.tap(find.text('Manual resume'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Timed resume'));
+    await tester.tap(find.text('After a delay'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Enable'));
     await tester.pumpAndSettle();
@@ -47,43 +44,115 @@ void main() {
       'policy': 'timed',
       'minutes': 15,
     });
-  });
-
-  testWidgets('detection is a separate opt-in and can return to Standard', (
-    tester,
-  ) async {
-    final service = FakeService();
-    await openApp(tester, service);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('Interruption detection'));
-    expect(find.text('Standard'), findsOneWidget);
-    await tester.tap(find.text('Interruption detection'));
+    expect(find.text('Wait at least'), findsOneWidget);
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('without a dedicated monitoring'),
+      find.text('After a delay · Wait at least 15 minutes'),
       findsOneWidget,
     );
-    expect(service.requests, isNot(contains('interruptionDetection')));
-    await tester.tap(find.text('Android-managed · Experimental'));
-    await tester.pumpAndSettle();
-    expect(service.requestArguments['interruptionDetection'], {
-      'mode': 'android_managed',
-    });
-    await reveal(tester, find.text('Interruption detection'));
-    expect(find.text('Android-managed · Experimental'), findsOneWidget);
-    expect(find.text('Manual resume'), findsOneWidget);
-    await tester.tap(find.text('Interruption detection'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Standard'));
-    await tester.pumpAndSettle();
-    expect(service.requestArguments['interruptionDetection'], {
-      'mode': 'standard',
-    });
-    expect(service.requests, isNot(contains('interruptionPreferences')));
   });
 
-  testWidgets('managed registration failure identifies current fallback', (
+  testWidgets('all minimum delays persist and cancel only a waiting request', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+      'autoResumePolicy': 'smart',
+      'pauseSession': 'session1',
+      'pauseToken': 'pause1',
+    });
+    await openAutomaticResume(tester, service);
+
+    Future<void> delay(int minutes) async {
+      await reveal(tester, find.text('Wait at least'));
+      await tester.tap(find.text('Wait at least'));
+      await tester.pumpAndSettle();
+      final choice = find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text('$minutes minutes'),
+      );
+      await tester.ensureVisible(choice);
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+    }
+
+    const warning =
+        'Changing this will cancel the current automatic resume. You can still resume manually.';
+    await delay(15);
+    expect(find.text(warning), findsNothing);
+    await delay(5);
+    expect(find.text(warning), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+    await delay(5);
+    await tester.tap(find.text('Save change'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['interruptionPreferences'], {
+      'policy': 'smart',
+      'minutes': 5,
+    });
+
+    for (final minutes in [10, 15, 30, 60]) {
+      await delay(minutes);
+      expect(find.text(warning), findsNothing);
+      expect(service.requestArguments['interruptionPreferences'], {
+        'policy': 'smart',
+        'minutes': minutes,
+      });
+    }
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('When locked · Wait at least 60 minutes'), findsOneWidget);
+  });
+
+  testWidgets('a running command is separate from a waiting automatic resume', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+      'autoResumePending': true,
+    });
+    await openAutomaticResume(tester, service);
+    await tester.tap(find.text('Manually'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(service.requestArguments['interruptionPreferences'], {
+      'policy': 'manual',
+      'minutes': 15,
+    });
+    expect(find.text('Wait at least'), findsNothing);
+  });
+
+  testWidgets('changing behavior warns when it will cancel a waiting request', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'timed',
+      'autoResumePolicy': 'timed',
+    });
+    await openAutomaticResume(tester, service);
+    await tester.tap(find.text('Manually'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('cancel the current automatic resume'),
+      findsOneWidget,
+    );
+    expect(service.requests, isNot(contains('interruptionPreferences')));
+    await tester.tap(find.text('Save change'));
+    await tester.pumpAndSettle();
+    expect(
+      service.requestArguments['interruptionPreferences']?['policy'],
+      'manual',
+    );
+  });
+
+  testWidgets('advanced detection offers both modes and reports fallback', (
     tester,
   ) async {
     final service = FakeService({
@@ -91,48 +160,97 @@ void main() {
       'interruptionDetection': 'android_managed',
       'detectionFallback': true,
     });
-    await openApp(tester, service);
-    await tester.tap(find.text('Settings'));
+    await openAutomaticResume(tester, service);
+    expect(find.text('Detecting changes'), findsNothing);
+    await reveal(tester, find.text('Advanced options'));
+    await tester.tap(find.text('Advanced options'));
     await tester.pumpAndSettle();
-    const fallback = 'Android-managed · Using Standard for this session';
-    await reveal(tester, find.text(fallback));
-    expect(find.text(fallback), findsOneWidget);
-  });
-
-  testWidgets('Smart follow-up is separate from interruption detection', (
-    tester,
-  ) async {
-    final service = FakeService({
-      ...snapshotData,
-      'interruptionPolicy': 'smart',
-    });
-    await openApp(tester, service);
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    final row = find.text('Smart Resume follow-up');
-    await reveal(tester, row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
+    final detection = find.text('Detecting changes');
+    await reveal(tester, detection);
     expect(
-      find.textContaining('later opportunity after the first check'),
+      find.text('How Go Airplane notices that you turned airplane mode off.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Android-managed · Experimental'));
-    await tester.pumpAndSettle();
-    expect(service.requestArguments['smartResumeFollowUp'], {
-      'mode': 'android_managed',
-    });
-    expect(service.requests, isNot(contains('interruptionDetection')));
-    expect(service.requests, isNot(contains('interruptionPreferences')));
-    await reveal(tester, row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(AlignedRow, 'Standard').last);
-    await tester.pumpAndSettle();
-    expect(service.requestArguments['smartResumeFollowUp'], {
+    expect(find.textContaining('Using Standard this session'), findsOneWidget);
+    expect(find.text('Checking again'), findsNothing);
+
+    Future<void> select(String label) async {
+      await reveal(tester, detection);
+      await tester.tap(detection);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(SimpleDialog);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.textContaining('about every two hours'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.descendant(of: dialog, matching: find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
+    await select('Standard');
+    expect(service.requestArguments['interruptionDetection'], {
       'mode': 'standard',
     });
+    await select('Android-managed · Experimental');
+    expect(service.requestArguments['interruptionDetection'], {
+      'mode': 'android_managed',
+    });
+    expect(service.requests, isNot(contains('interruptionPreferences')));
   });
+
+  testWidgets(
+    'follow-up reports the effective choice and does not cancel the resume',
+    (tester) async {
+      final service = FakeService({
+        ...snapshotData,
+        'interruptionPolicy': 'smart',
+        'smartResumeFollowUp': 'android_managed',
+        'smartResumeFollowUpEffective': 'standard',
+        'autoResumePolicy': 'smart',
+      });
+      await openAutomaticResume(tester, service);
+      await reveal(tester, find.text('Advanced options'));
+      await tester.tap(find.text('Advanced options'));
+      await tester.pumpAndSettle();
+      final row = find.text('Checking again');
+      await reveal(tester, row);
+      expect(find.textContaining('Using Standard now.'), findsOneWidget);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Android may deliver either check later.'),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('Standard'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(service.requestArguments['smartResumeFollowUp'], {
+        'mode': 'standard',
+      });
+      expect(find.byType(AlertDialog), findsNothing);
+      await reveal(tester, row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text('Android-managed · Experimental'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(service.requestArguments['smartResumeFollowUp'], {
+        'mode': 'android_managed',
+      });
+      expect(service.requests, isNot(contains('interruptionPreferences')));
+    },
+  );
 
   for (final palette in Palette.values) {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -204,7 +322,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(service.requests, ['snapshot', 'snapshot']);
-      expect(find.text('Access granted'), findsNWidgets(2));
+      expect(find.text('Granted'), findsOneWidget);
 
       await tester.tap(find.text('Schedules'));
       await tester.pumpAndSettle();
@@ -239,7 +357,7 @@ void main() {
   });
 
   testWidgets(
-    'The system shortcut under Advanced stays aligned and usable at large text',
+    'The system shortcut under Help & about stays aligned and usable at large text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 680);
       tester.view.devicePixelRatio = 1;
@@ -251,21 +369,23 @@ void main() {
         ...snapshotData,
         'root': 'authorized',
         'exact': true,
+        'switchingCapability': 'supported',
       });
       await openApp(tester, service);
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      await reveal(tester, find.text('Permissions'));
       expect(find.text('Permissions'), findsOneWidget);
       expect(find.text('Automatic scheduling'), findsNothing);
-      final fallback = find.text(systemAirplaneSettingsLabel);
+      final fallback = find.text('Android airplane mode settings');
       expect(fallback, findsNothing);
-      await reveal(tester, find.text('Advanced'));
-      await tester.tap(find.text('Advanced'));
+      await reveal(tester, find.text('Help & about'));
+      await tester.tap(find.text('Help & about'));
       await tester.pumpAndSettle();
       await reveal(tester, fallback);
       expect(
         tester.getTopLeft(fallback).dx,
-        tester.getTopLeft(find.text('Open-source licenses')).dx,
+        tester.getTopLeft(find.text('Check root access')).dx,
       );
       expect(find.text('Check root access'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -274,6 +394,92 @@ void main() {
       expect(service.opened, ['airplaneSettings']);
     },
   );
+
+  testWidgets(
+    'Settings has no top heading and expands verified permissions on demand',
+    (tester) async {
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'switchingCapability': 'supported',
+        'exact': true,
+      });
+      await openApp(tester, service);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Satisfied'), findsOneWidget);
+      expect(find.text('Root access'), findsNothing);
+      await tester.tap(find.text('Permissions'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Required to switch airplane mode automatically.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Required to run schedules at their set times.'),
+        findsOneWidget,
+      );
+      await reveal(tester, find.text('Help & about'));
+      await tester.tap(find.text('Help & about'));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('App version'));
+      expect(find.text('1.13.4'), findsOneWidget);
+      expect(
+        service.requests.where((method) => method == 'appVersion'),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets(
+    'unverified switching stays visible and uses the read-only check',
+    (tester) async {
+      final service = FakeService({
+        ...snapshotData,
+        'root': 'authorized',
+        'exact': true,
+      });
+      await openApp(tester, service);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Satisfied'), findsNothing);
+      expect(find.text('Needs attention'), findsOneWidget);
+      expect(find.text('Granted · Switching not verified'), findsOneWidget);
+      await reveal(tester, find.text('Check airplane mode status'));
+      await tester.tap(find.text('Check airplane mode status'));
+      await tester.pumpAndSettle();
+      expect(service.requests, contains('diagnostic'));
+      expect(service.requests, isNot(contains('requestRoot')));
+      expect(service.requests, isNot(contains('manual')));
+    },
+  );
+
+  testWidgets('notification settings link to the blocked category', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'notificationsAllowed': true,
+      'problemNotifications': true,
+      'problemNotificationsAllowed': false,
+    });
+    await openApp(tester, service);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Manage the current session without opening the app.'),
+      findsOneWidget,
+    );
+    final link = find.text('Open notification settings');
+    await reveal(tester, link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(service.opened, ['notificationProblemSettings']);
+  });
 
   testWidgets('stock device can enter Settings and open Android controls', (
     tester,
@@ -295,6 +501,17 @@ void main() {
     await tester.tap(find.text(systemAirplaneSettingsLabel));
     await tester.pumpAndSettle();
     expect(service.opened, ['airplaneSettings']);
+
+    await reveal(tester, find.text('Help & about'));
+    await tester.tap(find.text('Help & about'));
+    await tester.pumpAndSettle();
+    final setting = find.text('Check airplane mode status');
+    await reveal(tester, setting);
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('diagnostic'));
+    expect(service.requests, isNot(contains('requestRoot')));
+    expect(service.requests, isNot(contains('manual')));
   });
 
   testWidgets(
@@ -557,7 +774,10 @@ void main() {
     expect(find.textContaining('switch-off'), findsNothing);
     await reveal(tester, find.text('Paused'));
     expect(find.text('Paused'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Resume now').hitTestable(), -120);
+    await tester.scrollUntilVisible(
+      find.text('Resume now').hitTestable(),
+      -120,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Resume now'));
     await tester.pumpAndSettle();
@@ -1027,10 +1247,13 @@ void main() {
     await openApp(tester, service);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Advanced').hitTestable(), 160);
+    await tester.scrollUntilVisible(
+      find.text('Help & about').hitTestable(),
+      160,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Copy diagnostic report'), findsNothing);
-    await tester.tap(find.text('Advanced'));
+    await tester.tap(find.text('Help & about'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Copy diagnostic report'), 240);
     await tester.ensureVisible(find.text('Copy diagnostic report'));
@@ -1151,6 +1374,17 @@ Future<void> openApp(
   await tester.pumpAndSettle();
 }
 
+Future<void> openAutomaticResume(
+  WidgetTester tester,
+  FakeService service,
+) async {
+  await openApp(tester, service);
+  await tester.tap(find.text('Settings'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Automatic resume'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> reveal(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(finder.hitTestable(), 120);
   await tester.pumpAndSettle();
@@ -1160,7 +1394,7 @@ class FakeService extends SchedulerService {
   FakeService([Map<Object?, Object?>? initial])
     : initial = initial ?? snapshotData;
 
-  final Map<Object?, Object?> initial;
+  Map<Object?, Object?> initial;
   final presetRequest = Completer<Map<Object?, Object?>>();
   final opened = <String>[];
   final requestArguments = <String, Map<String, Object?>?>{};
@@ -1193,10 +1427,22 @@ class FakeService extends SchedulerService {
     }
     if (method == 'setEnabled') return initial;
     if (method == 'interruptionDetection') {
-      return {...initial, 'interruptionDetection': arguments?['mode']};
+      return initial = {
+        ...initial,
+        'interruptionDetection': arguments?['mode'],
+        'detectionFallback': false,
+      };
+    }
+    if (method == 'interruptionPreferences') {
+      return initial = {
+        ...initial,
+        'interruptionPolicy': arguments?['policy'],
+        'interruptionDelay': arguments?['minutes'],
+        'autoResumePolicy': null,
+      };
     }
     if (method == 'smartResumeFollowUp') {
-      return {...initial, 'smartResumeFollowUp': arguments?['mode']};
+      return initial = {...initial, 'smartResumeFollowUp': arguments?['mode']};
     }
     if (method == 'enablePreset') {
       presetCalls++;
@@ -1206,6 +1452,7 @@ class FakeService extends SchedulerService {
       saved = arguments;
       return {...initial, 'savedId': arguments?['id']};
     }
+    if (method == 'appVersion') return {'version': '1.13.4'};
     if (method == 'diagnosticReport') {
       return {'report': 'Full trace\nTwo lines'};
     }
