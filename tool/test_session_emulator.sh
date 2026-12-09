@@ -103,6 +103,7 @@ if [[ -n "${NOTICE_QA:-}" ]]; then
     # The test uses controlled scheduler snapshots. Isolate them from Android's
     # deferred first-launch BOOT_COMPLETED and the real notification migration.
     fixture_process
+    "$adb" shell pm disable-user --user 0 com.google.android.apps.messaging >/dev/null 2>&1 || true
     fixture_files=/sdcard/Android/data/com.airplane.scheduler/files
     if [[ "$NOTICE_QA" == preview ]]; then
         compare=true

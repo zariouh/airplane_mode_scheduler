@@ -28,7 +28,6 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
     fun matches(node: AccessibilityNodeInfo, text: String) =
         node.text?.toString()?.equals(text, true) == true || node.contentDescription?.toString()?.equals(text, true) == true
     val size = Regex("""(\d+)x(\d+)""").findAll(shell("wm size")).last().destructured
-    val x = size.component1().toInt() / 3
     val h = size.component2().toInt()
     shell("cmd statusbar expand-notifications")
     val until = SystemClock.elapsedRealtime() + 25_000
@@ -36,18 +35,26 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
     while (SystemClock.elapsedRealtime() < until) {
         val visible = systemNodes().toList()
         val title = visible.firstOrNull { matches(it, expectedTitle) }
-        val action = expectedAction?.let { text -> visible.firstOrNull { matches(it, text) } }
-        val expandedBody = visible.any { it.viewIdResourceName?.substringAfterLast('/') in setOf("big_text", "notice_clock_expanded_title") }
-        if (title != null && (expectedAction == null || action != null) && (!requireExpanded || expandedBody)) {
-            val collapse = if (collapsed) visible.firstOrNull {
-                it.isClickable && it.contentDescription?.startsWith("Collapse", true) == true &&
-                    it.viewIdResourceName?.endsWith("/expand_button") == true
-            } else null
-            if (collapse?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
-                SystemClock.sleep(300)
-                continue
-            }
+        val row = generateSequence(title?.parent) { it.parent }.firstOrNull { ancestor ->
+            nodes(ancestor).any { it.viewIdResourceName?.endsWith("/expand_button") == true }
+        }
+        val rowNodes = nodes(row).filter { it.isVisibleToUser }.toList()
+        val toggle = rowNodes.firstOrNull {
+            it.isClickable && it.viewIdResourceName?.endsWith("/expand_button") == true
+        }
+        val action = expectedAction?.let { text -> rowNodes.firstOrNull { matches(it, text) } }
+        val expandedBody = rowNodes.any {
+            it.viewIdResourceName?.substringAfterLast('/') in setOf("big_text", "notice_clock_expanded_title")
+        }
+        val isExpanded = expandedBody || toggle?.contentDescription?.startsWith("Collapse", true) == true
+        val modeReady = when {
+            collapsed -> !isExpanded && title?.viewIdResourceName?.endsWith("/notice_clock_expanded_title") != true
+            requireExpanded -> expandedBody
+            else -> true
+        }
+        if (title != null && (expectedAction == null || action != null) && modeReady) {
             SystemClock.sleep(400)
+            if (systemNodes().none { matches(it, expectedTitle) }) continue
             ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand("screencap -p")).use { input ->
                 output.outputStream().use { input.copyTo(it) }
             }
@@ -65,18 +72,9 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
                 shell("cmd statusbar expand-notifications")
             } else if (title == null) {
                 shell("cmd statusbar expand-notifications")
-                if (visible.none { it.viewIdResourceName?.contains("notification_stack") == true }) {
-                    shell("input swipe $x 1 $x ${h * 3 / 4} 450")
-                }
             } else {
-                var row: AccessibilityNodeInfo? = title.parent
-                var expand: AccessibilityNodeInfo? = null
-                while (row != null && expand == null) {
-                    expand = nodes(row).firstOrNull { it.isClickable &&
-                        it.contentDescription?.startsWith("Expand", true) == true }
-                    row = row.parent
-                }
-                if (expand?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
+                val toggleNeeded = if (collapsed) isExpanded else !isExpanded
+                if (!toggleNeeded || toggle?.performAction(AccessibilityNodeInfo.ACTION_CLICK) != true) {
                     val bounds = Rect().also(title::getBoundsInScreen)
                     // A visible expanded title can still have actions below the viewport.
                     val lower = (bounds.bottom + h / 5).coerceAtMost(h * 9 / 10)
