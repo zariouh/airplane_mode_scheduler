@@ -42,7 +42,7 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
         val toggle = rowNodes.firstOrNull {
             it.isClickable && it.viewIdResourceName?.endsWith("/expand_button") == true
         }
-        val action = expectedAction?.let { text -> rowNodes.firstOrNull { matches(it, text) } }
+        val action = expectedAction?.let { text -> visible.firstOrNull { matches(it, text) } }
         val expandedBody = rowNodes.any {
             it.viewIdResourceName?.substringAfterLast('/') in setOf("big_text", "notice_clock_expanded_title")
         }
