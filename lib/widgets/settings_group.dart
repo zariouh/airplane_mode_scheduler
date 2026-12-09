@@ -20,6 +20,7 @@ class SettingsGroup extends StatefulWidget {
     required this.title,
     required this.children,
     this.subtitle,
+    this.showSummaryWhenExpanded = true,
     this.keepOpen = false,
     this.opened,
   });
@@ -27,6 +28,7 @@ class SettingsGroup extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final bool showSummaryWhenExpanded;
   final bool keepOpen;
   final VoidCallback? opened;
   final List<Widget> children;
@@ -54,7 +56,9 @@ class _SettingsGroupState extends State<SettingsGroup>
           AlignedRow(
             icon: widget.icon,
             title: widget.title,
-            subtitle: widget.subtitle,
+            subtitle: !expanded || widget.showSummaryWhenExpanded
+                ? widget.subtitle
+                : null,
             trailing: widget.keepOpen
                 ? null
                 : Icon(expanded ? Icons.expand_less : Icons.expand_more),

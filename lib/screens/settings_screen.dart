@@ -280,6 +280,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: Space.row),
             SettingsGroup(
               title: 'Notifications',
+              showSummaryWhenExpanded: false,
               icon: Icons.notifications_outlined,
               subtitle: notificationsBlocked
                   ? 'Blocked in Android settings'
@@ -429,7 +430,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _helpAction(
                   Icons.fact_check_outlined,
                   'Check airplane mode status',
-                  locked || root != 'authorized'
+                  locked || snapshot == null
                       ? null
                       : () => _toggle('diagnostic'),
                   description: 'Read the current setting without switching it.',

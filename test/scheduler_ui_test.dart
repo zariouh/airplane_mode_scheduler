@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show SemanticsAction;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
@@ -519,6 +518,17 @@ void main() {
     await tester.tap(find.text(systemAirplaneSettingsLabel));
     await tester.pumpAndSettle();
     expect(service.opened, ['airplaneSettings']);
+
+    await reveal(tester, find.text('Help & about'));
+    await tester.tap(find.text('Help & about'));
+    await tester.pumpAndSettle();
+    final setting = find.text('Check airplane mode status');
+    await reveal(tester, setting);
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('diagnostic'));
+    expect(service.requests, isNot(contains('requestRoot')));
+    expect(service.requests, isNot(contains('manual')));
   });
 
   testWidgets(
