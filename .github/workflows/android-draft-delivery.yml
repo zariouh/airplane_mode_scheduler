@@ -15,13 +15,13 @@ concurrency:
 
 env:
   # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 2f1bc73bbfeaf2e17cced5df94d4594fd504fa6c
+  SOURCE_COMMIT: 529335b0e3c304652750e615a1658fc8c2e2baa5
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  NOTICE_QA: verify
+  NOTICE_QA: delivery
   API35_EVIDENCE_RUN: '48398214299'
   API35_EVIDENCE_SOURCE: 529335b0e3c304652750e615a1658fc8c2e2baa5
-  API36_EVIDENCE_RUN: ''
+  API36_EVIDENCE_RUN: '48398214299'
   VERSION_NAME: '1.13.3'
   ARM64_VERSION_CODE: '2030'
   # Public certificate fingerprint verified from the delivered 1.13.1 APK.
@@ -297,6 +297,7 @@ jobs:
             files+=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
           fi
           for file in Go-Airplane-notification-*; do
+            if [[ -n "$API36_EVIDENCE_RUN" && "$file" != *.txt ]]; then continue; fi
             if [[ -f "$file" ]]; then files+=("$file"); fi
           done
           if [[ -n "${IME_EVIDENCE:-}" ]]; then
@@ -343,7 +344,7 @@ jobs:
             printf -- '- Package: `com.airplane.scheduler`, version `%s`, ARM64 version code `%s`\n' "$VERSION_NAME" "$ARM64_VERSION_CODE"
             printf -- '- Size: %s bytes\n- APK SHA-256: `%s`\n- Signing certificate SHA-256: `%s`\n' "$size" "$hash" "$certificate"
             printf '\nSigning profile: permanent repository-owner signing key.\n'
-            printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$SOURCE_COMMIT"
+            printf '\nUse Settings → Advanced → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA"
           } > delivery-notes.md
           jq --rawfile notes delivery-notes.md \
             '{name: "Development test builds — real-device verification required", body: ((.body // "") + $notes)}' \
