@@ -1,12 +1,17 @@
 package com.airplane.scheduler
 
+import android.app.Notification
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.os.Build
+import android.os.Bundle
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
+import android.view.View
+import android.widget.RemoteViews
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.core.app.NotificationCompat
 import io.flutter.plugins.sharedpreferences.sharedPreferencesDataStore
@@ -61,25 +66,53 @@ internal class NotificationAppearance(
         NoticePalette.MINT -> if (appearance.dark) R.color.notice_mint_dark_accent else R.color.notice_mint_light_accent
     })
 
-    fun apply(builder: NotificationCompat.Builder, body: NoticeText, expanded: NoticeText, problem: Boolean) {
-        var timingColor: Int? = null
+    fun apply(builder: NotificationCompat.Builder, title: String, body: NoticeText, expanded: NoticeText, problem: Boolean) {
         val systemDark = systemDark()
         val stored = runCatching {
             // Reuse Flutter's singleton DataStore after scheduling, with a bounded native fallback.
             runBlocking { withTimeoutOrNull(500L) { context.sharedPreferencesDataStore.data.first() } }
                 ?.let { noticeAppearance(it[APPEARANCE], systemDark) }
         }.onFailure { log("Notification appearance unavailable type=${it.javaClass.simpleName}") }
-        stored.getOrNull()?.let { selected ->
-            val icon = if (problem) context.getColor(if (selected.dark) R.color.notice_dark_error else R.color.notice_light_error)
-                else accent(selected)
+        val selected = stored.getOrNull()
+        selected?.let { appearance ->
+            val icon = if (problem) context.getColor(if (appearance.dark) R.color.notice_dark_error else R.color.notice_light_error)
+                else accent(appearance)
             builder.setColor(icon)
-            if (!problem) timingColor = accent(selected.copy(dark = systemDark))
         } ?: run {
             if (stored.isSuccess) log("Notification appearance preference read timed out")
         }
-        builder.setContentText(body.styled(timingColor))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded.styled(timingColor)))
+        builder.setContentText(body.value)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded.value))
+        if (selected == null || problem || (body.clock == null && expanded.clock == null) ||
+            !supportsClockContent(Build.VERSION.SDK_INT, context.resources.configuration)) return
+
+        runCatching {
+            val compact = clockContent(R.layout.notice_clock_compact, title, body, selected.palette)
+            val detailed = clockContent(R.layout.notice_clock_expanded, title, expanded, selected.palette)
+            builder.setCustomContentView(compact).setCustomBigContentView(detailed)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .addExtras(Bundle().apply { putCharSequence(Notification.EXTRA_BIG_TEXT, expanded.value) })
+        }.onFailure { log("Notification clock layout unavailable type=${it.javaClass.simpleName}") }
     }
+
+    private fun clockContent(layout: Int, title: String, body: NoticeText, palette: NoticePalette): RemoteViews =
+        RemoteViews(context.packageName, layout).apply {
+            val titleId = if (layout == R.layout.notice_clock_expanded) R.id.notice_clock_expanded_title else R.id.notice_clock_title
+            setTextViewText(titleId, title)
+            setColorInt(titleId, "setTextColor", 0xff1a1b20.toInt(), 0xfffcfaff.toInt())
+            for ((id, dark) in listOf(R.id.notice_clock_body_light to false, R.id.notice_clock_body_dark to true)) {
+                setTextViewText(id, body.styled(accent(NoticeAppearance(palette, dark))))
+                setTextColor(id, if (dark) 0xffc9cad4.toInt() else 0xff42444d.toInt())
+                // The documented night-mode integer action resolves when SystemUI applies
+                // the view. GONE keeps the inactive sentence out of layout and accessibility.
+                setColorInt(id, "setVisibility", if (dark) View.GONE else View.VISIBLE,
+                    if (dark) View.VISIBLE else View.GONE)
+            }
+        }
+
+    internal fun supportsClockContent(sdk: Int, configuration: Configuration) =
+        sdk >= Build.VERSION_CODES.S && configuration.screenWidthDp >= 360 &&
+            configuration.orientation == Configuration.ORIENTATION_PORTRAIT && configuration.fontScale <= 1.2f
 
     private fun systemDark(): Boolean = when (context.getSystemService(UiModeManager::class.java)?.nightMode) {
         UiModeManager.MODE_NIGHT_YES -> true

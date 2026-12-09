@@ -288,7 +288,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
                 else NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(PendingIntent.getActivity(context, 32, open, PendingIntent.FLAG_IMMUTABLE))
         if (channel == NoticeChannel.SERVICE) builder.setStyle(NotificationCompat.BigTextStyle().bigText(message.expanded.value))
-        else appearance.apply(builder, message.body, message.expanded, channel == NoticeChannel.PROBLEMS)
+        else appearance.apply(builder, message.title, message.body, message.expanded, channel == NoticeChannel.PROBLEMS)
         return builder
     }
 

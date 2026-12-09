@@ -37,7 +37,7 @@ internal fun captureNotificationShade(ui: UiAutomation, output: File, expectedTi
         val visible = systemNodes().toList()
         val title = visible.firstOrNull { matches(it, expectedTitle) }
         val action = expectedAction?.let { text -> visible.firstOrNull { matches(it, text) } }
-        val expandedBody = visible.any { it.viewIdResourceName?.endsWith("/big_text") == true }
+        val expandedBody = visible.any { it.viewIdResourceName?.substringAfterLast('/') in setOf("big_text", "notice_clock_expanded_title") }
         if (title != null && (expectedAction == null || action != null) && (!requireExpanded || expandedBody)) {
             val collapse = if (collapsed) visible.firstOrNull {
                 it.isClickable && it.contentDescription?.startsWith("Collapse", true) == true &&

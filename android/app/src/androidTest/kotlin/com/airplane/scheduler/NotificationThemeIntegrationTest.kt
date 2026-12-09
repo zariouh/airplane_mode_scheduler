@@ -7,10 +7,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.text.format.DateFormat
-import android.widget.RemoteViews
 import androidx.datastore.preferences.core.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -153,38 +150,8 @@ class NotificationThemeIntegrationTest {
             assertNull(n.publicVersion.bigContentView)
         }
 
-        fun assertClock(n: Notification, key: String, expected: String, expectedColor: Int? = null) {
-            val value = n.extras.getCharSequence(key) as Spanned
-            val spans = value.getSpans(0, value.length, ForegroundColorSpan::class.java)
-            assertEquals("One clock span in $key", 1, spans.size)
-            val span = spans.single()
-            assertEquals(expected, value.subSequence(value.getSpanStart(span), value.getSpanEnd(span)).toString())
-            expectedColor?.let { assertEquals(it, span.foregroundColor) }
-        }
-
-        fun captureTransparentProbe(pausedNotice: Notification) {
-            val testPackage = instrument.context.packageName
-            fun view(key: String, lines: Int) = RemoteViews(testPackage, com.airplane.scheduler.test.R.layout.inline_time_probe).apply {
-                setTextViewText(com.airplane.scheduler.test.R.id.probe_title, "Session paused")
-                setTextViewText(com.airplane.scheduler.test.R.id.probe_body, pausedNotice.extras.getCharSequence(key))
-                setInt(com.airplane.scheduler.test.R.id.probe_body, "setMaxLines", lines)
-                setColorInt(com.airplane.scheduler.test.R.id.probe_title, "setTextColor", 0xff202126.toInt(), 0xffe9e9ee.toInt())
-                setColorInt(com.airplane.scheduler.test.R.id.probe_body, "setTextColor", 0xff474750.toInt(), 0xffc9c8d0.toInt())
-            }
-            val candidate = Notification.Builder.recoverBuilder(context, pausedNotice.clone())
-                .setCustomContentView(view(Notification.EXTRA_TEXT, 1))
-                .setCustomBigContentView(view(Notification.EXTRA_BIG_TEXT, 8))
-                .setStyle(Notification.DecoratedCustomViewStyle())
-                .setOnlyAlertOnce(true)
-                .build()
-            manager.notify(ScheduleNotifications.SESSION_ID, candidate)
-            expectStyle("Session paused", pausedNotice.color, Notification.DecoratedCustomViewStyle::class.java)
-            runCatching {
-                capture("transparent-probe-collapsed", "Session paused", collapsed = true)
-                capture("transparent-probe-expanded", "Session paused", "Stay paused")
-                system(false)
-                capture("transparent-probe-live", "Session paused", "Stay paused")
-            }.onFailure { reports += "Transparent probe visibility: ${it.message}" }
+        fun assertClockText(n: Notification, key: String, expected: String) {
+            assertTrue(n.extras.getCharSequence(key).toString().contains(expected))
         }
 
         try {
@@ -208,16 +175,15 @@ class NotificationThemeIntegrationTest {
                         else -> R.color.notice_violet_dark_accent
                     }
                     val iconColor = context.getColor(if (appMode == "dark") darkColor else lightColor)
-                    val clockColor = context.getColor(if (systemDark) darkColor else lightColor)
-                    val n = expectStyle("Airplane mode on", iconColor, Notification.BigTextStyle::class.java)
-                    assertClock(n, Notification.EXTRA_TEXT, clock, clockColor)
-                    assertClock(n, Notification.EXTRA_BIG_TEXT, clock, clockColor)
+                    val n = expectStyle("Airplane mode on", iconColor, Notification.DecoratedCustomViewStyle::class.java)
+                    assertClockText(n, Notification.EXTRA_TEXT, clock)
+                    assertClockText(n, Notification.EXTRA_BIG_TEXT, clock)
                     assertEquals("Scheduled off at $clock.", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
-                    assertNull(n.contentView)
-                    assertNull(n.bigContentView)
+                    assertEquals(R.layout.notice_clock_compact, n.contentView.layoutId)
+                    assertEquals(R.layout.notice_clock_expanded, n.bigContentView.layoutId)
                     capture("$variant-collapsed", "Airplane mode on", collapsed = true)
                     if (variant == "violet-dark" || !probe) capture("$variant-expanded", "Airplane mode on", expanded = true)
-                    reports += "API ${Build.VERSION.SDK_INT} $variant systemDark=$systemDark clock=${clockColor.toUInt().toString(16)}"
+                    reports += "API ${Build.VERSION.SDK_INT} $variant systemDark=$systemDark clock=$clock"
                     if (probe) break
                 }
             }
@@ -230,12 +196,11 @@ class NotificationThemeIntegrationTest {
             publish(paletteRenderer)
             val pausedNotice = card("Session paused").notification
             assertPaused(pausedNotice)
-            assertClock(pausedNotice, Notification.EXTRA_TEXT, clock)
-            assertClock(pausedNotice, Notification.EXTRA_BIG_TEXT, clock)
+            assertClockText(pausedNotice, Notification.EXTRA_TEXT, clock)
+            assertClockText(pausedNotice, Notification.EXTRA_BIG_TEXT, clock)
             capture("paused-collapsed", "Session paused", collapsed = true)
             capture("paused-expanded", "Session paused", "Stay paused")
 
-            if (probe && Build.VERSION.SDK_INT >= 36) captureTransparentProbe(pausedNotice)
 
             if (!comparisonOnly && !probe) {
                 system(true)
@@ -248,15 +213,15 @@ class NotificationThemeIntegrationTest {
                         .toString().startsWith("Smart Resume after ") }
                 }
                 val earlyText = earliest.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-                assertClock(earliest, Notification.EXTRA_TEXT, earlyText.removePrefix("Smart Resume after ").removeSuffix("."))
-                assertClock(earliest, Notification.EXTRA_BIG_TEXT, clock)
+                assertClockText(earliest, Notification.EXTRA_TEXT, earlyText.removePrefix("Smart Resume after ").removeSuffix("."))
+                assertClockText(earliest, Notification.EXTRA_BIG_TEXT, clock)
                 // Same persisted interruption and notification ID across a process-independent
                 // renderer recreation and a preference change. No post or timeout reset.
                 configureAppearance("violet/light")
                 val renderer = ScheduleNotifications(context, delivery, log = reports::add)
                 publish(renderer)
                 expectStyle("Session paused", context.getColor(R.color.notice_violet_light_accent),
-                    Notification.BigTextStyle::class.java)
+                    Notification.DecoratedCustomViewStyle::class.java)
                 val before = card("Session paused")
                 val initialPosts = reports.count { it.startsWith("Notification posted") }
                 capture("live-before", "Session paused", "Stay paused", keepOpen = true)
@@ -345,19 +310,6 @@ class NotificationThemeIntegrationTest {
                 capture("320dp-165", "Session paused", "Stay paused")
                 reports += "Theme changes kept the original post, expiry and action. Confirmed ON used the new palette. " +
                     "Recovery dismissal and finished receipt were preserved. Native template used at 320dp and 165%."
-                if (Build.VERSION.SDK_INT >= 36) runCatching {
-                    // Compare the transparent custom candidate on the same system without
-                    // letting a prototype affect the preceding native lifecycle assertions.
-                    shell("wm size reset")
-                    shell("wm density reset")
-                    shell("settings put system font_scale 1.0")
-                    system(true)
-                    configureAppearance("violet/dark")
-                    publish(renderer, window = pausedWindow.copy(id = "transparent-probe"))
-                    val native = expectStyle("Session paused", context.getColor(R.color.notice_violet_dark_accent),
-                        Notification.BigTextStyle::class.java)
-                    captureTransparentProbe(native)
-                }.onFailure { reports += "Transparent probe unavailable: ${it.message}" }
                 // The next instrumentation process starts cold with this preset saved.
                 configureAppearance("mint/light")
             }
