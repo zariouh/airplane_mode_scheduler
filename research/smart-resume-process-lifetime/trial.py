@@ -110,10 +110,12 @@ def reset():
 
 
 @contextlib.contextmanager
-def trial(name, mode="hybrid", delay=0, backup=0, expiry=900):
+def trial(name, mode="hybrid", delay=0, backup=0, expiry=900, prepare=None):
     reset()
     mark(f"trial={name}")
     try:
+        if prepare is not None:
+            prepare()
         if not start(mode, delay, backup, expiry):
             raise RuntimeError("probe did not arm")
         yield
@@ -137,28 +139,33 @@ shell("settings", "put", "global", "stay_on_while_plugged_in", "0")
 (OUT / "device.txt").write_text(shell("getprop", "ro.build.fingerprint") + "\n" +
                                 shell("dumpsys", "activity", "settings") + "\n")
 
+def enable_battery_saver():
+    shell("dumpsys", "battery", "unplug")
+    shell("dumpsys", "battery", "set", "level", "15")
+    for _ in range(12):
+        if "mIsPowered=false" in shell("dumpsys", "power"):
+            break
+        time.sleep(.5)
+    mark("enable_battery_saver " + shell("cmd", "power", "set-mode", "1"))
+    for _ in range(12):
+        power = shell("dumpsys", "power")
+        if "Battery Saver is currently: ON" in power:
+            break
+        time.sleep(.5)
+    (OUT / "battery-saver-policy.txt").write_text(power + "\n")
+    if "Battery Saver is currently: ON" not in power:
+        raise RuntimeError("Battery Saver did not activate")
+
 if len(sys.argv) > 2 and sys.argv[2].startswith("lifecycle"):
-    with trial("battery-saver-cold", "backup", backup=38):
-        shell("dumpsys", "battery", "unplug")
-        shell("dumpsys", "battery", "set", "level", "15")
-        for _ in range(12):
-            if "mIsPowered=false" in shell("dumpsys", "power"):
-                break
-            time.sleep(.5)
-        mark("enable_battery_saver " + shell("cmd", "power", "set-mode", "1"))
-        for _ in range(12):
-            power = shell("dumpsys", "power")
-            if "Battery Saver is currently: ON" in power:
-                break
-            time.sleep(.5)
-        (OUT / "battery-saver-policy.txt").write_text(power + "\n")
-        if "Battery Saver is currently: ON" not in power:
-            raise RuntimeError("Battery Saver did not activate")
+    with trial("battery-saver-cold", "backup", backup=38, prepare=enable_battery_saver):
         background()
         kill()
         dump("battery-saver-cold", "before-lock")
         screen(True)
         time.sleep(82)
+
+    if sys.argv[2] == "lifecycle-battery":
+        sys.exit(0)
 
     with trial("remove-from-recents"):
         dump("remove-from-recents", "before-removal")

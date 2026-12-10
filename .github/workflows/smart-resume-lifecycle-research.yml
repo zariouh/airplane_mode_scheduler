@@ -27,7 +27,7 @@ jobs:
           java-version: '17'
       - name: Run lifecycle probe
         env:
-          LIFETIME_SUITE: lifecycle-controls
+          LIFETIME_SUITE: lifecycle-battery
           ANDROID_API: ${{ matrix.api }}
         run: bash research/smart-resume-process-lifetime/emulator.sh
       - name: Stage raw evidence

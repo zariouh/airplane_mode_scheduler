@@ -72,7 +72,7 @@ public class Probe extends Activity {
         title.setGravity(Gravity.CENTER);
         setContentView(title);
         Intent intent = getIntent();
-        if (intent.hasExtra("mode")) {
+        if (saved == null && intent.hasExtra("mode")) {
             String mode = intent.getStringExtra("mode");
             String life = UUID.randomUUID().toString();
             long delay = intent.getLongExtra("delay", 0) * 1000;
@@ -268,7 +268,7 @@ public class Probe extends Activity {
             MAIN.postDelayed(expiration, 90_000);
             return START_NOT_STICKY;
         }
-        @Override public void onTimeout(int startId, int type) { stopSelf(); }
+        @Override public void onTimeout(int startId) { stopSelf(); }
         @Override public void onDestroy() {
             MAIN.removeCallbacks(expiration);
             log(this, "fgs_exit");
