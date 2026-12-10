@@ -16,7 +16,7 @@ sha256sum -c <<'HASH'
 HASH
 for artifact in core service; do unzip -p "$artifact.aar" classes.jar > "$artifact.jar"; done
 unzip -p service.aar assets/main.jar > assets/main.jar
-javac --release 8 -cp "$platform:service.jar:core.jar" -d classes "$here/RootLab.java"
+javac --release 8 -cp "$platform:service.jar:core.jar" -d classes "$here/RootLab.java" "$here/CancelAction.java"
 jar cf lab.jar -C classes .
 "$tools/d8" --lib "$platform" --min-api 33 --output dex core.jar service.jar lab.jar
 "$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" --min-sdk-version 33 --target-sdk-version 36 -A assets -o resources.apk
@@ -24,3 +24,9 @@ jar cf lab.jar -C classes .
 keytool -genkeypair -keystore lab.p12 -storepass disposable -alias lab -keyalg RSA -keysize 2048 -validity 2 -dname CN=RootServiceLab >/dev/null 2>&1
 "$tools/zipalign" -f 4 resources.apk aligned.apk
 "$tools/apksigner" sign --ks lab.p12 --ks-pass pass:disposable --out lab.apk aligned.apk
+
+# Signed upgrade for the explicit replacement control.
+"$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" --version-code 2 --version-name 2 --min-sdk-version 33 --target-sdk-version 36 -A assets -o upgrade.apk
+(cd dex && zip -q ../upgrade.apk classes.dex)
+"$tools/zipalign" -f 4 upgrade.apk upgrade-aligned.apk
+"$tools/apksigner" sign --ks lab.p12 --ks-pass pass:disposable --out lab-v2.apk upgrade-aligned.apk

@@ -17,12 +17,12 @@ shell('locksettings','set-disabled','false')
 shell('settings','put','global','stay_on_while_plugged_in','0')
 adb('push',apks/'root/assets/main.jar','/data/local/tmp/optimal-official-main.jar')
 shell('chmod','0444','/data/local/tmp/optimal-official-main.jar')
-for case in ['cancel','force-stop','replace','uninstall','expiry']:
+for case in ['cancel','force-stop','replace','uninstall','user-stop','expiry']:
  assert 'Success' in adb('install','-r',apks/'root/lab.apk')
  shell('am','force-stop',pkg)
  shell('input','keyevent','KEYCODE_WAKEUP');shell('wm','dismiss-keyguard')
  shell('logcat','-c')
- shell('am','start','-W','-n',pkg+'/.RootLab','--ez','host','true')
+ shell('am','start','-W','-n',pkg+'/.RootLab','--ez','host','true','--ez','observeOnly',str(case=='user-stop').lower())
  uid=str(int(re.search(r'uid:(\d+)',shell('cmd','package','list','packages','-U',pkg))[1]))
  assert until('client_awaiting_host',8),logs()
  cmd=("su 0 /system/bin/timeout 99 /system/bin/env CLASSPATH=/data/local/tmp/optimal-official-main.jar "
@@ -35,9 +35,12 @@ for case in ['cancel','force-stop','replace','uninstall','expiry']:
     def live():return 'Uid:' in shell('su','0','cat','/proc/'+rootpid+'/status')
     d={'case':case,'rootpid':rootpid,'before':live()}
     shell('input','keyevent','KEYCODE_HOME')
-    if case=='cancel':d['cmd']=shell('am','start','-W','-n',pkg+'/.RootLab','--ez','cancel','true')
+    if case=='cancel':
+        d['cmd']=shell('am','start','-W','-n',pkg+'/.CancelAction','--ez','cancel','true')
+        assert until('cancel_requested',5),logs()
     elif case=='force-stop':d['cmd']=shell('am','force-stop',pkg)
-    elif case=='replace':d['cmd']=adb('install','-r',apks/'root/lab.apk')
+    elif case=='replace':d['cmd']=adb('install','--no-incremental','-r',apks/'root/lab-v2.apk')
+    elif case=='user-stop':d['cmd']=shell('cmd','activity','stop-app',pkg)
     elif case=='uninstall':d['cmd']=adb('uninstall',pkg)
     else:time.sleep(92)
     time.sleep(2)
@@ -47,6 +50,7 @@ for case in ['cancel','force-stop','replace','uninstall','expiry']:
     d['after_lock']=live()
     d['main_pid_after']=shell('pidof',pkg)
     d['logs']=logs()
+    d['exit']=shell('dumpsys','activity','exit-info',pkg)
     (out/(case+'.json')).write_text(json.dumps(d,indent=2))
  finally:
     proc.terminate();proc.wait(timeout=5)

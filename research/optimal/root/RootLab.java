@@ -21,6 +21,10 @@ public class RootLab extends Activity {
             " uid="+Process.myUid()+" cpu="+Process.getElapsedCpuTime()+" "+event);
     }
     static int boot(Context c) { return Settings.Global.getInt(c.getContentResolver(),"boot_count",-1); }
+    static long revision(Context c) {
+        try {return c.getPackageManager().getPackageInfo(c.getPackageName(),0).lastUpdateTime;}
+        catch(android.content.pm.PackageManager.NameNotFoundException absent){return -1;}
+    }
     final ServiceConnection connection = new ServiceConnection() {
         public void onServiceConnected(ComponentName n, IBinder b) { record("client_connected"); }
         public void onServiceDisconnected(ComponentName n) { record("client_disconnected"); }
@@ -46,10 +50,11 @@ public class RootLab extends Activity {
         long expires = now+(longTrial ? 36*60000L : 90000L);
         long earliest=now+(longTrial ? 300000L : 0L);
         getSharedPreferences("lab",0).edit().putString("token",generation).putLong("end",expires)
-            .putLong("earliest",earliest).putInt("boot",boot(this)).commit();
+            .putLong("earliest",earliest).putLong("revision",revision(this)).putInt("boot",boot(this)).commit();
         Intent callback = new Intent(this, Result.class).setData(Uri.parse("lab://lock/"+generation));
         PendingIntent ticket=PendingIntent.getBroadcast(this,0,callback,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
-        Intent request=new Intent(this, Watch.class).putExtra("ticket",ticket).putExtra("end",expires).putExtra("earliest",earliest);
+        Intent request=new Intent(this, Watch.class).putExtra("ticket",ticket).putExtra("end",expires).putExtra("earliest",earliest).putExtra("revision",revision(this))
+            .putExtra("observeOnly",getIntent().getBooleanExtra("observeOnly",false));
         if(!"bound".equals(getIntent().getStringExtra("mode"))) request.addCategory(RootService.CATEGORY_DAEMON_MODE);
         // For the debug-shell-assisted trial the laboratory host launches the pinned
         // upstream bootstrap independently. Never run a command supplied by an app.
@@ -65,7 +70,7 @@ public class RootLab extends Activity {
         public void onReceive(Context c,Intent i) {
             android.content.SharedPreferences p=c.getSharedPreferences("lab",0);
             boolean current=i.getData()!=null && i.getData().getLastPathSegment().equals(p.getString("token",null))
-                && SystemClock.elapsedRealtime()>=p.getLong("earliest",Long.MAX_VALUE) && p.getInt("boot",-1)==boot(c) && SystemClock.elapsedRealtime()<p.getLong("end",0);
+                && SystemClock.elapsedRealtime()>=p.getLong("earliest",Long.MAX_VALUE) && revision(c)>=0 && revision(c)==p.getLong("revision",-1) && p.getInt("boot",-1)==boot(c) && SystemClock.elapsedRealtime()<p.getLong("end",0);
             boolean rest=!c.getSystemService(PowerManager.class).isInteractive() && c.getSystemService(KeyguardManager.class).isKeyguardLocked();
             record("private_ticket_received current="+current+" resting="+rest);
             if(current && rest) p.edit().remove("token").commit();
@@ -77,11 +82,14 @@ public class RootLab extends Activity {
         BroadcastReceiver screen;
         DisplayManager.DisplayListener display;
         PendingIntent target;
-        long expires, earliest;
+        long expires, earliest, packageRevision;
+        boolean observeOnly;
         @Override public IBinder onBind(Intent i) {
             target=i.getParcelableExtra("ticket", PendingIntent.class);
             expires=Math.min(i.getLongExtra("end",0), SystemClock.elapsedRealtime()+36*60000L);
             earliest=i.getLongExtra("earliest",Long.MAX_VALUE);
+            packageRevision=i.getLongExtra("revision",-1);
+            observeOnly=i.getBooleanExtra("observeOnly",false);
             if (target==null || !target.isImmutable() || !getPackageName().equals(target.getCreatorPackage())
                     || target.getCreatorUid()!=getApplicationInfo().uid || expires<=SystemClock.elapsedRealtime()) {
                 record("invalid_ticket"); stopSelf(); return null;
@@ -125,6 +133,8 @@ public class RootLab extends Activity {
                 if(signaled && SystemClock.elapsedRealtime()>=earliest && !interactive && locked && target!=null){
                     int flags=getPackageManager().getApplicationInfo(getPackageName(),0).flags;
                     if((flags & android.content.pm.ApplicationInfo.FLAG_STOPPED)!=0){record("app_stopped");stopSelf();return;}
+                    if(packageRevision<0 || revision(this)!=packageRevision){record("package_changed");stopSelf();return;}
+                    if(observeOnly){record("observe_only_resting_package_unstopped");stopSelf();return;}
                     target.send(); target=null;record("immutable_ticket_sent");stopSelf();
                 }
             } catch(Exception e){record("event_failed "+e);stopSelf();}
