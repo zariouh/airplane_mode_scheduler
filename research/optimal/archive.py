@@ -14,14 +14,14 @@ def archive(raw, out):
     def record(key,label,value): section(writers.setdefault(key,[]),label,value)
     for d in sorted(raw.iterdir()):
         if not d.is_dir(): continue
-        if re.match(r'^(optimal|verified-parallel)-api\d+-minutes',d.name) and (d/'host.tsv').exists():
+        if re.match(r'^(optimal|verified-parallel|calibrated-parallel)-api\d+-minutes',d.name) and (d/'locked-power.txt').exists():
             record("interactive",d.name,(d/'host.tsv').read_text())
             if (d/'viewport.tsv').exists(): record("interactive","viewport",(d/'viewport.tsv').read_text())
             for phase in ['start','quiet','locked']:
                 power=(d/(phase+'-power.txt')).read_text()
                 record("interactive",phase+' power','\n'.join(l.strip() for l in power.splitlines() if 'mWakefulness=' in l))
             for f in sorted(d.glob('locked-*-events-*')): record("interactive",f.name,f.read_text())
-        if ('gate-' in d.name or d.name.startswith(('verified-cold','verified-late'))) and (d/'end-records.json').exists():
+        if ('gate-' in d.name or d.name.startswith(('verified-cold','verified-late','calibrated-cold','calibrated-late'))) and (d/'end-records.json').exists():
             record("conditional",d.name,(d/'gate.tsv').read_text())
             if (d/'viewport.tsv').exists():record("conditional","viewport",(d/'viewport.tsv').read_text())
             for phase in ['before','locked','end']:

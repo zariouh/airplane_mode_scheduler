@@ -55,15 +55,15 @@ def wakefulness(text):
 def summarize(raw, out):
     out.mkdir(parents=True,exist_ok=True)
     trials=[];waiting=[];dedicated=[]; costs=[]
-    for folder in sorted([*raw.glob('optimal-api*-minutes*'),*raw.glob('verified-parallel-api*-minutes*')]):
-        m=re.fullmatch(r'(?:optimal|verified-parallel)-api(\d+)-minutes(\d+)',folder.name)
-        if not m or not (folder/'host.tsv').exists():continue
+    for folder in sorted([*raw.glob('optimal-api*-minutes*'),*raw.glob('verified-parallel-api*-minutes*'),*raw.glob('calibrated-parallel-api*-minutes*')]):
+        m=re.fullmatch(r'(?:optimal|verified-parallel|calibrated-parallel)-api(\d+)-minutes(\d+)',folder.name)
+        if not m or not (folder/'locked-process.json').exists():continue
         api,minutes=map(int,m.groups())
         lock=mark(folder/'host.tsv','lock');end=mark(folder/'host.tsv','end')
         path=folder/'quiet-process.json'
         if not path.exists():continue
         snapshots=[{r['name']:r for r in json.loads((folder/(label+'-process.json')).read_text())} for label in ['start','quiet','locked']]
-        group='verified-parallel-wait' if folder.name.startswith('verified') else 'parallel-wait'
+        group='verified-parallel-wait' if folder.name.startswith(('verified','calibrated')) else 'parallel-wait'
         screen=wakefulness((folder/'quiet-power.txt').read_text())
         for mode in ['control','standard','hybrid','early','exempt','retained','split','display']:
             pkg='org.goairplane.'+mode
@@ -82,9 +82,9 @@ def summarize(raw, out):
                 line=rows_for_lock(data['api'],'lifecycle-'+path.name.split('-')[0],data['case'],mode,r['logs'].values(),
                     data['lock_ms'],data['end_ms'],r['before_lock'][''],r['after'][''],wakefulness(data['power_before']))
                 if line:trials.append(line)
-    for folder in sorted([*raw.glob('optimal-gate-*-api*'),*raw.glob('verified-cold-api*'),*raw.glob('verified-late-api*')]):
-        case,api=re.fullmatch(r'(?:optimal-gate|verified)-(\w+)-api(\d+)(?:-minutes0)?',folder.name).groups()
-        group='verified-conditional' if folder.name.startswith('verified') else 'conditional'
+    for folder in sorted([*raw.glob('optimal-gate-*-api*'),*raw.glob('verified-cold-api*'),*raw.glob('verified-late-api*'),*raw.glob('calibrated-cold-api*'),*raw.glob('calibrated-late-api*')]):
+        case,api=re.fullmatch(r'(?:optimal-gate|verified|calibrated)-(\w+)-api(\d+)(?:-minutes0)?',folder.name).groups()
+        group='verified-conditional' if folder.name.startswith(('verified','calibrated')) else 'conditional'
         if not (folder/'end-records.json').exists():continue
         lock=mark(folder/'gate.tsv','lock'); end=mark(folder/'gate.tsv','end')
         for mode,r in json.loads((folder/'end-records.json').read_text()).items():
