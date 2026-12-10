@@ -14,7 +14,7 @@ key="$(mktemp -d)"
 trap 'rm -rf -- "$key"' EXIT
 keytool -genkeypair -keystore "$key/fixture.p12" -storepass emulatortest -alias fixture \
     -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Disposable Emulator Fixture' >/dev/null 2>&1
-for variant in control standard hybrid early exempt retained split display; do
+for variant in ${PROBE_VARIANTS:-control standard hybrid early exempt retained split display}; do
 "$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" \
     --rename-manifest-package "org.goairplane.$variant" --min-sdk-version 33 --target-sdk-version 36 -o "$output/resources.apk"
 (cd "$output/dex" && zip -q "$output/resources.apk" classes.dex)

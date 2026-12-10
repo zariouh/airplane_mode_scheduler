@@ -38,6 +38,22 @@ public class Probe extends Activity {
             .setData(Uri.parse("resume-lab://request/" + token));
         return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_IMMUTABLE);
     }
+    static boolean gated(Context c) {return mode(c).equals("gated") || mode(c).equals("coldgate");}
+    static void idleJob(Context c, String token,long minimum) {
+        PersistableBundle extras = new PersistableBundle();
+        extras.putString("token",token);
+        JobInfo.Builder job=new JobInfo.Builder(71,new ComponentName(c,Idle.class))
+            .setRequiresDeviceIdle(true).setExtras(extras);
+        if(minimum>0) job.setMinimumLatency(minimum);
+        int result=c.getSystemService(JobScheduler.class).schedule(job.build());
+        log(c,"job_set result="+result+" minimum="+minimum);
+    }
+    static void conditionalDeadline(Context c,long due) {
+        SharedPreferences p=prefs(c);
+        String token=p.getString("token",null);
+        if(token!=null && !p.getBoolean("done",false) && !p.getBoolean("deadline",false) &&
+            p.edit().putBoolean("deadline",true).commit()) alarm(c,token,due,"initial");
+    }
     static void alarm(Context c, String token, long when, String source) {
         c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
             when, ticket(c, token, source));
@@ -55,14 +71,19 @@ public class Probe extends Activity {
         log(c, "arm " + mode(c) + " due=" + due + " end=" + end);
         String m = mode(c);
         if (m.equals("control")) return;
-        if (m.equals("retained") || m.equals("split") || m.equals("display")) {
+        if (gated(c) || m.equals("idleonly")) {
+            idleJob(c,token,Math.max(0,due-now()));
+            if(m.equals("idleonly")) return;
+            if(!interactive(c)) conditionalDeadline(c,due);
+        }
+        if (m.equals("retained") || m.equals("split") || m.equals("display") || m.equals("gated")) {
             Intent service = new Intent(c, m.equals("split") ? Split.class : Watch.class)
                 .putExtra("due",due).putExtra("end",end).putExtra("ticket",ticket(c, token, "live"));
             c.startForegroundService(service);
-        } else if (m.equals("early") || m.equals("exempt")) {
+        } else if (m.equals("early") || m.equals("exempt") || m.equals("coldgate")) {
             listen(c, due, ticket(c,token,"live"));
         }
-        alarm(c,token,due,"initial");
+        if(!gated(c)) alarm(c,token,due,"initial");
     }
     static void listen(Context c, long due, PendingIntent pi) {
         if(listener != null) return;
@@ -82,7 +103,11 @@ public class Probe extends Activity {
     static void opportunity(Context c, long due, PendingIntent pi) {
         long event = now();
         log(c,"event interactive=" + interactive(c) + " locked=" + locked(c));
-        if(event < due || interactive(c)) return;
+        if(event < due) {
+            if(gated(c) && !interactive(c)) conditionalDeadline(c,due);
+            return;
+        }
+        if(interactive(c)) return;
         if(locked(c)) send(c,pi);
         else {
             long generation = cycle;
@@ -129,11 +154,7 @@ public class Probe extends Activity {
             if(source.equals("next")) alarm(c,token,now()+1800000,"last");
         } else if(mode(c).equals("hybrid") && source.equals("initial")) {
             listen(c,p.getLong("due",0),ticket(c,token,"live"));
-            PersistableBundle extras = new PersistableBundle();
-            extras.putString("token",token);
-            int result=c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(71,
-                new ComponentName(c,Idle.class)).setRequiresDeviceIdle(true).setExtras(extras).build());
-            log(c,"job_set result=" + result);
+            idleJob(c,token,0);
         }
     }
     public static class Idle extends JobService {

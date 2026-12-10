@@ -33,6 +33,8 @@ here="$(dirname "$0")"
 if [[ "${ROOT_EXPERIMENT:-0}" == 1 ]]; then
     bash "$here/root/build.sh" "$RUNNER_TEMP/lifetime-apk"
     python3 -u "$here/root/trial.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+elif [[ "${GATE_EXPERIMENT:-0}" == 1 ]]; then
+    python3 -u "$here/gate.py" "$out" "$RUNNER_TEMP/lifetime-apk" "$GATE_CASE"
 elif [[ "${STATE_EXPERIMENT:-0}" == 1 ]]; then
     python3 -u "$here/states.py" "$out" "$RUNNER_TEMP/lifetime-apk"
 else
