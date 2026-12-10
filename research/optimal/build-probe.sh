@@ -7,7 +7,7 @@ sdk="${ANDROID_HOME:?}"
 tools="$sdk/build-tools/36.0.0"
 platform="$sdk/platforms/android-36/android.jar"
 mkdir -p "$output/classes" "$output/dex"
-javac --release 8 -cp "$platform" -d "$output/classes" "$here/Probe.java" "$here/StartContext.java"
+javac --release 8 -cp "$platform" -d "$output/classes" "$here/Probe.java" "$here/StartContext.java" "$here/LifetimeDiagnostics.java"
 jar cf "$output/classes.jar" -C "$output/classes" .
 "$tools/d8" --lib "$platform" --min-api 24 --output "$output/dex" "$output/classes.jar"
 manifest="$here/AndroidManifest.xml"

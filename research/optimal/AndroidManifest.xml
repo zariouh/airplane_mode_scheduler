@@ -3,6 +3,7 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <application android:debuggable="true" android:label="Resume research">
+  <activity android:name="org.goairplane.optimal.LifetimeDiagnostics" android:exported="true"/>
   <activity android:name="org.goairplane.optimal.Probe" android:exported="true"/>
   <receiver android:name="org.goairplane.optimal.Probe$Evaluate" android:exported="false"/>
   <service android:name="org.goairplane.optimal.Probe$Idle" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>

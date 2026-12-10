@@ -7,6 +7,7 @@
   <activity android:name="org.goairplane.optimal.StartContext" android:exported="true"/>
   <service android:name="org.goairplane.optimal.StartContext$Change" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
   <receiver android:name="org.goairplane.optimal.StartContext$Alarm" android:exported="false"/>
+  <activity android:name="org.goairplane.optimal.LifetimeDiagnostics" android:exported="true"/>
   <activity android:name="org.goairplane.optimal.Probe" android:exported="true"/>
   <receiver android:name="org.goairplane.optimal.Probe$Evaluate" android:exported="false"/>
   <service android:name="org.goairplane.optimal.Probe$Idle" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>

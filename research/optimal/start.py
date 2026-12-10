@@ -26,6 +26,6 @@ time.sleep(125)
 shell('input','keyevent','KEYCODE_SLEEP');time.sleep(12)
 for v in variants:
  pkg='org.goairplane.'+v
- logs=[shell('run-as',pkg,'cat','files/'+f) for f in shell('run-as',pkg,'ls','files').split() if re.fullmatch('events-\d+',f)]
+ logs=[shell('run-as',pkg,'cat','files/'+f) for f in shell('run-as',pkg,'ls','files').split() if re.fullmatch(r'events-\d+',f)]
  (out/(v+'.txt')).write_text('\n'.join(logs)+'\n')
  if v[-1]=='1':shell('cmd','deviceidle','whitelist','-'+pkg)

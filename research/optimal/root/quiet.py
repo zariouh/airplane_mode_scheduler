@@ -64,7 +64,7 @@ try:
  (out/'handoff.txt').write_text(logs())
  for m in modes:
     p='org.goairplane.'+m
-    (out/(m+'.txt')).write_text('\n'.join(shell('run-as',p,'cat','files/'+f) for f in shell('run-as',p,'ls','files').split() if re.fullmatch('events-\d+',f)))
+    (out/(m+'.txt')).write_text('\n'.join(shell('run-as',p,'cat','files/'+f) for f in shell('run-as',p,'ls','files').split() if re.fullmatch(r'events-\d+',f)))
 finally:
  if rootpid and proc.poll() is None:
     if 'optimal-root-lab' in shell('su','0','cat','/proc/'+rootpid+'/cmdline'):

@@ -48,7 +48,7 @@ for run,m in enumerate(order+list(reversed(order))):
     shell('input','keyevent','KEYCODE_SLEEP')
     time.sleep(10)
     data['end']=snapshot(pkg)
-    data['logs']={f:shell('run-as',pkg,'cat','files/'+f) for f in shell('run-as',pkg,'ls','files').split() if re.fullmatch('events-\d+',f)}
+    data['logs']={f:shell('run-as',pkg,'cat','files/'+f) for f in shell('run-as',pkg,'ls','files').split() if re.fullmatch(r'events-\d+',f)}
     (out/f'resource-{run:02}-{m}.json').write_text(json.dumps(data,indent=2))
     print(run,m,flush=True)
     shell('am','force-stop',pkg)  # end this cohort before starting the next

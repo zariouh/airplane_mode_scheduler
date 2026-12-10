@@ -20,6 +20,10 @@ replace('AutomaticResume', 'fun canCheckLive(elapsed: Long) = waiting &&',
         'fun canCheckLive(elapsed: Long) = managed && policy == ResumePolicy.SMART &&')
 replace('SessionMonitor', 'it.interruption == null && it.eligible && monitoring()', 
         '(it.interruption == null || serviceRequested && liveRequest(subscribe = true) != null) && it.eligible && monitoring()')
+replace('SchedulerRuntime', 'val request = monitor.liveRequest() ?: return',
+        'val request = monitor.liveRequest() ?: return\n        if (elapsed < request.earliest) return')
+replace('SessionMonitor', '(!it.managed || it.deferredGeneration != null || it.canUseOpportunity(elapsed)',
+        '(!it.managed || it.alarmAt != null || it.deferredGeneration != null || it.canUseOpportunity(elapsed)')
 # Instrumentation supplies only a Boolean toggle in this build. Keep the executor,
 # bounded command wake lock, before-write fence and real setting readbacks.
 replace('AirplaneModeManager', 'internal class AirplaneModeManager', 

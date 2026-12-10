@@ -41,6 +41,8 @@ if [[ "${ROOT_EXPERIMENT:-0}" == 1 ]]; then
     fi
 elif [[ "${RESOURCE_EXPERIMENT:-0}" == 1 ]]; then
     python3 -u "$here/resources.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+elif [[ "${DIAGNOSTIC_EXPERIMENT:-0}" == 1 ]]; then
+    python3 -u "$here/diagnostics.py" "$out" "$RUNNER_TEMP/lifetime-apk"
 elif [[ "${START_EXPERIMENT:-0}" == 1 ]]; then
     python3 -u "$here/start.py" "$out" "$RUNNER_TEMP/lifetime-apk"
 elif [[ "${GATE_EXPERIMENT:-0}" == 1 ]]; then
