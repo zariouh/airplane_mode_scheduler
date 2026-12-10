@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.goairplane.rootlab">
+ <application android:debuggable="true" android:label="Read-only resume research">
+  <activity android:name=".RootLab" android:exported="true"/>
+  <receiver android:name=".RootLab$Result" android:exported="false"/>
+ </application>
+</manifest>

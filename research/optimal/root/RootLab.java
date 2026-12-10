@@ -1,0 +1,102 @@
+// Disposable read-only root-service client. The immutable ticket cannot switch any setting.
+package org.goairplane.rootlab;
+
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.os.Process;
+import android.provider.Settings;
+import android.util.Log;
+import com.topjohnwu.superuser.ipc.RootService;
+import com.topjohnwu.superuser.Shell;
+import java.util.UUID;
+
+public class RootLab extends Activity {
+    static final String TAG = "RESUME_ROOT_LAB";
+    static void record(String event) {
+        Log.i(TAG, SystemClock.elapsedRealtime()+" up="+SystemClock.uptimeMillis()+" pid="+Process.myPid()+
+            " uid="+Process.myUid()+" cpu="+Process.getElapsedCpuTime()+" "+event);
+    }
+    static int boot(Context c) { return Settings.Global.getInt(c.getContentResolver(),"boot_count",-1); }
+    final ServiceConnection connection = new ServiceConnection() {
+        public void onServiceConnected(ComponentName n, IBinder b) { record("client_connected"); }
+        public void onServiceDisconnected(ComponentName n) { record("client_disconnected"); }
+    };
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if(saved != null) return;
+        String generation = UUID.randomUUID().toString();
+        long expires = SystemClock.elapsedRealtime()+90000;
+        getSharedPreferences("lab",0).edit().putString("token",generation).putLong("end",expires)
+            .putInt("boot",boot(this)).commit();
+        Intent callback = new Intent(this, Result.class).setData(Uri.parse("lab://lock/"+generation));
+        PendingIntent ticket=PendingIntent.getBroadcast(this,0,callback,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
+        Intent request=new Intent(this, Watch.class).putExtra("ticket",ticket).putExtra("end",expires);
+        if(!"bound".equals(getIntent().getStringExtra("mode"))) request.addCategory(RootService.CATEGORY_DAEMON_MODE);
+        // For the debug-shell-assisted trial the laboratory host launches the pinned
+        // upstream bootstrap independently. Never run a command supplied by an app.
+        if(getIntent().getBooleanExtra("host", false)) {
+            Shell.Task launch=RootService.bindOrTask(request,Runnable::run,connection);
+            record("client_awaiting_host requested="+(launch != null));
+        } else {
+            RootService.bind(request,connection);
+            Shell.getShell(shell -> record("client_libsu_root="+shell.isRoot()));
+        }
+    }
+    public static class Result extends BroadcastReceiver {
+        public void onReceive(Context c,Intent i) {
+            android.content.SharedPreferences p=c.getSharedPreferences("lab",0);
+            boolean current=i.getData()!=null && i.getData().getLastPathSegment().equals(p.getString("token",null))
+                && p.getInt("boot",-1)==boot(c) && SystemClock.elapsedRealtime()<p.getLong("end",0);
+            boolean rest=!c.getSystemService(PowerManager.class).isInteractive() && c.getSystemService(KeyguardManager.class).isKeyguardLocked();
+            record("private_ticket_received current="+current+" resting="+rest);
+            if(current && rest) p.edit().remove("token").commit();
+        }
+    }
+    public static class Watch extends RootService {
+        final Handler handler=new Handler(Looper.getMainLooper());
+        KeyguardManager.KeyguardLockedStateListener lock;
+        BroadcastReceiver screen;
+        PendingIntent target;
+        long expires;
+        @Override public IBinder onBind(Intent i) {
+            target=i.getParcelableExtra("ticket", PendingIntent.class);
+            expires=Math.min(i.getLongExtra("end",0), SystemClock.elapsedRealtime()+90000);
+            if (target==null || !target.isImmutable() || !getPackageName().equals(target.getCreatorPackage())
+                    || target.getCreatorUid()!=getApplicationInfo().uid || expires<=SystemClock.elapsedRealtime()) {
+                record("invalid_ticket"); stopSelf(); return null;
+            }
+            record("root_bound expiry="+expires);
+            handler.postDelayed(this::stopSelf,expires-SystemClock.elapsedRealtime());
+            try {
+                lock=value -> opportunity("keyguard",value);
+                getSystemService(KeyguardManager.class).addKeyguardLockedStateListener(handler::post,lock);
+                record("keyguard_subscribed");
+            } catch(RuntimeException e) { lock=null;record("keyguard_unavailable "+e); }
+            try {
+                screen=new BroadcastReceiver(){public void onReceive(Context c,Intent intent){opportunity("screen",true);}};
+                registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
+                record("screen_subscribed");
+            } catch(RuntimeException e) { screen=null;record("screen_unavailable "+e); }
+            return new Binder();
+        }
+        void opportunity(String source,boolean signaled) {
+            try {
+                boolean interactive=getSystemService(PowerManager.class).isInteractive();
+                boolean locked=getSystemService(KeyguardManager.class).isKeyguardLocked();
+                record(source+" signal="+signaled+" interactive="+interactive+" keyguard="+locked);
+                if(SystemClock.elapsedRealtime()>=expires) {stopSelf();return;}
+                if(signaled && !interactive && locked && target!=null){
+                    target.send(); target=null;record("immutable_ticket_sent");stopSelf();
+                }
+            } catch(Exception e){record("event_failed "+e);stopSelf();}
+        }
+        @Override public void onDestroy() {
+            handler.removeCallbacksAndMessages(null);
+            if(lock!=null) getSystemService(KeyguardManager.class).removeKeyguardLockedStateListener(lock);
+            if(screen!=null) unregisterReceiver(screen);
+            record("root_destroyed");
+        }
+    }
+}

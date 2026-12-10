@@ -29,4 +29,12 @@ adb shell settings put secure user_setup_complete 1
 adb shell cmd statusbar disable-for-setup false
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
-python3 -u "$(dirname "$0")/experiment.py" "$out" "$RUNNER_TEMP/lifetime-apk" "$WAIT_MINUTES"
+here="$(dirname "$0")"
+if [[ "${ROOT_EXPERIMENT:-0}" == 1 ]]; then
+    bash "$here/root/build.sh" "$RUNNER_TEMP/lifetime-apk"
+    python3 -u "$here/root/trial.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+elif [[ "${STATE_EXPERIMENT:-0}" == 1 ]]; then
+    python3 -u "$here/states.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+else
+    python3 -u "$here/experiment.py" "$out" "$RUNNER_TEMP/lifetime-apk" "$WAIT_MINUTES"
+fi
