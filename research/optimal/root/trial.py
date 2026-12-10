@@ -27,6 +27,8 @@ assert "Success" in adb("install",build/"root/lab.apk")
 identity=shell("cmd","package","list","packages","-U",pkg)
 uid=str(int(re.search(r"uid:(\d+)",identity)[1]))
 note("getenforce="+shell("getenforce")+" shell su="+shell("su","0","id")+" app su="+shell("run-as",pkg,"su","0","id"))
+note("swipe lock enabled="+shell("locksettings","set-disabled","false"))
+shell("settings","put","global","stay_on_while_plugged_in","0")
 for path in ["app-grant","bound","daemon"]:
     shell("input","keyevent","KEYCODE_WAKEUP")
     shell("wm","dismiss-keyguard")
@@ -54,7 +56,23 @@ for path in ["app-grant","bound","daemon"]:
         time.sleep(1)
         note("daemon client pid_after="+shell("pidof",pkg))
     shell("input","keyevent","KEYCODE_SLEEP")
-    seen=await_line("private_ticket_received",6)
+    time.sleep(2)
+    def systemstate():
+        return [l.strip() for source in ["power","window policy"] for l in shell("dumpsys",source).splitlines()
+                if any(k in l for k in ["mWakefulness=","showing=","mKeyguardOccluded=","inputRestricted="])]
+    note(path+" first lock state "+str(systemstate())+" daemon_pid="+shell("pidof","optimal-root-lab"))
+    seen=await_line("private_ticket_received",17)
+    if connected and not seen:
+        shell("input","keyevent","KEYCODE_WAKEUP")
+        shell("wm","dismiss-keyguard")
+        time.sleep(2)
+        note(path+" unlocked state "+str(systemstate()))
+        shell("input","keyevent","KEYCODE_SLEEP")
+        seen=await_line("private_ticket_received",14)
+    raw=shell("logcat","-d","-t","3500")
+    filtered=[l for l in raw.splitlines() if any(x in l for x in ["optimal-root-lab","keyguard_subscribed","org.goairplane.rootlab","RESUME_ROOT_LAB","avc: denied","Unable to find app for caller"])]
+    (out/(path+"-platform.txt")).write_text("\n".join(filtered)+"\n")
+
     note(path+" private_receiver="+str(seen)+" client_pid="+shell("pidof",pkg))
     (out/("root-"+path+".txt")).write_text(log()+"\n")
     if proc:

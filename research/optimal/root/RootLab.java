@@ -2,6 +2,8 @@
 package org.goairplane.rootlab;
 
 import android.app.*;
+import android.hardware.display.DisplayManager;
+import android.view.Display;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -58,6 +60,7 @@ public class RootLab extends Activity {
         final Handler handler=new Handler(Looper.getMainLooper());
         KeyguardManager.KeyguardLockedStateListener lock;
         BroadcastReceiver screen;
+        DisplayManager.DisplayListener display;
         PendingIntent target;
         long expires;
         @Override public IBinder onBind(Intent i) {
@@ -79,6 +82,22 @@ public class RootLab extends Activity {
                 registerReceiver(screen,new IntentFilter(Intent.ACTION_SCREEN_OFF),Context.RECEIVER_NOT_EXPORTED);
                 record("screen_subscribed");
             } catch(RuntimeException e) { screen=null;record("screen_unavailable "+e); }
+            try {
+                DisplayManager dm=getSystemService(DisplayManager.class);
+                display=new DisplayManager.DisplayListener(){
+                    public void onDisplayAdded(int id) {}
+                    public void onDisplayRemoved(int id) {}
+                    public void onDisplayChanged(int id) {
+                        if(id!=Display.DEFAULT_DISPLAY) return;
+                        Display d=dm.getDisplay(id);
+                        opportunity("display",d!=null && d.getState()==Display.STATE_OFF);
+                    }
+                };
+                dm.registerDisplayListener(display,handler);
+                record("display_subscribed");
+            } catch(RuntimeException e) {display=null;record("display_unavailable "+e);}
+            // One diagnostic sample per binding, never an authorization path.
+            handler.postDelayed(()->opportunity("diagnostic_sample",false),10000);
             return new Binder();
         }
         void opportunity(String source,boolean signaled) {
@@ -96,6 +115,7 @@ public class RootLab extends Activity {
             handler.removeCallbacksAndMessages(null);
             if(lock!=null) getSystemService(KeyguardManager.class).removeKeyguardLockedStateListener(lock);
             if(screen!=null) unregisterReceiver(screen);
+            if(display!=null) getSystemService(DisplayManager.class).unregisterDisplayListener(display);
             record("root_destroyed");
         }
     }
