@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.goairplane.optimal">
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <application android:debuggable="true" android:label="Resume research">
+  <activity android:name="org.goairplane.optimal.Probe" android:exported="true"/>
+  <receiver android:name="org.goairplane.optimal.Probe$Evaluate" android:exported="false"/>
+  <service android:name="org.goairplane.optimal.Probe$Idle" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+  <service android:name="org.goairplane.optimal.Probe$Watch" android:exported="false" android:foregroundServiceType="specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Disposable session event research"/>
+  </service>
+  <service android:name="org.goairplane.optimal.Probe$Split" android:exported="false" android:process=":watch" android:foregroundServiceType="specialUse">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Disposable session event research"/>
+  </service>
+ </application>
+</manifest>
