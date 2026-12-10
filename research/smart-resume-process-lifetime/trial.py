@@ -2,7 +2,6 @@
 """Collect on a disposable Android emulator. No host writes a production preference."""
 import contextlib
 from pathlib import Path
-import re
 import subprocess
 import sys
 import time
@@ -100,6 +99,7 @@ def dump(name, step):
 
 def reset():
     shell("dumpsys", "deviceidle", "unforce")
+    shell("cmd", "power", "set-mode", "0")
     shell("dumpsys", "battery", "reset")
     screen(False)
     shell("pm", "clear", PACKAGE)  # Between independent trials only.
@@ -135,6 +135,48 @@ shell("settings", "put", "system", "screen_off_timeout", "1200000")
 shell("settings", "put", "global", "stay_on_while_plugged_in", "0")
 (OUT / "device.txt").write_text(shell("getprop", "ro.build.fingerprint") + "\n" +
                                 shell("dumpsys", "activity", "settings") + "\n")
+
+if len(sys.argv) > 2 and sys.argv[2] == "lifecycle":
+    with trial("battery-saver-cold", "backup", backup=38):
+        shell("dumpsys", "battery", "unplug")
+        mark("enable_battery_saver " + shell("cmd", "power", "set-mode", "1"))
+        power = shell("dumpsys", "power")
+        (OUT / "battery-saver-policy.txt").write_text(power + "\n")
+        background()
+        kill()
+        dump("battery-saver-cold", "before-lock")
+        screen(True)
+        time.sleep(82)
+
+    with trial("remove-from-recents"):
+        dump("remove-from-recents", "before-removal")
+        shell("input", "keyevent", "KEYCODE_APP_SWITCH")
+        time.sleep(1)
+        # The disposable Pixel AVD is configured for its default portrait display.
+        width, height = (int(n) for n in shell("wm", "size").split()[-1].split("x"))
+        shell("input", "swipe", str(width // 2), str(height // 2),
+              str(width // 2), str(height // 10), "350")
+        time.sleep(2)
+        recents = shell("dumpsys", "activity", "recents")
+        (OUT / "remove-from-recents-after-swipe.txt").write_text(recents + "\n")
+        snapshot = recents.split("Recent tasks:", 1)[-1].split("Visible recent tasks", 1)[0]
+        mark(f"recent_task_contains_package={PACKAGE in snapshot}")
+        dump("remove-from-recents", "before-lock")
+        screen(True)
+        time.sleep(12)
+
+    with trial("extended-interactive"):
+        background()
+        # Engage the launcher periodically over five minutes. Do not touch the probe.
+        for _ in range(5):
+            time.sleep(58)
+            shell("input", "keyevent", "KEYCODE_HOME")
+            state("interactive_control")
+        dump("extended-interactive", "before-lock")
+        screen(True)
+        time.sleep(18)
+    (OUT / "battery.txt").write_text(shell("dumpsys", "batterystats", "--charged", PACKAGE) + "\n")
+    sys.exit(0)
 
 for repeat in (1, 2):
     for name, foreground, settle in [("visible", True, 0), ("background", False, 2), ("cached", False, 20)]:

@@ -30,4 +30,4 @@ adb shell cmd statusbar disable-for-setup false
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install "$RUNNER_TEMP/lifetime-apk/probe.apk"
-python3 -u "$(dirname "$0")/trial.py" "$out"
+python3 -u "$(dirname "$0")/trial.py" "$out" "${LIFETIME_SUITE:-delivery}"
