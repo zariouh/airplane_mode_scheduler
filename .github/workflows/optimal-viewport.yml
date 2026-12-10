@@ -1,0 +1,46 @@
+name: Verified interactive lock and natural cold control
+on:
+  push:
+    branches: [research/smart-resume-optimal-architecture]
+    paths: [.github/workflows/optimal-viewport.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery-probe:
+    if: github.ref == 'refs/heads/research/smart-resume-optimal-architecture'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: 36, minutes: 30, gate: 0, case: parallel}
+          - {api: 36, minutes: 120, gate: 0, case: parallel}
+          - {api: 36, minutes: 0, gate: 1, case: cold}
+          - {api: 35, minutes: 0, gate: 1, case: late}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 145
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run delivery probe
+        env:
+          VERIFY_VIEWPORT: '1'
+          PROBE_VARIANTS: control standard hybrid early exempt retained split display gated coldgate idleonly
+          GATE_EXPERIMENT: ${{ matrix.gate }}
+          GATE_CASE: ${{ matrix.case }}
+          WAIT_MINUTES: ${{ matrix.minutes }}
+          ANDROID_API: ${{ matrix.api }}
+        run: bash research/optimal/emulator.sh
+      - name: Stage raw evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-${{ matrix.case }}-api${{ matrix.api }}-minutes${{ matrix.minutes }}
+          path: ${{ runner.temp }}/lifetime-evidence

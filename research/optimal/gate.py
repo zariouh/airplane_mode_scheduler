@@ -1,4 +1,5 @@
 """Parallel UID comparisons. No host polling in the actual waiting intervals."""
+import viewport
 import sys
 from pathlib import Path
 import json,subprocess,time,re
@@ -32,12 +33,14 @@ shell('cmd','connectivity','airplane-mode','disable')
 shell('dumpsys','battery','unplug')
 shell('locksettings','set-disabled','false')
 shell('wm','dismiss-keyguard')
+viewport.prepare(out)
 for m in modes:assert 'Success' in adb('install','-g',apks/(m+'.apk'))
 shell('dumpsys','batterystats','--reset')
 for m in modes:
     p='org.goairplane.'+m
     assert 'Status: ok' in shell('am','start','-W','-n',p+'/org.goairplane.optimal.Probe','--el','minMs',300000,'--el','windowMs',5600000)
 shell('input','keyevent','KEYCODE_HOME')
+viewport.awake(out,'launch completed')
 capture('start')
 if condition in ['late','cold']:
     time.sleep(420)
@@ -48,10 +51,12 @@ if condition=='cold':
         pid=shell('pidof',pkg)
         if pid.isdigit():shell('run-as',pkg,'kill','-15',pid)
     time.sleep(3)
+viewport.awake(out,'before lock')
 capture('before')
 mark('lock')
 shell('input','keyevent','KEYCODE_SLEEP')
 time.sleep(12)
+viewport.locked(out)
 capture('locked')
 # Give OS idleness, min latency, batching, and natural cold starts a meaningful window.
 time.sleep(43*60 if condition=='cold' else 13*60 if condition=='before' else 2*60)
