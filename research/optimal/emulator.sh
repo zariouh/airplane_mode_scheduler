@@ -32,7 +32,9 @@ adb shell wm dismiss-keyguard
 here="$(dirname "$0")"
 if [[ "${ROOT_EXPERIMENT:-0}" == 1 ]]; then
     bash "$here/root/build.sh" "$RUNNER_TEMP/lifetime-apk"
-    if [[ "${ROOT_LONG:-0}" == 1 ]]; then
+    if [[ "${ROOT_CANCEL:-0}" == 1 ]]; then
+        python3 -u "$here/root/invalidation.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+    elif [[ "${ROOT_LONG:-0}" == 1 ]]; then
         python3 -u "$here/root/quiet.py" "$out" "$RUNNER_TEMP/lifetime-apk"
     else
         python3 -u "$here/root/trial.py" "$out" "$RUNNER_TEMP/lifetime-apk"

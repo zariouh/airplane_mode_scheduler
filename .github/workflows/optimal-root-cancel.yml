@@ -1,0 +1,40 @@
+name: Read-only helper cancellation, explicit stop and expiry controls
+on:
+  push:
+    branches: [research/smart-resume-optimal-architecture]
+    paths: [.github/workflows/optimal-root-cancel.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery-probe:
+    if: github.ref == 'refs/heads/research/smart-resume-optimal-architecture'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run delivery probe
+        env:
+          ROOT_EXPERIMENT: 1
+          ROOT_CANCEL: 1
+          PROBE_VARIANTS: control retained split gated
+          ANDROID_API: ${{ matrix.api }}
+        run: bash research/optimal/emulator.sh
+      - name: Stage raw evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: optimal-root-cancel-api${{ matrix.api }}
+          path: ${{ runner.temp }}/lifetime-evidence

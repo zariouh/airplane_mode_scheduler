@@ -28,6 +28,18 @@ public class RootLab extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         if(saved != null) return;
+        if (getIntent().getBooleanExtra("cancel",false)) {
+            android.content.SharedPreferences state=getSharedPreferences("lab",0);
+            String old=state.getString("token",null);
+            state.edit().remove("token").commit();
+            if(old!=null){
+                Intent previous=new Intent(this,Result.class).setData(Uri.parse("lab://lock/"+old));
+                PendingIntent pi=PendingIntent.getBroadcast(this,0,previous,PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
+                if(pi!=null) pi.cancel();
+            }
+            RootService.stopOrTask(new Intent(this,Watch.class).addCategory(RootService.CATEGORY_DAEMON_MODE));
+            record("cancel_requested");return;
+        }
         String generation = UUID.randomUUID().toString();
         long now=SystemClock.elapsedRealtime();
         boolean longTrial=getIntent().getBooleanExtra("longTrial",false);
