@@ -2,6 +2,7 @@
 """Collect on a disposable Android emulator. No host writes a production preference."""
 import contextlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -136,12 +137,23 @@ shell("settings", "put", "global", "stay_on_while_plugged_in", "0")
 (OUT / "device.txt").write_text(shell("getprop", "ro.build.fingerprint") + "\n" +
                                 shell("dumpsys", "activity", "settings") + "\n")
 
-if len(sys.argv) > 2 and sys.argv[2] == "lifecycle":
+if len(sys.argv) > 2 and sys.argv[2].startswith("lifecycle"):
     with trial("battery-saver-cold", "backup", backup=38):
         shell("dumpsys", "battery", "unplug")
+        shell("dumpsys", "battery", "set", "level", "15")
+        for _ in range(12):
+            if "mIsPowered=false" in shell("dumpsys", "power"):
+                break
+            time.sleep(.5)
         mark("enable_battery_saver " + shell("cmd", "power", "set-mode", "1"))
-        power = shell("dumpsys", "power")
+        for _ in range(12):
+            power = shell("dumpsys", "power")
+            if "Battery Saver is currently: ON" in power:
+                break
+            time.sleep(.5)
         (OUT / "battery-saver-policy.txt").write_text(power + "\n")
+        if "Battery Saver is currently: ON" not in power:
+            raise RuntimeError("Battery Saver did not activate")
         background()
         kill()
         dump("battery-saver-cold", "before-lock")
@@ -150,31 +162,53 @@ if len(sys.argv) > 2 and sys.argv[2] == "lifecycle":
 
     with trial("remove-from-recents"):
         dump("remove-from-recents", "before-removal")
-        shell("input", "keyevent", "KEYCODE_APP_SWITCH")
-        time.sleep(1)
-        # The disposable Pixel AVD is configured for its default portrait display.
-        width, height = (int(n) for n in shell("wm", "size").split()[-1].split("x"))
-        shell("input", "swipe", str(width // 2), str(height // 2),
-              str(width // 2), str(height // 10), "350")
+        recents = shell("dumpsys", "activity", "recents")
+        task = re.search(r"Recent #.*Task\{[^}]* #(\d+)[^}]*" + re.escape(PACKAGE), recents)
+        if task is None:
+            raise RuntimeError("missing recent task before removal")
+        # This removes the task without stopping the package, as in the app's existing lab.
+        mark("recents_remove task=" + task[1] + " " + shell("am", "stack", "remove", task[1]))
         time.sleep(2)
         recents = shell("dumpsys", "activity", "recents")
-        (OUT / "remove-from-recents-after-swipe.txt").write_text(recents + "\n")
-        snapshot = recents.split("Recent tasks:", 1)[-1].split("Visible recent tasks", 1)[0]
-        mark(f"recent_task_contains_package={PACKAGE in snapshot}")
+        (OUT / "remove-from-recents-after-removal.txt").write_text(recents + "\n")
+        still_present = any("Recent #" in line and PACKAGE in line for line in recents.splitlines())
+        mark(f"recent_task_contains_package={still_present}")
+        if still_present:
+            raise RuntimeError("task still present after Recents removal")
+        (OUT / "remove-from-recents-exit.txt").write_text(
+            shell("dumpsys", "activity", "exit-info", PACKAGE) + "\n")
+        state("after_task_removal")
         dump("remove-from-recents", "before-lock")
         screen(True)
         time.sleep(12)
 
-    with trial("extended-interactive"):
+    if sys.argv[2] == "lifecycle":
+        with trial("extended-interactive"):
+            background()
+            # Engage the launcher periodically over five minutes. Do not touch the probe.
+            for _ in range(5):
+                time.sleep(58)
+                shell("input", "keyevent", "KEYCODE_HOME")
+                state("interactive_control")
+            dump("extended-interactive", "before-lock")
+            screen(True)
+            time.sleep(18)
+
+    with trial("controlled-idle-delivery"):
         background()
-        # Engage the launcher periodically over five minutes. Do not touch the probe.
-        for _ in range(5):
-            time.sleep(58)
-            shell("input", "keyevent", "KEYCODE_HOME")
-            state("interactive_control")
-        dump("extended-interactive", "before-lock")
+        kill()
         screen(True)
-        time.sleep(18)
+        time.sleep(8)
+        dump("controlled-idle-delivery", "before-forced-job")
+        # Positive control after taking the stock short-window snapshot.
+        mark("forced_job_delivery " + shell("cmd", "jobscheduler", "run", "-f", PACKAGE, "71"))
+        wait_for_event("job_delivery id=71", 15)
+
+    with trial("foreground-cap", "foreground"):
+        background(93)
+        dump("foreground-cap", "after-timeout")
+        screen(True)
+        time.sleep(8)
     (OUT / "battery.txt").write_text(shell("dumpsys", "batterystats", "--charged", PACKAGE) + "\n")
     sys.exit(0)
 
