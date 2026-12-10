@@ -1,4 +1,4 @@
-name: Smart Resume scheduler research journey
+name: Verified swipe-keyguard scheduler and restoration journey
 on:
   push:
     branches: [research/smart-resume-optimal-architecture]
@@ -95,5 +95,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: optimal-journey-api${{ matrix.api }}
+          name: optimal-verified-journey-api${{ matrix.api }}
           path: ${{ runner.temp }}/lifetime-evidence

@@ -39,6 +39,12 @@ class RealSession {
         }
         check(shell("su 0 id").contains("uid=0")) { "No authorized lab root shell" }
         shell("settings put system screen_off_timeout 3600000")
+        shell("settings put global stay_on_while_plugged_in 0")
+        check("false" in shell("locksettings set-disabled false"))
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        shell("input keyevent KEYCODE_SLEEP")
+        waitFor("swipe lock verified",20) { PhoneRest.read(ctx).let { it.interactive==false && it.keyguard==true } }
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
         shell("cmd connectivity airplane-mode disable")
