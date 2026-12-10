@@ -1,0 +1,3 @@
+name=com.airplane.scheduler.AutomaticResumeTest tests=11 failures=0 errors=0 skipped=0
+name=com.airplane.scheduler.SchedulerEngineTest tests=37 failures=0 errors=0 skipped=0
+name=com.airplane.scheduler.SessionObservationTest tests=5 failures=0 errors=0 skipped=0

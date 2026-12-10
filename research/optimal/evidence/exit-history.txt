@@ -1,0 +1,53 @@
+--- optimal-diagnostics-api35 am-kill.txt ---
+before=2011 after=
+--------- beginning of main
+12-10 21:04:29.550  2529  2529 I RESUME_LIFETIME: current pid=2529 createdElapsed=36803 elapsed=38014 uptime=38014 boot=1
+12-10 21:04:29.611  2529  2529 I RESUME_LIFETIME: exit pid=2011 wallMs=1796936667660 reason=10 importance=400 status=0
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.control
+    Historical Process Exit for uid=10209
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 21:04:27.660 pid=2011 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.control reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+
+--- optimal-diagnostics-api35 force-stop.txt ---
+before=2529 after=
+--------- beginning of main
+12-10 21:04:37.065  2907  2907 I RESUME_LIFETIME: current pid=2907 createdElapsed=45199 elapsed=45473 uptime=45473 boot=1
+12-10 21:04:37.088  2907  2907 I RESUME_LIFETIME: exit pid=2529 wallMs=1796936675988 reason=10 importance=400 status=0
+12-10 21:04:37.088  2907  2907 I RESUME_LIFETIME: exit pid=2011 wallMs=1796936667660 reason=10 importance=400 status=0
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.control
+    Historical Process Exit for uid=10209
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 21:04:35.988 pid=2529 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.control reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.control due to from pid 2783 state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-10 21:04:27.660 pid=2011 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.control reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+
+--- optimal-diagnostics-api36 am-kill.txt ---
+before=2094 after=2094
+--------- beginning of main
+12-10 21:04:15.593  2094  2094 I RESUME_LIFETIME: current pid=2094 createdElapsed=47930 elapsed=60319 uptime=60319 boot=1
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+
+--- optimal-diagnostics-api36 force-stop.txt ---
+before=2094 after=
+--------- beginning of main
+12-10 21:04:23.667  3040  3040 I RESUME_LIFETIME: current pid=3040 createdElapsed=67447 elapsed=68390 uptime=68390 boot=1
+12-10 21:04:23.668  3040  3040 I RESUME_LIFETIME: exit pid=2094 wallMs=1796936661820 reason=10 importance=400 status=0
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.control
+    Historical Process Exit for uid=10216
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 21:04:21.820 pid=2094 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.control reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.control due to from pid 3002 state=empty trace=null

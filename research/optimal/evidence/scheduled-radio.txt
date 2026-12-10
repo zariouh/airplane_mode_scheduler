@@ -1,0 +1,120 @@
+--- optimal-journey-api35 ---
+--------- beginning of main
+12-10 20:51:00.364  2401  2525 I REAL_SESSION: scheduled ON confirmed elapsed=76101 setting=1
+12-10 20:51:05.081  2401  2525 I REAL_SESSION: interruption detected elapsed=80820 setting=0
+12-10 20:56:05.512  2401  2525 I REAL_SESSION: lock elapsed=381251 deadline=1796936580000
+12-10 20:56:06.973  2401  2525 I REAL_SESSION: automatic ON confirmed elapsed=382712 setting=1
+12-10 21:03:03.304  2401  2525 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=799043 setting=0
+12-10 21:03:03.306  2401  2525 I REAL_SESSION: final setting=0 restore=1797541380000
+
+--- native events ---
+2026-12-10T20:50:31.414Z Schedule registration schedule=-1400372006 edge=OFF expected=2026-12-10T21:03:00Z generation=cfb6fe3d accepted=true
+2026-12-10T20:50:36.124Z Schedule registration schedule=-1400372006 edge=OFF expected=2026-12-10T21:03:00Z generation=0c92f427 accepted=true
+2026-12-10T20:50:36.165Z Schedule cancellation schedule=-1400372006 edge=OFF expected=2026-12-10T21:03:00Z generation=cfb6fe3d accepted=true
+2026-12-10T20:51:00.085Z Command id=852a1628-a958-49b8-a10f-bdb1b49f4b87 Research transport fixed connectivity command target=true
+2026-12-10T20:51:01.317Z Observer service entry elapsed=76281
+2026-12-10T20:56:06.735Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=380549 deliveredAt=2026-12-10T20:56:06.705Z deliveredElapsed=382443 delayMs=301894 interactive=false keyguard=true doze=false remainingMs=413272
+2026-12-10T20:56:06.736Z Auto-resume evaluated session=852a1628-a958-49b8-a10f-bdb1b49f4b87 policy=smart count=0 source=opportunity decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T21:03:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=0
+2026-12-10T20:56:06.779Z Auto-resume command id=a306e8a7-1cfc-4469-8258-f45baac7d5c5 submitted=true
+2026-12-10T20:56:06.806Z Command id=a306e8a7-1cfc-4469-8258-f45baac7d5c5 bounded automatic command wake lock acquired
+2026-12-10T20:56:06.809Z Command id=a306e8a7-1cfc-4469-8258-f45baac7d5c5 Research transport fixed connectivity command target=true
+2026-12-10T20:56:06.995Z Command id=a306e8a7-1cfc-4469-8258-f45baac7d5c5 bounded automatic command wake lock finished
+2026-12-10T20:56:10.023Z Observer service entry elapsed=385759
+2026-12-10T21:03:00.093Z Schedule registration schedule=-1400372006 edge=OFF expected=2026-12-17T21:03:00Z generation=e454f0a5 accepted=true
+2026-12-10T21:03:00.096Z Schedule cancellation schedule=-1400372006 edge=OFF expected=2026-12-10T21:03:00Z generation=0c92f427 accepted=true
+2026-12-10T21:03:00.116Z Command id=715891ae-fa41-4c2c-aae7-d4aa7284db9f Research transport fixed connectivity command target=false
+2026-12-10T21:03:00.155Z Schedule delivery schedule=-1400372006 edge=OFF expected=2026-12-10T21:03:00Z delivered=2026-12-10T21:03:00.153Z generation=0c92f427 current=e454f0a5 currentExpected=2026-12-17T21:03:00Z accepted=false
+2026-12-10T21:03:00.287Z Consumed completion id=715891ae-fa41-4c2c-aae7-d4aa7284db9f outcome=SUCCESS after=false
+
+--- instrumentation ---
+
+OK (1 test)
+
+--- optimal-journey-api36 ---
+--------- beginning of main
+12-10 20:53:00.586  2528  2840 I REAL_SESSION: scheduled ON confirmed elapsed=123266 setting=1
+12-10 20:53:05.333  2528  2840 I REAL_SESSION: interruption detected elapsed=128014 setting=0
+12-10 20:58:05.752  2528  2840 I REAL_SESSION: lock elapsed=428434 deadline=1796936700000
+12-10 20:58:20.828  2528  2840 I REAL_SESSION: final setting=0 restore=1796936700000
+
+--- native events ---
+2026-12-10T20:52:26.242Z Schedule registration schedule=-1024568881 edge=OFF expected=2026-12-10T21:05:00Z generation=12f64829 accepted=true
+2026-12-10T20:52:32.284Z Schedule registration schedule=-1024568881 edge=OFF expected=2026-12-10T21:05:00Z generation=2282bcce accepted=true
+2026-12-10T20:52:32.551Z Schedule cancellation schedule=-1024568881 edge=OFF expected=2026-12-10T21:05:00Z generation=12f64829 accepted=true
+2026-12-10T20:53:00.095Z Command id=0f1a7eb3-2a51-4bda-9899-44c80384e597 Research transport fixed connectivity command target=true
+2026-12-10T20:53:01.946Z Observer service entry elapsed=123349
+2026-12-10T20:58:06.963Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=427728 deliveredAt=2026-12-10T20:58:06.940Z deliveredElapsed=429622 delayMs=301894 interactive=false keyguard=false doze=false remainingMs=413041
+2026-12-10T20:58:06.963Z Auto-resume evaluated session=0f1a7eb3-2a51-4bda-9899-44c80384e597 policy=smart count=0 source=opportunity decision=keyguard not engaged commandAuthorized=false next=427728 off=2026-12-10T21:05:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=2
+2026-12-10T20:58:07.986Z Smart Resume settling delivered at=2026-12-10T20:58:07.985Z elapsedDelayMs=1001
+2026-12-10T20:58:07.988Z Auto-resume check source=settling detail=Smart Resume keyguard settling minimumMinutes=5 earliestElapsed=427728 deliveredAt=2026-12-10T20:58:07.985Z deliveredElapsed=430667 delayMs=302939 interactive=false keyguard=false doze=false remainingMs=412012
+2026-12-10T20:58:07.988Z Auto-resume evaluated session=0f1a7eb3-2a51-4bda-9899-44c80384e597 policy=smart count=0 source=settling decision=keyguard not engaged commandAuthorized=false next=427728 off=2026-12-10T21:05:00Z live=1/3 settling=1 idleEvaluated=false idleJobRetained=false liveRemaining=2
+
+--- instrumentation ---
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+--- optimal-verified-journey-api35 ---
+--------- beginning of main
+12-10 21:05:17.037  2347  2690 I REAL_SESSION: swipe lock verified elapsed=50811 setting=0
+12-10 21:06:00.565  2347  2690 I REAL_SESSION: scheduled ON confirmed elapsed=94338 setting=1
+12-10 21:06:05.055  2347  2690 I REAL_SESSION: interruption detected elapsed=98829 setting=0
+12-10 21:11:05.661  2347  2690 I REAL_SESSION: lock elapsed=399436 deadline=1796937480000
+12-10 21:11:06.949  2347  2690 I REAL_SESSION: automatic ON confirmed elapsed=400724 setting=1
+12-10 21:18:03.309  2347  2690 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=817084 setting=0
+12-10 21:18:03.312  2347  2690 I REAL_SESSION: final setting=0 restore=1797542280000
+
+--- native events ---
+2026-12-10T21:05:17.219Z Schedule registration schedule=796645879 edge=OFF expected=2026-12-10T21:18:00Z generation=f2e9798c accepted=true
+2026-12-10T21:05:23.632Z Schedule registration schedule=796645879 edge=OFF expected=2026-12-10T21:18:00Z generation=4a89433f accepted=true
+2026-12-10T21:05:23.656Z Schedule cancellation schedule=796645879 edge=OFF expected=2026-12-10T21:18:00Z generation=f2e9798c accepted=true
+2026-12-10T21:06:00.030Z Command id=38a73def-75b0-47d0-afbc-97ee07c3e54c Research transport fixed connectivity command target=true
+2026-12-10T21:06:01.644Z Observer service entry elapsed=94370
+2026-12-10T21:11:06.632Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=398735 deliveredAt=2026-12-10T21:11:06.598Z deliveredElapsed=400373 delayMs=301638 interactive=false keyguard=true doze=false remainingMs=413375
+2026-12-10T21:11:06.633Z Auto-resume evaluated session=38a73def-75b0-47d0-afbc-97ee07c3e54c policy=smart count=0 source=opportunity decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T21:18:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=0
+2026-12-10T21:11:06.669Z Auto-resume command id=726f0998-fe6c-4d26-9bc1-c63e7684229f submitted=true
+2026-12-10T21:11:06.681Z Command id=726f0998-fe6c-4d26-9bc1-c63e7684229f bounded automatic command wake lock acquired
+2026-12-10T21:11:06.686Z Command id=726f0998-fe6c-4d26-9bc1-c63e7684229f Research transport fixed connectivity command target=true
+2026-12-10T21:11:06.914Z Command id=726f0998-fe6c-4d26-9bc1-c63e7684229f bounded automatic command wake lock finished
+2026-12-10T21:11:09.931Z Observer service entry elapsed=403703
+2026-12-10T21:18:00.097Z Schedule registration schedule=796645879 edge=OFF expected=2026-12-17T21:18:00Z generation=1745b4b5 accepted=true
+2026-12-10T21:18:00.100Z Schedule cancellation schedule=796645879 edge=OFF expected=2026-12-10T21:18:00Z generation=4a89433f accepted=true
+2026-12-10T21:18:00.108Z Command id=5b6ded38-0a08-4cdb-94c0-56b5375ef047 Research transport fixed connectivity command target=false
+2026-12-10T21:18:00.259Z Schedule delivery schedule=796645879 edge=OFF expected=2026-12-10T21:18:00Z delivered=2026-12-10T21:18:00.253Z generation=4a89433f current=1745b4b5 currentExpected=2026-12-17T21:18:00Z accepted=false
+2026-12-10T21:18:00.295Z Consumed completion id=5b6ded38-0a08-4cdb-94c0-56b5375ef047 outcome=SUCCESS after=false
+
+--- instrumentation ---
+
+OK (1 test)
+
+--- optimal-verified-journey-api36 ---
+--------- beginning of main
+12-10 21:05:41.726  2551  2819 I REAL_SESSION: swipe lock verified elapsed=73466 setting=0
+12-10 21:06:04.864  2551  2819 I REAL_SESSION: scheduled ON confirmed elapsed=96605 setting=1
+12-10 21:06:09.626  2551  2819 I REAL_SESSION: interruption detected elapsed=101366 setting=0
+12-10 21:11:10.036  2551  2819 I REAL_SESSION: lock elapsed=401776 deadline=1796937480000
+12-10 21:11:11.364  2551  2819 I REAL_SESSION: automatic ON confirmed elapsed=403104 setting=1
+12-10 21:18:03.310  2551  2819 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=815050 setting=0
+12-10 21:18:03.317  2551  2819 I REAL_SESSION: final setting=0 restore=1797542280000
+
+--- native events ---
+2026-12-10T21:05:42.320Z Schedule registration schedule=1010924136 edge=OFF expected=2026-12-10T21:18:00Z generation=65d93526 accepted=true
+2026-12-10T21:05:59.036Z Schedule registration schedule=1010924136 edge=OFF expected=2026-12-10T21:18:00Z generation=21c99781 accepted=true
+2026-12-10T21:05:59.124Z Schedule cancellation schedule=1010924136 edge=OFF expected=2026-12-10T21:18:00Z generation=65d93526 accepted=true
+2026-12-10T21:06:04.128Z Command id=5abf657e-f729-436c-abbd-1fb93e5f8cc5 Research transport fixed connectivity command target=true
+2026-12-10T21:06:06.267Z Observer service entry elapsed=96619
+2026-12-10T21:11:11.062Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=401073 deliveredAt=2026-12-10T21:11:11.010Z deliveredElapsed=402751 delayMs=301678 interactive=false keyguard=true doze=false remainingMs=408939
+2026-12-10T21:11:11.063Z Auto-resume evaluated session=5abf657e-f729-436c-abbd-1fb93e5f8cc5 policy=smart count=0 source=opportunity decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T21:18:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=0
+2026-12-10T21:11:11.124Z Auto-resume command id=cd5c77e9-3fb2-4dbc-bd6c-0e577a298bdb submitted=true
+2026-12-10T21:11:11.161Z Command id=cd5c77e9-3fb2-4dbc-bd6c-0e577a298bdb bounded automatic command wake lock acquired
+2026-12-10T21:11:11.216Z Command id=cd5c77e9-3fb2-4dbc-bd6c-0e577a298bdb Research transport fixed connectivity command target=true
+2026-12-10T21:11:11.444Z Command id=cd5c77e9-3fb2-4dbc-bd6c-0e577a298bdb bounded automatic command wake lock finished
+2026-12-10T21:11:14.511Z Observer service entry elapsed=406248
+2026-12-10T21:18:00.053Z Schedule registration schedule=1010924136 edge=OFF expected=2026-12-17T21:18:00Z generation=ad6de794 accepted=true
+2026-12-10T21:18:00.056Z Schedule cancellation schedule=1010924136 edge=OFF expected=2026-12-10T21:18:00Z generation=21c99781 accepted=true
+2026-12-10T21:18:00.069Z Command id=1a6c94a1-5c3f-4643-b4e8-82f8439c1b1b Research transport fixed connectivity command target=false
+2026-12-10T21:18:00.164Z Schedule delivery schedule=1010924136 edge=OFF expected=2026-12-10T21:18:00Z delivered=2026-12-10T21:18:00.150Z generation=21c99781 current=ad6de794 currentExpected=2026-12-17T21:18:00Z accepted=false
+2026-12-10T21:18:00.256Z Consumed completion id=1a6c94a1-5c3f-4643-b4e8-82f8439c1b1b outcome=SUCCESS after=false
+
+--- instrumentation ---
+
+OK (1 test)

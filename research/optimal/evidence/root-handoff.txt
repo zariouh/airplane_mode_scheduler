@@ -1,0 +1,196 @@
+--- optimal-root-api35 ---
+38.01 getenforce=Enforcing shell su=uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 app su=run-as: exec failed for su: Permission denied
+50.15 app-grant connected=False
+56.80 app-grant private_receiver=False client_pid=2354
+65.45 bound connected=True
+71.83 bound private_receiver=False client_pid=3549
+76.76 daemon connected=True
+76.91 daemon client pid_before=4067
+78.32 daemon client pid_after=
+84.90 daemon private_receiver=False client_pid=
+85.38 cleanup enforcing=Enforcing
+
+--- root-app-grant.txt ---
+--------- beginning of main
+12-10 20:49:07.913  2354  2354 I RESUME_ROOT_LAB: 39676 up=39676 pid=2354 uid=10209 cpu=160 client_libsu_root=false
+
+--- root-bound.txt ---
+--------- beginning of main
+12-10 20:49:27.929  3549  3549 I RESUME_ROOT_LAB: 59692 up=59692 pid=3549 uid=10209 cpu=141 client_awaiting_host requested=true
+12-10 20:49:33.326  3697  3697 I RESUME_ROOT_LAB: 65088 up=65088 pid=3697 uid=0 cpu=265 root_bound expiry=149614
+12-10 20:49:33.330  3697  3697 I RESUME_ROOT_LAB: 65092 up=65092 pid=3697 uid=0 cpu=266 keyguard_subscribed
+12-10 20:49:33.332  3697  3697 I RESUME_ROOT_LAB: 65094 up=65094 pid=3697 uid=0 cpu=266 screen_subscribed
+12-10 20:49:33.332  3549  3549 I RESUME_ROOT_LAB: 65095 up=65095 pid=3549 uid=10209 cpu=908 client_connected
+
+--- root-daemon.txt ---
+--------- beginning of main
+12-10 20:49:42.799  4067  4067 I RESUME_ROOT_LAB: 74562 up=74562 pid=4067 uid=10209 cpu=218 client_awaiting_host requested=true
+12-10 20:49:44.630  4116  4116 I RESUME_ROOT_LAB: 76393 up=76393 pid=4116 uid=0 cpu=226 root_bound expiry=164366
+12-10 20:49:44.633  4116  4116 I RESUME_ROOT_LAB: 76396 up=76396 pid=4116 uid=0 cpu=227 keyguard_subscribed
+12-10 20:49:44.634  4116  4116 I RESUME_ROOT_LAB: 76396 up=76396 pid=4116 uid=0 cpu=227 screen_subscribed
+12-10 20:49:44.634  4067  4067 I RESUME_ROOT_LAB: 76396 up=76396 pid=4067 uid=10209 cpu=690 client_connected
+
+--- optimal-root-api36 ---
+57.89 getenforce=Enforcing shell su=uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 app su=run-as: exec failed for su: Permission denied
+72.83 app-grant connected=False
+79.28 app-grant private_receiver=False client_pid=2483
+85.30 bound connected=True
+91.76 bound private_receiver=False client_pid=3517
+99.11 daemon connected=True
+99.26 daemon client pid_before=4043
+100.47 daemon client pid_after=
+107.08 daemon private_receiver=False client_pid=
+107.67 cleanup enforcing=Enforcing
+
+--- root-app-grant.txt ---
+--------- beginning of main
+12-10 20:49:37.834  2483  2483 I RESUME_ROOT_LAB: 62348 up=62348 pid=2483 uid=10216 cpu=443 client_libsu_root=false
+
+--- root-bound.txt ---
+--------- beginning of main
+12-10 20:49:57.639  3517  3517 I RESUME_ROOT_LAB: 82153 up=82153 pid=3517 uid=10216 cpu=261 client_awaiting_host requested=true
+12-10 20:50:00.216  3637  3637 I RESUME_ROOT_LAB: 84730 up=84730 pid=3637 uid=0 cpu=220 root_bound expiry=172035
+12-10 20:50:00.222  3637  3637 I RESUME_ROOT_LAB: 84736 up=84736 pid=3637 uid=0 cpu=220 keyguard_subscribed
+12-10 20:50:00.237  3637  3637 I RESUME_ROOT_LAB: 84751 up=84751 pid=3637 uid=0 cpu=221 screen_subscribed
+12-10 20:50:00.237  3517  3517 I RESUME_ROOT_LAB: 84751 up=84751 pid=3517 uid=10216 cpu=863 client_connected
+
+--- root-daemon.txt ---
+--------- beginning of main
+12-10 20:50:10.482  4043  4043 I RESUME_ROOT_LAB: 94996 up=94996 pid=4043 uid=10216 cpu=152 client_awaiting_host requested=true
+12-10 20:50:13.985  4195  4195 I RESUME_ROOT_LAB: 98499 up=98499 pid=4195 uid=0 cpu=235 root_bound expiry=184880
+12-10 20:50:13.986  4195  4195 I RESUME_ROOT_LAB: 98500 up=98500 pid=4195 uid=0 cpu=236 keyguard_subscribed
+12-10 20:50:13.987  4195  4195 I RESUME_ROOT_LAB: 98501 up=98501 pid=4195 uid=0 cpu=236 screen_subscribed
+12-10 20:50:13.987  4043  4043 I RESUME_ROOT_LAB: 98501 up=98501 pid=4043 uid=10216 cpu=841 client_connected
+
+--- optimal-root-display-api35 ---
+45.11 getenforce=Enforcing shell su=uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 app su=run-as: exec failed for su: Permission denied
+45.24 swipe lock enabled=Lock screen disabled set to false
+57.93 app-grant connected=False
+61.79 app-grant first lock state ['mWakefulness=Dozing', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=false', 'inputRestricted=false'] daemon_pid=
+78.95 app-grant private_receiver=False client_pid=2320
+85.18 bound connected=True
+87.71 bound first lock state ['mWakefulness=Asleep', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=true', 'inputRestricted=false'] daemon_pid=
+87.92 bound private_receiver=True client_pid=3828
+93.21 daemon connected=True
+93.53 daemon client pid_before=4060
+94.94 daemon client pid_after=
+97.34 daemon first lock state ['mWakefulness=Asleep', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=true', 'inputRestricted=false'] daemon_pid=
+97.50 daemon private_receiver=True client_pid=4284
+97.91 cleanup enforcing=Enforcing
+
+--- root-app-grant.txt ---
+--------- beginning of main
+12-10 20:53:32.527  2320  2320 I RESUME_ROOT_LAB: 47192 up=47192 pid=2320 uid=10209 cpu=247 client_libsu_root=false
+
+--- root-bound.txt ---
+--------- beginning of main
+12-10 20:54:06.684  3828  3828 I RESUME_ROOT_LAB: 81349 up=81349 pid=3828 uid=10209 cpu=205 client_awaiting_host requested=true
+12-10 20:54:10.054  3872  3872 I RESUME_ROOT_LAB: 84719 up=84719 pid=3872 uid=0 cpu=328 root_bound expiry=171124
+12-10 20:54:10.058  3872  3872 I RESUME_ROOT_LAB: 84723 up=84723 pid=3872 uid=0 cpu=329 keyguard_subscribed
+12-10 20:54:10.058  3872  3872 I RESUME_ROOT_LAB: 84724 up=84724 pid=3872 uid=0 cpu=329 screen_subscribed
+12-10 20:54:10.061  3872  3872 I RESUME_ROOT_LAB: 84726 up=84726 pid=3872 uid=0 cpu=329 display_subscribed
+12-10 20:54:10.063  3828  3828 I RESUME_ROOT_LAB: 84728 up=84728 pid=3828 uid=10209 cpu=1110 client_connected
+12-10 20:54:12.614  3872  3872 I RESUME_ROOT_LAB: 87279 up=87279 pid=3872 uid=0 cpu=330 display signal=true interactive=false keyguard=false
+12-10 20:54:12.646  3872  3872 I RESUME_ROOT_LAB: 87311 up=87311 pid=3872 uid=0 cpu=330 display signal=true interactive=false keyguard=false
+12-10 20:54:12.795  3872  3872 I RESUME_ROOT_LAB: 87460 up=87460 pid=3872 uid=0 cpu=331 keyguard signal=true interactive=false keyguard=true
+12-10 20:54:12.805  3872  3872 I RESUME_ROOT_LAB: 87471 up=87471 pid=3872 uid=0 cpu=331 immutable_ticket_sent
+12-10 20:54:12.919  3828  3828 I RESUME_ROOT_LAB: 87584 up=87584 pid=3828 uid=10209 cpu=1174 private_ticket_received current=true resting=true
+12-10 20:54:12.920  3872  3872 I RESUME_ROOT_LAB: 87585 up=87585 pid=3872 uid=0 cpu=331 root_destroyed
+12-10 20:54:12.923  3828  3828 I RESUME_ROOT_LAB: 87588 up=87588 pid=3828 uid=10209 cpu=1176 client_disconnected
+
+--- root-daemon.txt ---
+--------- beginning of main
+12-10 20:54:15.809  4060  4060 I RESUME_ROOT_LAB: 90475 up=90475 pid=4060 uid=10209 cpu=150 client_awaiting_host requested=true
+12-10 20:54:18.286  4147  4147 I RESUME_ROOT_LAB: 92951 up=92951 pid=4147 uid=0 cpu=252 root_bound expiry=180434
+12-10 20:54:18.288  4147  4147 I RESUME_ROOT_LAB: 92954 up=92954 pid=4147 uid=0 cpu=253 keyguard_subscribed
+12-10 20:54:18.297  4147  4147 I RESUME_ROOT_LAB: 92962 up=92962 pid=4147 uid=0 cpu=253 screen_subscribed
+12-10 20:54:18.297  4147  4147 I RESUME_ROOT_LAB: 92962 up=92962 pid=4147 uid=0 cpu=253 display_subscribed
+12-10 20:54:18.298  4060  4060 I RESUME_ROOT_LAB: 92963 up=92963 pid=4060 uid=10209 cpu=781 client_connected
+12-10 20:54:22.143  4147  4147 I RESUME_ROOT_LAB: 96808 up=96808 pid=4147 uid=0 cpu=255 display signal=true interactive=false keyguard=false
+12-10 20:54:22.171  4147  4147 I RESUME_ROOT_LAB: 96837 up=96837 pid=4147 uid=0 cpu=255 display signal=true interactive=false keyguard=false
+12-10 20:54:22.216  4147  4147 I RESUME_ROOT_LAB: 96882 up=96882 pid=4147 uid=0 cpu=256 keyguard signal=true interactive=false keyguard=true
+12-10 20:54:22.222  4147  4147 I RESUME_ROOT_LAB: 96887 up=96887 pid=4147 uid=0 cpu=256 immutable_ticket_sent
+12-10 20:54:22.223  4147  4147 I RESUME_ROOT_LAB: 96889 up=96889 pid=4147 uid=0 cpu=256 root_destroyed
+12-10 20:54:22.459  4284  4284 I RESUME_ROOT_LAB: 97124 up=97124 pid=4284 uid=10209 cpu=104 private_ticket_received current=true resting=true
+
+--- optimal-root-display-api36 ---
+67.17 getenforce=Enforcing shell su=uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 app su=run-as: exec failed for su: Permission denied
+67.59 swipe lock enabled=Lock screen disabled set to false
+88.54 app-grant connected=False
+92.81 app-grant first lock state ['mWakefulness=Dozing', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=false', 'inputRestricted=false'] daemon_pid=
+110.68 app-grant private_receiver=False client_pid=2441
+119.94 bound connected=True
+122.55 bound first lock state ['mWakefulness=Dozing', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=false', 'inputRestricted=false'] daemon_pid=
+122.71 bound private_receiver=True client_pid=4134
+129.39 daemon connected=True
+129.75 daemon client pid_before=4383
+131.60 daemon client pid_after=
+134.19 daemon first lock state ['mWakefulness=Asleep', 'mKeyguardOccluded=false mKeyguardOccludedChanged=false mPendingKeyguardOccluded=false', 'showing=true', 'inputRestricted=false'] daemon_pid=
+134.50 daemon private_receiver=True client_pid=4553
+135.38 cleanup enforcing=Enforcing
+
+--- root-app-grant.txt ---
+--------- beginning of main
+12-10 20:54:18.389  2441  2441 I RESUME_ROOT_LAB: 77127 up=77127 pid=2441 uid=10216 cpu=482 client_libsu_root=false
+
+--- root-bound.txt ---
+--------- beginning of main
+12-10 20:54:56.688  4134  4134 I RESUME_ROOT_LAB: 115425 up=115425 pid=4134 uid=10216 cpu=160 client_awaiting_host requested=true
+12-10 20:55:00.673  4221  4221 I RESUME_ROOT_LAB: 119411 up=119411 pid=4221 uid=0 cpu=321 root_bound expiry=205377
+12-10 20:55:00.686  4221  4221 I RESUME_ROOT_LAB: 119424 up=119424 pid=4221 uid=0 cpu=321 keyguard_subscribed
+12-10 20:55:00.687  4221  4221 I RESUME_ROOT_LAB: 119425 up=119425 pid=4221 uid=0 cpu=321 screen_subscribed
+12-10 20:55:00.688  4221  4221 I RESUME_ROOT_LAB: 119426 up=119426 pid=4221 uid=0 cpu=322 display_subscribed
+12-10 20:55:00.690  4134  4134 I RESUME_ROOT_LAB: 119428 up=119428 pid=4134 uid=10216 cpu=1100 client_connected
+12-10 20:55:03.614  4221  4221 I RESUME_ROOT_LAB: 122351 up=122352 pid=4221 uid=0 cpu=323 display signal=true interactive=false keyguard=false
+12-10 20:55:03.761  4221  4221 I RESUME_ROOT_LAB: 122499 up=122499 pid=4221 uid=0 cpu=324 keyguard signal=true interactive=false keyguard=true
+12-10 20:55:03.767  4221  4221 I RESUME_ROOT_LAB: 122504 up=122504 pid=4221 uid=0 cpu=324 immutable_ticket_sent
+12-10 20:55:03.778  4221  4221 I RESUME_ROOT_LAB: 122515 up=122515 pid=4221 uid=0 cpu=324 root_destroyed
+12-10 20:55:03.785  4134  4134 I RESUME_ROOT_LAB: 122522 up=122522 pid=4134 uid=10216 cpu=1222 private_ticket_received current=true resting=true
+12-10 20:55:03.792  4134  4134 I RESUME_ROOT_LAB: 122530 up=122530 pid=4134 uid=10216 cpu=1225 client_disconnected
+
+--- root-daemon.txt ---
+--------- beginning of main
+12-10 20:55:07.750  4383  4383 I RESUME_ROOT_LAB: 126488 up=126488 pid=4383 uid=10216 cpu=293 client_awaiting_host requested=true
+12-10 20:55:10.129  4435  4435 I RESUME_ROOT_LAB: 128867 up=128867 pid=4435 uid=0 cpu=216 root_bound expiry=216401
+12-10 20:55:10.134  4435  4435 I RESUME_ROOT_LAB: 128872 up=128872 pid=4435 uid=0 cpu=217 keyguard_subscribed
+12-10 20:55:10.135  4435  4435 I RESUME_ROOT_LAB: 128872 up=128872 pid=4435 uid=0 cpu=217 screen_subscribed
+12-10 20:55:10.135  4435  4435 I RESUME_ROOT_LAB: 128872 up=128872 pid=4435 uid=0 cpu=217 display_subscribed
+12-10 20:55:10.135  4383  4383 I RESUME_ROOT_LAB: 128873 up=128873 pid=4383 uid=10216 cpu=1053 client_connected
+12-10 20:55:14.384  4435  4435 I RESUME_ROOT_LAB: 133121 up=133121 pid=4435 uid=0 cpu=218 display signal=true interactive=false keyguard=false
+12-10 20:55:14.505  4435  4435 I RESUME_ROOT_LAB: 133243 up=133243 pid=4435 uid=0 cpu=218 keyguard signal=true interactive=false keyguard=true
+12-10 20:55:14.520  4435  4435 I RESUME_ROOT_LAB: 133258 up=133258 pid=4435 uid=0 cpu=219 immutable_ticket_sent
+12-10 20:55:14.523  4435  4435 I RESUME_ROOT_LAB: 133260 up=133260 pid=4435 uid=0 cpu=219 root_destroyed
+12-10 20:55:15.261  4553  4553 I RESUME_ROOT_LAB: 133998 up=133998 pid=4553 uid=10216 cpu=90 private_ticket_received current=true resting=true
+
+--- optimal-root-quiet-api35 host lock elapsed and idle ---
+1859.71 3467.49
+
+--- optimal-root-quiet-api35 handoff ---
+--------- beginning of main
+12-10 20:58:50.565  2903  2903 I RESUME_ROOT_LAB: 53286 up=53286 pid=2903 uid=10209 cpu=99 client_awaiting_host requested=true
+12-10 20:58:53.001  2989  2989 I RESUME_ROOT_LAB: 55722 up=55722 pid=2989 uid=0 cpu=234 root_bound expiry=2213252
+12-10 20:58:53.003  2989  2989 I RESUME_ROOT_LAB: 55724 up=55724 pid=2989 uid=0 cpu=234 keyguard_subscribed
+12-10 20:58:53.004  2989  2989 I RESUME_ROOT_LAB: 55725 up=55725 pid=2989 uid=0 cpu=234 screen_subscribed
+12-10 20:58:53.004  2989  2989 I RESUME_ROOT_LAB: 55725 up=55725 pid=2989 uid=0 cpu=234 display_subscribed
+12-10 20:58:53.004  2903  2903 I RESUME_ROOT_LAB: 55725 up=55725 pid=2903 uid=10209 cpu=794 client_connected
+12-10 21:28:58.000  2989  2989 I RESUME_ROOT_LAB: 1860721 up=1860721 pid=2989 uid=0 cpu=239 display signal=true interactive=false keyguard=false
+12-10 21:28:58.004  2989  2989 I RESUME_ROOT_LAB: 1860725 up=1860725 pid=2989 uid=0 cpu=240 keyguard signal=true interactive=false keyguard=true
+12-10 21:28:58.015  2989  2989 I RESUME_ROOT_LAB: 1860737 up=1860737 pid=2989 uid=0 cpu=242 immutable_ticket_sent
+12-10 21:28:58.023  2989  2989 I RESUME_ROOT_LAB: 1860744 up=1860744 pid=2989 uid=0 cpu=242 root_destroyed
+12-10 21:28:58.428  4845  4845 I RESUME_ROOT_LAB: 1861149 up=1861150 pid=4845 uid=10209 cpu=195 private_ticket_received current=true resting=true
+
+--- optimal-root-quiet-api36 host lock elapsed and idle ---
+1898.99 3427.63
+
+--- optimal-root-quiet-api36 handoff ---
+--------- beginning of main
+12-10 21:00:01.327  3108  3108 I RESUME_ROOT_LAB: 88928 up=88928 pid=3108 uid=10216 cpu=428 client_awaiting_host requested=true
+12-10 21:00:06.381  3178  3178 I RESUME_ROOT_LAB: 93982 up=93982 pid=3178 uid=0 cpu=360 root_bound expiry=2248802
+12-10 21:00:06.397  3178  3178 I RESUME_ROOT_LAB: 93999 up=93999 pid=3178 uid=0 cpu=360 keyguard_subscribed
+12-10 21:00:06.416  3178  3178 I RESUME_ROOT_LAB: 94018 up=94018 pid=3178 uid=0 cpu=360 screen_subscribed
+12-10 21:00:06.418  3178  3178 I RESUME_ROOT_LAB: 94020 up=94020 pid=3178 uid=0 cpu=361 display_subscribed
+12-10 21:00:06.419  3108  3108 I RESUME_ROOT_LAB: 94021 up=94021 pid=3108 uid=10216 cpu=1086 client_connected
+12-10 21:30:12.612  3178  3178 I RESUME_ROOT_LAB: 1900213 up=1900213 pid=3178 uid=0 cpu=368 display signal=true interactive=false keyguard=true
+12-10 21:30:12.658  3178  3178 I RESUME_ROOT_LAB: 1900259 up=1900259 pid=3178 uid=0 cpu=371 immutable_ticket_sent
+12-10 21:30:12.674  3178  3178 I RESUME_ROOT_LAB: 1900276 up=1900276 pid=3178 uid=0 cpu=372 root_destroyed
+12-10 21:30:13.000  5864  5864 I RESUME_ROOT_LAB: 1900602 up=1900602 pid=5864 uid=10216 cpu=120 private_ticket_received current=true resting=true

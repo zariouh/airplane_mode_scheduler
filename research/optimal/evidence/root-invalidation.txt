@@ -1,0 +1,183 @@
+--- optimal-root-cancel-api35 cancel ---
+host result=Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Warning: Activity not started, its current task has been brought to the front
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 196
+Complete
+live after treatment=True live after lock=False application PID after=2261
+12-10 21:01:00.021  2382  2382 I RESUME_ROOT_LAB: 44667 up=44667 pid=2382 uid=0 cpu=237 root_bound expiry=131248
+12-10 21:01:04.467  2382  2382 I RESUME_ROOT_LAB: 49113 up=49113 pid=2382 uid=0 cpu=241 root_destroyed
+12-10 21:01:05.400  2261  2261 I RESUME_ROOT_LAB: 50045 up=50045 pid=2261 uid=10209 cpu=999 private_ticket_received current=true resting=true
+
+--- optimal-root-cancel-api35 expiry ---
+host result=expiry
+live after treatment=False live after lock=False application PID after=4658
+12-10 21:02:00.520  4708  4708 I RESUME_ROOT_LAB: 105166 up=105166 pid=4708 uid=0 cpu=208 root_bound expiry=192886
+12-10 21:03:28.317  4708  4708 I RESUME_ROOT_LAB: 192963 up=192963 pid=4708 uid=0 cpu=210 root_destroyed
+
+--- optimal-root-cancel-api35 force-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:01:16.736  3381  3381 I RESUME_ROOT_LAB: 61382 up=61382 pid=3381 uid=0 cpu=270 root_bound expiry=147460
+12-10 21:01:21.546  3381  3381 I RESUME_ROOT_LAB: 66192 up=66192 pid=3381 uid=0 cpu=273 app_stopped
+12-10 21:01:21.547  3381  3381 I RESUME_ROOT_LAB: 66193 up=66193 pid=3381 uid=0 cpu=274 root_destroyed
+
+--- optimal-root-cancel-api35 replace ---
+host result=Serving...
+Performing Incremental Install
+Success
+Install command complete in 2440 ms
+All files should be loaded. Notifying the device.
+live after treatment=True live after lock=False application PID after=4199
+12-10 21:01:31.963  3991  3991 I RESUME_ROOT_LAB: 76609 up=76609 pid=3991 uid=0 cpu=231 root_bound expiry=163708
+12-10 21:01:38.949  3991  3991 I RESUME_ROOT_LAB: 83594 up=83594 pid=3991 uid=0 cpu=236 root_destroyed
+12-10 21:01:40.537  4199  4199 I RESUME_ROOT_LAB: 85183 up=85183 pid=4199 uid=10211 cpu=56 private_ticket_received current=true resting=true
+
+--- optimal-root-cancel-api35 uninstall ---
+host result=Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:01:47.179  4414  4414 I RESUME_ROOT_LAB: 91825 up=91825 pid=4414 uid=0 cpu=197 root_bound expiry=179615
+12-10 21:01:51.717  4414  4414 I RESUME_ROOT_LAB: 96363 up=96363 pid=4414 uid=0 cpu=199 event_failed android.content.pm.PackageManager$NameNotFoundException: org.goairplane.rootlab
+12-10 21:01:51.722  4414  4414 I RESUME_ROOT_LAB: 96368 up=96368 pid=4414 uid=0 cpu=200 root_destroyed
+
+--- optimal-root-cancel-api36 cancel ---
+host result=Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Warning: Activity not started, its current task has been brought to the front
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 729
+Complete
+live after treatment=True live after lock=False application PID after=2428
+12-10 21:01:31.565  2546  2546 I RESUME_ROOT_LAB: 67343 up=67343 pid=2546 uid=0 cpu=268 root_bound expiry=154125
+12-10 21:01:37.239  2546  2546 I RESUME_ROOT_LAB: 73017 up=73017 pid=2546 uid=0 cpu=272 root_destroyed
+12-10 21:01:38.040  2428  2428 I RESUME_ROOT_LAB: 73818 up=73818 pid=2428 uid=10216 cpu=986 private_ticket_received current=true resting=true
+
+--- optimal-root-cancel-api36 expiry ---
+host result=expiry
+live after treatment=False live after lock=False application PID after=4838
+12-10 21:02:38.874  4893  4893 I RESUME_ROOT_LAB: 134653 up=134653 pid=4893 uid=0 cpu=240 root_bound expiry=221673
+12-10 21:04:05.972  4893  4893 I RESUME_ROOT_LAB: 221750 up=221750 pid=4893 uid=0 cpu=244 root_destroyed
+
+--- optimal-root-cancel-api36 force-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:01:49.743  3253  3253 I RESUME_ROOT_LAB: 85522 up=85522 pid=3253 uid=0 cpu=263 root_bound expiry=171379
+12-10 21:01:53.946  3253  3253 I RESUME_ROOT_LAB: 89725 up=89725 pid=3253 uid=0 cpu=267 app_stopped
+12-10 21:01:53.972  3253  3253 I RESUME_ROOT_LAB: 89751 up=89751 pid=3253 uid=0 cpu=267 root_destroyed
+
+--- optimal-root-cancel-api36 replace ---
+host result=Serving...
+Performing Incremental Install
+Success
+Install command complete in 1456 ms
+All files should be loaded. Notifying the device.
+live after treatment=True live after lock=False application PID after=4186
+12-10 21:02:05.123  3874  3874 I RESUME_ROOT_LAB: 100901 up=100901 pid=3874 uid=0 cpu=221 root_bound expiry=186952
+12-10 21:02:11.340  3874  3874 I RESUME_ROOT_LAB: 107119 up=107119 pid=3874 uid=0 cpu=225 root_destroyed
+12-10 21:02:13.421  4186  4186 I RESUME_ROOT_LAB: 109200 up=109200 pid=4186 uid=10218 cpu=87 private_ticket_received current=true resting=true
+
+--- optimal-root-cancel-api36 uninstall ---
+host result=Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:02:23.156  4440  4440 I RESUME_ROOT_LAB: 118934 up=118934 pid=4440 uid=0 cpu=296 root_bound expiry=205394
+12-10 21:02:28.426  4440  4440 I RESUME_ROOT_LAB: 124204 up=124204 pid=4440 uid=0 cpu=300 event_failed android.content.pm.PackageManager$NameNotFoundException: org.goairplane.rootlab
+12-10 21:02:28.427  4440  4440 I RESUME_ROOT_LAB: 124206 up=124206 pid=4440 uid=0 cpu=300 root_destroyed
+
+--- optimal-verified-cancel-api35 cancel ---
+host result=Starting: Intent { cmp=org.goairplane.rootlab/.CancelAction (has extras) }
+Status: ok
+LaunchState: WARM
+Activity: org.goairplane.rootlab/.CancelAction
+TotalTime: 973
+WaitTime: 1045
+Complete
+live after treatment=False live after lock=False application PID after=2444
+12-10 21:07:07.321  2645  2645 I RESUME_ROOT_LAB: 46079 up=46079 pid=2645 uid=0 cpu=237 root_bound expiry=132619
+12-10 21:07:08.604  2444  2444 I RESUME_ROOT_LAB: 47362 up=47362 pid=2444 uid=10209 cpu=764 cancel_requested
+12-10 21:07:08.606  2645  2645 I RESUME_ROOT_LAB: 47365 up=47365 pid=2645 uid=0 cpu=239 root_destroyed
+
+--- optimal-verified-cancel-api35 expiry ---
+host result=expiry
+live after treatment=False live after lock=False application PID after=5525
+12-10 21:08:23.916  5569  5569 I RESUME_ROOT_LAB: 122674 up=122674 pid=5569 uid=0 cpu=220 root_bound expiry=211012
+12-10 21:09:52.309  5569  5569 I RESUME_ROOT_LAB: 211067 up=211067 pid=5569 uid=0 cpu=223 root_destroyed
+
+--- optimal-verified-cancel-api35 force-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:07:24.644  3550  3550 I RESUME_ROOT_LAB: 63403 up=63403 pid=3550 uid=0 cpu=222 root_bound expiry=150911
+12-10 21:07:28.394  3550  3550 I RESUME_ROOT_LAB: 67152 up=67152 pid=3550 uid=0 cpu=229 app_stopped
+12-10 21:07:28.394  3550  3550 I RESUME_ROOT_LAB: 67153 up=67153 pid=3550 uid=0 cpu=229 root_destroyed
+
+--- optimal-verified-cancel-api35 replace ---
+host result=Performing Streamed Install
+Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:07:39.115  4194  4194 I RESUME_ROOT_LAB: 77873 up=77873 pid=4194 uid=0 cpu=242 root_bound expiry=164525
+12-10 21:07:45.734  4194  4194 I RESUME_ROOT_LAB: 84492 up=84492 pid=4194 uid=0 cpu=245 package_changed
+12-10 21:07:45.736  4194  4194 I RESUME_ROOT_LAB: 84494 up=84494 pid=4194 uid=0 cpu=246 root_destroyed
+
+--- optimal-verified-cancel-api35 uninstall ---
+host result=Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:07:56.189  4625  4625 I RESUME_ROOT_LAB: 94948 up=94948 pid=4625 uid=0 cpu=231 root_bound expiry=182519
+12-10 21:08:01.469  4625  4625 I RESUME_ROOT_LAB: 100227 up=100227 pid=4625 uid=0 cpu=233 event_failed android.content.pm.PackageManager$NameNotFoundException: org.goairplane.rootlab
+12-10 21:08:01.480  4625  4625 I RESUME_ROOT_LAB: 100239 up=100239 pid=4625 uid=0 cpu=233 root_destroyed
+
+--- optimal-verified-cancel-api35 user-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:08:10.708  5141  5141 I RESUME_ROOT_LAB: 109466 up=109466 pid=5141 uid=0 cpu=225 root_bound expiry=196536
+12-10 21:08:14.394  5141  5141 I RESUME_ROOT_LAB: 113152 up=113152 pid=5141 uid=0 cpu=227 observe_only_resting_package_unstopped
+12-10 21:08:14.397  5141  5141 I RESUME_ROOT_LAB: 113155 up=113155 pid=5141 uid=0 cpu=228 root_destroyed
+
+--- optimal-verified-cancel-api36 cancel ---
+host result=Starting: Intent { cmp=org.goairplane.rootlab/.CancelAction (has extras) }
+Status: ok
+LaunchState: WARM
+Activity: org.goairplane.rootlab/.CancelAction
+TotalTime: 1051
+WaitTime: 1059
+Complete
+live after treatment=False live after lock=False application PID after=2554
+12-10 21:07:26.866  2658  2658 I RESUME_ROOT_LAB: 64330 up=64330 pid=2658 uid=0 cpu=208 root_bound expiry=152796
+12-10 21:07:28.160  2554  2554 I RESUME_ROOT_LAB: 65623 up=65623 pid=2554 uid=10216 cpu=685 cancel_requested
+12-10 21:07:28.164  2658  2658 I RESUME_ROOT_LAB: 65628 up=65628 pid=2658 uid=0 cpu=210 root_destroyed
+
+--- optimal-verified-cancel-api36 expiry ---
+host result=expiry
+live after treatment=False live after lock=False application PID after=5435
+12-10 21:08:47.439  5492  5492 I RESUME_ROOT_LAB: 144903 up=144903 pid=5492 uid=0 cpu=286 root_bound expiry=231780
+12-10 21:10:14.324  5492  5492 I RESUME_ROOT_LAB: 231787 up=231787 pid=5492 uid=0 cpu=288 root_destroyed
+
+--- optimal-verified-cancel-api36 force-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:07:45.090  3329  3329 I RESUME_ROOT_LAB: 82553 up=82553 pid=3329 uid=0 cpu=202 root_bound expiry=169418
+12-10 21:07:49.034  3329  3329 I RESUME_ROOT_LAB: 86498 up=86498 pid=3329 uid=0 cpu=205 app_stopped
+12-10 21:07:49.050  3329  3329 I RESUME_ROOT_LAB: 86513 up=86513 pid=3329 uid=0 cpu=205 root_destroyed
+
+--- optimal-verified-cancel-api36 replace ---
+host result=Performing Streamed Install
+Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:08:02.517  3989  3989 I RESUME_ROOT_LAB: 99980 up=99980 pid=3989 uid=0 cpu=256 root_bound expiry=186368
+12-10 21:08:07.776  3989  3989 I RESUME_ROOT_LAB: 105239 up=105239 pid=3989 uid=0 cpu=259 package_changed
+12-10 21:08:07.798  3989  3989 I RESUME_ROOT_LAB: 105262 up=105262 pid=3989 uid=0 cpu=259 root_destroyed
+
+--- optimal-verified-cancel-api36 uninstall ---
+host result=Success
+live after treatment=True live after lock=False application PID after=-
+12-10 21:08:18.530  4593  4593 I RESUME_ROOT_LAB: 115994 up=115994 pid=4593 uid=0 cpu=274 root_bound expiry=203300
+12-10 21:08:22.270  4593  4593 I RESUME_ROOT_LAB: 119733 up=119733 pid=4593 uid=0 cpu=276 event_failed android.content.pm.PackageManager$NameNotFoundException: org.goairplane.rootlab
+12-10 21:08:22.272  4593  4593 I RESUME_ROOT_LAB: 119735 up=119735 pid=4593 uid=0 cpu=276 root_destroyed
+
+--- optimal-verified-cancel-api36 user-stop ---
+host result=
+live after treatment=True live after lock=False application PID after=-
+12-10 21:08:32.460  5157  5157 I RESUME_ROOT_LAB: 129923 up=129923 pid=5157 uid=0 cpu=212 root_bound expiry=217244
+12-10 21:08:35.621  5157  5157 I RESUME_ROOT_LAB: 133085 up=133085 pid=5157 uid=0 cpu=215 observe_only_resting_package_unstopped
+12-10 21:08:35.626  5157  5157 I RESUME_ROOT_LAB: 133089 up=133089 pid=5157 uid=0 cpu=215 root_destroyed

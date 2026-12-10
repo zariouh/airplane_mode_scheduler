@@ -1,0 +1,15 @@
+api,process,start_pid,end_pid,ticks,pss_kib
+35,daemon,2989,2989,0,7167
+35,root-client,,,,
+35,control,2305,2305,0,3204
+35,gated,2807,2807,3,8817
+35,retained,2537,2537,4,10746
+35,split,2681,2681,3,8150
+35,split:watch,2717,2717,1,7010
+36,daemon,3178,3178,0,1433
+36,root-client,,,,
+36,control,2337,2337,0,1719
+36,gated,3004,3004,3,2233
+36,retained,2471,2471,9,9625
+36,split,2782,2782,7,3846
+36,split:watch,2819,2819,3,1282

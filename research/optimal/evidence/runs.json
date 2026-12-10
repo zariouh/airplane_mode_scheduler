@@ -1,0 +1,242 @@
+[
+  {
+    "conclusion": "success",
+    "databaseId": 48647291255,
+    "headSha": "364714ba16257b67d07fa0467792c7944b41cf26",
+    "name": "Validated explicit cancellation, signed upgrade and task-manager stop controls",
+    "artifacts": [
+      [
+        "optimal-verified-cancel-api35",
+        16456523232
+      ],
+      [
+        "optimal-verified-cancel-api36",
+        16455528951
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48646723442,
+    "headSha": "abe84f504dcd6676669925522c678b8341ca463d",
+    "name": "On-demand same-package process exit diagnostics",
+    "artifacts": [
+      [
+        "optimal-diagnostics-api36",
+        16456823046
+      ],
+      [
+        "optimal-diagnostics-api35",
+        16455839803
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48646238132,
+    "headSha": "033b8e0e1b1dcddb6c4b6c0f0c1b47f617e35520",
+    "name": "Verified swipe-keyguard scheduler and restoration journey",
+    "artifacts": [
+      [
+        "optimal-verified-journey-api36",
+        16457656662
+      ],
+      [
+        "optimal-verified-journey-api35",
+        16457376211
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48646146914,
+    "headSha": "3cc5bcd310919779127a8e452a5a043f524bb472",
+    "name": "Read-only helper cancellation, explicit stop and expiry controls",
+    "artifacts": [
+      [
+        "optimal-root-cancel-api36",
+        16456543431
+      ],
+      [
+        "optimal-root-cancel-api35",
+        16455539551
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48645733756,
+    "headSha": "002aeea449f6c8b03fa2625964f4abb0a49f1e72",
+    "name": "Matched read-only root helper and ordinary observer residency",
+    "artifacts": [
+      [
+        "optimal-root-quiet-api36",
+        16458467011
+      ],
+      [
+        "optimal-root-quiet-api35",
+        16456998082
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48645144438,
+    "headSha": "05a0adfaea427b9df61ad15319586e77ae0ec5d0",
+    "name": "Cold service startup from real interruption or exact schedule entry",
+    "artifacts": [
+      [
+        "optimal-start-api36",
+        16456286646
+      ],
+      [
+        "optimal-start-api35",
+        16456036828
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48644875458,
+    "headSha": "cda2c48ff9a73fbd60892349ddc9fa3b6ec7ec10",
+    "name": "Paired single-package waiting cost measurements",
+    "artifacts": [
+      [
+        "optimal-resources-api36",
+        16462594427
+      ],
+      [
+        "optimal-resources-api35",
+        16461878587
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48644725876,
+    "headSha": "fc917db074a6651e500aa2c9c3fd8a322f61f579",
+    "name": "Verified swipe-lock libsu and display observer experiment",
+    "artifacts": [
+      [
+        "optimal-root-display-api36",
+        16456386036
+      ],
+      [
+        "optimal-root-display-api35",
+        16455511230
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48644496332,
+    "headSha": "fd021e1fc21db022eda857253631f9011118c254",
+    "name": "Conditional minimum and natural cold idle delivery",
+    "artifacts": [
+      [
+        "optimal-gate-cold-api35",
+        16459642200
+      ],
+      [
+        "optimal-gate-cold-api36",
+        16458508981
+      ],
+      [
+        "optimal-gate-late-api36",
+        16456302154
+      ],
+      [
+        "optimal-gate-before-api35",
+        16455508046
+      ],
+      [
+        "optimal-gate-late-api35",
+        16455022698
+      ],
+      [
+        "optimal-gate-before-api36",
+        16454749664
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48644159993,
+    "headSha": "9d75f5ecd39acfa2fb067a7b0fafc5c4a60a2e33",
+    "name": "Smart Resume paired lifecycle trials",
+    "artifacts": [
+      [
+        "optimal-states-api36",
+        16456808157
+      ],
+      [
+        "optimal-states-api35",
+        16456602876
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48643957170,
+    "headSha": "a6899c6f939963abc261557b233e669dd4db20c5",
+    "name": "Read-only libsu observer experiment",
+    "artifacts": [
+      [
+        "optimal-root-api35",
+        16456220865
+      ],
+      [
+        "optimal-root-api36",
+        16456035464
+      ]
+    ]
+  },
+  {
+    "conclusion": "failure",
+    "databaseId": 48643508826,
+    "headSha": "f80da8cc671c3d10023bb408c9ec39e400254b76",
+    "name": "Smart Resume scheduler research journey",
+    "artifacts": [
+      [
+        "optimal-journey-api35",
+        16456648042
+      ],
+      [
+        "optimal-journey-api36",
+        16454672771
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
+    "databaseId": 48642671773,
+    "headSha": "16601602a1d256d68e87edd96ae299e67455b554",
+    "name": "Smart Resume architecture research",
+    "artifacts": [
+      [
+        "optimal-api36-minutes120",
+        16465215668
+      ],
+      [
+        "optimal-api35-minutes60",
+        16459564694
+      ],
+      [
+        "optimal-api36-minutes30",
+        16457955257
+      ],
+      [
+        "optimal-api35-minutes15",
+        16455341955
+      ],
+      [
+        "optimal-api35-minutes0",
+        16453973792
+      ],
+      [
+        "optimal-api36-minutes0",
+        16453424357
+      ]
+    ]
+  }
+]

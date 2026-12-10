@@ -1,0 +1,492 @@
+--- optimal-states-api35 00-ordinary ---
+lock_ms=78280 observation_end_ms=90480
+early arm={'': '2757', ':watch': ''} after_am_kill=None before_lock={'': '2757', ':watch': ''} after={'': '2757', ':watch': ''}
+retained arm={'': '2878', ':watch': ''} after_am_kill=None before_lock={'': '2878', ':watch': ''} after={'': '2878', ':watch': ''}
+exempt arm={'': '3030', ':watch': ''} after_am_kill=None before_lock={'': '3030', ':watch': ''} after={'': '3030', ':watch': ''}
+split arm={'': '3129', ':watch': '3188'} after_am_kill=None before_lock={'': '3129', ':watch': '3188'} after={'': '3129', ':watch': '3188'}
+display arm={'': '3239', ':watch': ''} after_am_kill=None before_lock={'': '3239', ':watch': ''} after={'': '3239', ':watch': ''}
+66295 up=66295 cpu=1235 start=60086 pid=2757 check initial interactive=true locked=false enough=true
+69488 up=69488 cpu=1164 start=63557 pid=2878 check initial interactive=true locked=false enough=true
+81442 up=81442 cpu=1253 start=63557 pid=2878 check live interactive=false locked=true enough=true
+81475 up=81475 cpu=1254 start=63557 pid=2878 eligible live
+72418 up=72418 cpu=1109 start=66619 pid=3030 check initial interactive=true locked=false enough=true
+74927 up=74927 cpu=1197 start=69046 pid=3129 check initial interactive=true locked=false enough=true
+81463 up=81463 cpu=1243 start=69046 pid=3129 check live interactive=false locked=true enough=true
+81479 up=81479 cpu=1246 start=69046 pid=3129 eligible live
+78065 up=78065 cpu=721 start=72599 pid=3239 check initial interactive=true locked=false enough=true
+81142 up=81142 cpu=796 start=72599 pid=3239 check live interactive=false locked=true enough=true
+81177 up=81177 cpu=797 start=72599 pid=3239 eligible live
+
+--- optimal-states-api35 01-main-loss ---
+lock_ms=116030 observation_end_ms=128130
+display arm={'': '4043', ':watch': ''} after_am_kill={'': '4043', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '4142', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '4231', ':watch': '4260'} after_am_kill={'': '', ':watch': '4260'} before_lock={'': '', ':watch': '4260'} after={'': '4566', ':watch': '4260'}
+retained arm={'': '4300', ':watch': ''} after_am_kill={'': '4300', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '4345', ':watch': ''} after_am_kill={'': '4446', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+102984 up=102984 cpu=1322 start=97409 pid=4043 check initial interactive=true locked=false enough=true
+105299 up=105299 cpu=1245 start=99868 pid=4142 check initial interactive=true locked=false enough=true
+107488 up=107488 cpu=1120 start=102072 pid=4231 check initial interactive=true locked=false enough=true
+118288 up=118288 cpu=125 start=118129 pid=4566 check live interactive=false locked=true enough=true
+118302 up=118302 cpu=127 start=118129 pid=4566 eligible live
+109943 up=109943 cpu=918 start=104410 pid=4300 check initial interactive=true locked=false enough=true
+112321 up=112321 cpu=94 start=112197 pid=4446 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api35 02-short-session ---
+lock_ms=147150 observation_end_ms=159210
+display arm={'': '5156', ':watch': ''} after_am_kill=None before_lock={'': '5156', ':watch': ''} after={'': '5156', ':watch': ''}
+early arm={'': '5205', ':watch': ''} after_am_kill=None before_lock={'': '5205', ':watch': ''} after={'': '5205', ':watch': ''}
+split arm={'': '5250', ':watch': '5267'} after_am_kill=None before_lock={'': '5250', ':watch': '5267'} after={'': '5250', ':watch': '5267'}
+retained arm={'': '5297', ':watch': ''} after_am_kill=None before_lock={'': '5297', ':watch': ''} after={'': '5297', ':watch': ''}
+exempt arm={'': '5332', ':watch': ''} after_am_kill=None before_lock={'': '5332', ':watch': ''} after={'': '5332', ':watch': ''}
+139197 up=139197 cpu=1405 start=133542 pid=5156 check initial interactive=true locked=false enough=false
+141331 up=141337 cpu=1410 start=135804 pid=5205 check initial interactive=true locked=false enough=false
+143322 up=143322 cpu=1400 start=137837 pid=5250 check initial interactive=true locked=false enough=false
+145212 up=145212 cpu=1092 start=139492 pid=5297 check initial interactive=true locked=false enough=false
+147545 up=147545 cpu=1317 start=142310 pid=5332 check initial interactive=false locked=false enough=false
+
+--- optimal-states-api35 03-ordinary ---
+lock_ms=176010 observation_end_ms=188060
+early arm={'': '5633', ':watch': ''} after_am_kill=None before_lock={'': '5633', ':watch': ''} after={'': '5633', ':watch': ''}
+display arm={'': '5670', ':watch': ''} after_am_kill=None before_lock={'': '5670', ':watch': ''} after={'': '5670', ':watch': ''}
+exempt arm={'': '5704', ':watch': ''} after_am_kill=None before_lock={'': '5704', ':watch': ''} after={'': '5704', ':watch': ''}
+split arm={'': '5738', ':watch': '5756'} after_am_kill=None before_lock={'': '5738', ':watch': '5756'} after={'': '5738', ':watch': '5756'}
+retained arm={'': '5786', ':watch': ''} after_am_kill=None before_lock={'': '5786', ':watch': ''} after={'': '5786', ':watch': ''}
+168825 up=168825 cpu=1468 start=163305 pid=5633 check initial interactive=true locked=false enough=true
+170994 up=170994 cpu=1440 start=165452 pid=5670 check initial interactive=true locked=false enough=true
+177419 up=177419 cpu=1467 start=165452 pid=5670 check live interactive=false locked=true enough=true
+177426 up=177426 cpu=1470 start=165452 pid=5670 eligible live
+172488 up=172488 cpu=1421 start=167362 pid=5704 check initial interactive=true locked=false enough=true
+174790 up=174790 cpu=1468 start=169180 pid=5738 check initial interactive=true locked=false enough=true
+177432 up=177432 cpu=1482 start=169180 pid=5738 check live interactive=false locked=true enough=true
+177440 up=177440 cpu=1486 start=169180 pid=5738 eligible live
+176788 up=176788 cpu=1307 start=171332 pid=5786 check initial interactive=false locked=false enough=true
+177412 up=177412 cpu=1336 start=171332 pid=5786 check live interactive=false locked=true enough=true
+177423 up=177423 cpu=1339 start=171332 pid=5786 eligible live
+
+--- optimal-states-api35 04-prelock ---
+lock_ms=205070 observation_end_ms=281120
+early arm={'': '6036', ':watch': ''} after_am_kill=None before_lock={'': '6036', ':watch': ''} after={'': '6036', ':watch': ''}
+split arm={'': '6073', ':watch': '6091'} after_am_kill=None before_lock={'': '6073', ':watch': '6091'} after={'': '6073', ':watch': '6091'}
+exempt arm={'': '6122', ':watch': ''} after_am_kill=None before_lock={'': '6122', ':watch': ''} after={'': '6122', ':watch': ''}
+display arm={'': '6153', ':watch': ''} after_am_kill=None before_lock={'': '6153', ':watch': ''} after={'': '6153', ':watch': ''}
+retained arm={'': '6185', ':watch': ''} after_am_kill=None before_lock={'': '6185', ':watch': ''} after={'': '6185', ':watch': ''}
+280420 up=280420 cpu=1545 start=192551 pid=6036 check initial interactive=false locked=true enough=true
+280427 up=280427 cpu=1546 start=192551 pid=6036 eligible initial
+280417 up=280417 cpu=1287 start=194367 pid=6073 check initial interactive=false locked=true enough=true
+280424 up=280424 cpu=1290 start=194367 pid=6073 eligible initial
+280436 up=280436 cpu=1439 start=196506 pid=6122 check initial interactive=false locked=true enough=true
+280463 up=280463 cpu=1442 start=196506 pid=6122 eligible initial
+280399 up=280400 cpu=1458 start=198518 pid=6153 check initial interactive=false locked=true enough=true
+280407 up=280407 cpu=1460 start=198518 pid=6153 eligible initial
+280431 up=280431 cpu=1528 start=200514 pid=6185 check initial interactive=false locked=true enough=true
+280433 up=280433 cpu=1530 start=200514 pid=6185 eligible initial
+
+--- optimal-states-api35 05-main-loss ---
+lock_ms=301180 observation_end_ms=313290
+early arm={'': '6456', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+display arm={'': '6496', ':watch': ''} after_am_kill={'': '6496', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '6530', ':watch': ''} after_am_kill={'': '6530', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '6563', ':watch': '6581'} after_am_kill={'': '', ':watch': '6581'} before_lock={'': '', ':watch': '6581'} after={'': '6751', ':watch': '6581'}
+exempt arm={'': '6610', ':watch': ''} after_am_kill={'': '6673', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+290631 up=290631 cpu=1607 start=284843 pid=6456 check initial interactive=true locked=false enough=true
+292483 up=292483 cpu=1341 start=287098 pid=6496 check initial interactive=true locked=false enough=true
+294175 up=294175 cpu=1435 start=288904 pid=6530 check initial interactive=true locked=false enough=true
+295837 up=295837 cpu=1127 start=290376 pid=6563 check initial interactive=true locked=false enough=true
+302831 up=302831 cpu=97 start=302806 pid=6751 check live interactive=false locked=true enough=true
+302833 up=302833 cpu=101 start=302806 pid=6751 eligible live
+298413 up=298413 cpu=121 start=298171 pid=6673 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api35 06-saver ---
+lock_ms=331040 observation_end_ms=343090
+early arm={'': '6969', ':watch': ''} after_am_kill=None before_lock={'': '6969', ':watch': ''} after={'': '6969', ':watch': ''}
+split arm={'': '7016', ':watch': '7035'} after_am_kill=None before_lock={'': '7016', ':watch': '7035'} after={'': '7016', ':watch': '7035'}
+display arm={'': '7066', ':watch': ''} after_am_kill=None before_lock={'': '7066', ':watch': ''} after={'': '7066', ':watch': ''}
+exempt arm={'': '7107', ':watch': ''} after_am_kill=None before_lock={'': '7107', ':watch': ''} after={'': '7107', ':watch': ''}
+retained arm={'': '7139', ':watch': ''} after_am_kill=None before_lock={'': '7139', ':watch': ''} after={'': '7139', ':watch': ''}
+323273 up=323273 cpu=1373 start=317500 pid=6969 check initial interactive=true locked=false enough=true
+325378 up=325378 cpu=1317 start=320023 pid=7016 check initial interactive=true locked=false enough=true
+332227 up=332227 cpu=1335 start=320023 pid=7016 check live interactive=false locked=true enough=true
+332230 up=332230 cpu=1337 start=320023 pid=7016 eligible live
+327237 up=327237 cpu=1032 start=321856 pid=7066 check initial interactive=true locked=false enough=true
+332197 up=332197 cpu=1331 start=321856 pid=7066 check live interactive=false locked=true enough=true
+332211 up=332211 cpu=1332 start=321856 pid=7066 eligible live
+329638 up=329638 cpu=1173 start=324269 pid=7107 check initial interactive=true locked=false enough=true
+331593 up=331593 cpu=1309 start=325933 pid=7139 check initial interactive=false locked=false enough=true
+332239 up=332239 cpu=1320 start=325933 pid=7139 check live interactive=false locked=true enough=true
+332247 up=332247 cpu=1321 start=325933 pid=7139 eligible live
+
+--- optimal-states-api35 07-restricted ---
+lock_ms=360680 observation_end_ms=372720
+split arm={'': '7394', ':watch': '7413'} after_am_kill=None before_lock={'': '7394', ':watch': '7413'} after={'': '7394', ':watch': '7413'}
+early arm={'': '7442', ':watch': ''} after_am_kill=None before_lock={'': '7442', ':watch': ''} after={'': '7442', ':watch': ''}
+retained arm={'': '7475', ':watch': ''} after_am_kill=None before_lock={'': '7475', ':watch': ''} after={'': '7475', ':watch': ''}
+exempt arm={'': '7510', ':watch': ''} after_am_kill=None before_lock={'': '7510', ':watch': ''} after={'': '7510', ':watch': ''}
+display arm={'': '7543', ':watch': ''} after_am_kill=None before_lock={'': '7543', ':watch': ''} after={'': '7543', ':watch': ''}
+352474 up=352474 cpu=1516 start=346395 pid=7394 check initial interactive=true locked=false enough=true
+362194 up=362194 cpu=1532 start=346395 pid=7394 check live interactive=false locked=true enough=true
+362198 up=362198 cpu=1534 start=346395 pid=7394 eligible live
+354227 up=354227 cpu=1449 start=348938 pid=7442 check initial interactive=true locked=false enough=true
+356109 up=356109 cpu=1533 start=350649 pid=7475 check initial interactive=true locked=false enough=true
+362175 up=362175 cpu=1551 start=350649 pid=7475 check live interactive=false locked=true enough=true
+362177 up=362177 cpu=1552 start=350649 pid=7475 eligible live
+358094 up=358094 cpu=1505 start=352556 pid=7510 check initial interactive=true locked=false enough=true
+359599 up=359599 cpu=1381 start=354096 pid=7543 check initial interactive=true locked=false enough=true
+362188 up=362188 cpu=1407 start=354096 pid=7543 check live interactive=false locked=true enough=true
+362191 up=362191 cpu=1408 start=354096 pid=7543 eligible live
+
+--- optimal-states-api35 08-ordinary ---
+lock_ms=389080 observation_end_ms=401120
+retained arm={'': '7841', ':watch': ''} after_am_kill=None before_lock={'': '7841', ':watch': ''} after={'': '7841', ':watch': ''}
+display arm={'': '7878', ':watch': ''} after_am_kill=None before_lock={'': '7878', ':watch': ''} after={'': '7878', ':watch': ''}
+split arm={'': '7912', ':watch': '7930'} after_am_kill=None before_lock={'': '7912', ':watch': '7930'} after={'': '7912', ':watch': '7930'}
+exempt arm={'': '7960', ':watch': ''} after_am_kill=None before_lock={'': '7960', ':watch': ''} after={'': '7960', ':watch': ''}
+early arm={'': '7994', ':watch': ''} after_am_kill=None before_lock={'': '7994', ':watch': ''} after={'': '7994', ':watch': ''}
+382355 up=382355 cpu=1437 start=376800 pid=7841 check initial interactive=true locked=false enough=true
+390448 up=390448 cpu=1459 start=376800 pid=7841 check live interactive=false locked=true enough=true
+390458 up=390458 cpu=1462 start=376800 pid=7841 eligible live
+383992 up=383992 cpu=1379 start=378613 pid=7878 check initial interactive=true locked=false enough=true
+391360 up=391360 cpu=1403 start=378613 pid=7878 check live interactive=false locked=true enough=true
+391363 up=391363 cpu=1405 start=378613 pid=7878 eligible live
+385812 up=385812 cpu=1504 start=380365 pid=7912 check initial interactive=true locked=false enough=true
+390463 up=390463 cpu=1521 start=380365 pid=7912 check live interactive=false locked=true enough=true
+390469 up=390469 cpu=1523 start=380365 pid=7912 eligible live
+387932 up=387932 cpu=1293 start=382449 pid=7960 check initial interactive=true locked=false enough=true
+389800 up=389800 cpu=1400 start=384478 pid=7994 check initial interactive=false locked=false enough=true
+390456 up=390456 cpu=1412 start=384478 pid=7994 check live interactive=false locked=true enough=true
+390459 up=390459 cpu=1414 start=384478 pid=7994 eligible live
+
+--- optimal-states-api35 09-main-loss ---
+lock_ms=421620 observation_end_ms=433710
+split arm={'': '8238', ':watch': '8257'} after_am_kill={'': '', ':watch': '8257'} before_lock={'': '', ':watch': '8257'} after={'': '8517', ':watch': '8257'}
+display arm={'': '8287', ':watch': ''} after_am_kill={'': '8287', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '8320', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '8353', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '8393', ':watch': ''} after_am_kill={'': '8393', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+410551 up=410551 cpu=1323 start=405151 pid=8238 check initial interactive=true locked=false enough=true
+423058 up=423058 cpu=100 start=423029 pid=8517 check live interactive=false locked=true enough=true
+423063 up=423063 cpu=105 start=423029 pid=8517 eligible live
+412495 up=412495 cpu=1545 start=406944 pid=8287 check initial interactive=true locked=false enough=true
+414355 up=414355 cpu=1419 start=408709 pid=8320 check initial interactive=true locked=false enough=true
+416493 up=416493 cpu=1517 start=411081 pid=8353 check initial interactive=true locked=false enough=true
+418302 up=418302 cpu=1351 start=413031 pid=8393 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api35 10-deep ---
+lock_ms=450240 observation_end_ms=526750
+split arm={'': '8717', ':watch': '8735'} after_am_kill=None before_lock={'': '8717', ':watch': '8735'} after={'': '8717', ':watch': '8735'}
+display arm={'': '8766', ':watch': ''} after_am_kill=None before_lock={'': '8766', ':watch': ''} after={'': '8766', ':watch': ''}
+exempt arm={'': '8801', ':watch': ''} after_am_kill=None before_lock={'': '8801', ':watch': ''} after={'': '8801', ':watch': ''}
+retained arm={'': '8832', ':watch': ''} after_am_kill=None before_lock={'': '8832', ':watch': ''} after={'': '8832', ':watch': ''}
+early arm={'': '8867', ':watch': ''} after_am_kill=None before_lock={'': '8867', ':watch': ''} after={'': '8867', ':watch': ''}
+525224 up=525224 cpu=1472 start=437617 pid=8717 check initial interactive=false locked=true enough=true
+525230 up=525230 cpu=1474 start=437617 pid=8717 eligible initial
+525201 up=525201 cpu=1372 start=439473 pid=8766 check initial interactive=false locked=true enough=true
+525204 up=525204 cpu=1374 start=439473 pid=8766 eligible initial
+525258 up=525258 cpu=1468 start=441515 pid=8801 check initial interactive=false locked=true enough=true
+525268 up=525268 cpu=1471 start=441515 pid=8801 eligible initial
+525200 up=525200 cpu=1384 start=443584 pid=8832 check initial interactive=false locked=true enough=true
+525205 up=525205 cpu=1386 start=443584 pid=8832 eligible initial
+525228 up=525228 cpu=1359 start=445349 pid=8867 check initial interactive=false locked=true enough=true
+525231 up=525231 cpu=1360 start=445349 pid=8867 eligible initial
+
+--- optimal-states-api35 11-light ---
+lock_ms=542680 observation_end_ms=618850
+split arm={'': '9135', ':watch': '9163'} after_am_kill=None before_lock={'': '9135', ':watch': '9163'} after={'': '9135', ':watch': '9163'}
+retained arm={'': '9193', ':watch': ''} after_am_kill=None before_lock={'': '9193', ':watch': ''} after={'': '9193', ':watch': ''}
+early arm={'': '9226', ':watch': ''} after_am_kill=None before_lock={'': '9226', ':watch': ''} after={'': '9226', ':watch': ''}
+display arm={'': '9258', ':watch': ''} after_am_kill=None before_lock={'': '9258', ':watch': ''} after={'': '9258', ':watch': ''}
+exempt arm={'': '9291', ':watch': ''} after_am_kill=None before_lock={'': '9291', ':watch': ''} after={'': '9291', ':watch': ''}
+618324 up=618324 cpu=1412 start=530469 pid=9135 check initial interactive=false locked=true enough=true
+618331 up=618331 cpu=1415 start=530469 pid=9135 eligible initial
+618303 up=618303 cpu=1530 start=532793 pid=9193 check initial interactive=false locked=true enough=true
+618332 up=618332 cpu=1535 start=532793 pid=9193 eligible initial
+618328 up=618328 cpu=1358 start=534745 pid=9226 check initial interactive=false locked=true enough=true
+618381 up=618381 cpu=1366 start=534745 pid=9226 eligible initial
+618315 up=618315 cpu=1433 start=536462 pid=9258 check initial interactive=false locked=true enough=true
+618334 up=618334 cpu=1438 start=536462 pid=9258 eligible initial
+618355 up=618355 cpu=1251 start=537984 pid=9291 check initial interactive=false locked=true enough=true
+618362 up=618362 cpu=1252 start=537984 pid=9291 eligible initial
+
+--- optimal-states-api35 12-user-stop ---
+lock_ms=635360 observation_end_ms=647410
+retained arm={'': '9554', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '9597', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '9633', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+display arm={'': '9668', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '9700', ':watch': '9719'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+627733 up=627733 cpu=1583 start=622229 pid=9554 check initial interactive=true locked=false enough=true
+630133 up=630133 cpu=1434 start=624727 pid=9597 check initial interactive=true locked=false enough=true
+631865 up=631865 cpu=1515 start=626404 pid=9633 check initial interactive=true locked=false enough=true
+633795 up=633795 cpu=1302 start=628392 pid=9668 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api35 13-package-update ---
+lock_ms=665750 observation_end_ms=677810
+display arm={'': '10005', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '10040', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '10073', ':watch': '10091'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '10120', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '10159', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+656377 up=656377 cpu=1429 start=650663 pid=10005 check initial interactive=true locked=false enough=true
+658417 up=658417 cpu=1483 start=652977 pid=10040 check initial interactive=true locked=false enough=true
+660191 up=660191 cpu=1209 start=654624 pid=10073 check initial interactive=true locked=false enough=true
+662132 up=662132 cpu=1365 start=656847 pid=10120 check initial interactive=true locked=false enough=true
+664586 up=664586 cpu=1396 start=658750 pid=10159 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api35 14-reboot ---
+lock_ms=42650 observation_end_ms=55240
+early arm={'': '10508', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '10544', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '10578', ':watch': '10596'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+display arm={'': '10625', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '10657', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+687290 up=687290 cpu=1504 start=681639 pid=10508 check initial interactive=true locked=false enough=true
+689034 up=689034 cpu=1279 start=683552 pid=10544 check initial interactive=true locked=false enough=true
+690802 up=690802 cpu=1450 start=685543 pid=10578 check initial interactive=true locked=false enough=true
+692858 up=692858 cpu=1185 start=687054 pid=10625 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api36 00-ordinary ---
+lock_ms=95680 observation_end_ms=107860
+early arm={'': '2749', ':watch': ''} after_am_kill=None before_lock={'': '2749', ':watch': ''} after={'': '2749', ':watch': ''}
+exempt arm={'': '2849', ':watch': ''} after_am_kill=None before_lock={'': '2849', ':watch': ''} after={'': '2849', ':watch': ''}
+display arm={'': '2915', ':watch': ''} after_am_kill=None before_lock={'': '2915', ':watch': ''} after={'': '2915', ':watch': ''}
+retained arm={'': '3003', ':watch': ''} after_am_kill=None before_lock={'': '3003', ':watch': ''} after={'': '3003', ':watch': ''}
+split arm={'': '3110', ':watch': '3133'} after_am_kill=None before_lock={'': '3110', ':watch': '3133'} after={'': '3110', ':watch': '3133'}
+96930 up=96930 cpu=1283 start=78138 pid=2749 check initial interactive=false locked=false enough=true
+86080 up=86080 cpu=549 start=80499 pid=2849 check initial interactive=true locked=false enough=true
+97189 up=97189 cpu=728 start=82332 pid=2915 check initial interactive=false locked=false enough=true
+102270 up=102270 cpu=785 start=82332 pid=2915 check live interactive=false locked=true enough=true
+102310 up=102310 cpu=787 start=82332 pid=2915 eligible live
+101804 up=101804 cpu=1181 start=85842 pid=3003 check initial interactive=false locked=true enough=true
+101853 up=101853 cpu=1183 start=85842 pid=3003 eligible initial
+101866 up=101866 cpu=1226 start=89652 pid=3110 check initial interactive=false locked=true enough=true
+101873 up=101873 cpu=1228 start=89652 pid=3110 eligible initial
+
+--- optimal-states-api36 01-main-loss ---
+lock_ms=138100 observation_end_ms=150400
+exempt arm={'': '3940', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '3994', ':watch': ''} after_am_kill={'': '3994', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '4069', ':watch': '4103'} after_am_kill={'': '', ':watch': '4103'} before_lock={'': '', ':watch': '4103'} after={'': '4631', ':watch': '4103'}
+display arm={'': '4159', ':watch': ''} after_am_kill={'': '4159', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '4560', ':watch': ''}
+early arm={'': '4211', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '4607', ':watch': ''}
+122963 up=122963 cpu=1217 start=115976 pid=3940 check initial interactive=true locked=false enough=true
+125112 up=125112 cpu=836 start=119073 pid=3994 check initial interactive=true locked=false enough=true
+127654 up=127654 cpu=689 start=122047 pid=4069 check initial interactive=true locked=false enough=true
+141650 up=141650 cpu=98 start=141194 pid=4631 check live interactive=false locked=true enough=true
+141670 up=141670 cpu=102 start=141194 pid=4631 eligible live
+140355 up=140355 cpu=163 start=139526 pid=4560 check initial interactive=false locked=true enough=true
+140361 up=140361 cpu=166 start=139526 pid=4560 eligible initial
+140931 up=140931 cpu=89 start=140421 pid=4607 check initial interactive=false locked=true enough=true
+140944 up=140944 cpu=91 start=140421 pid=4607 eligible initial
+
+--- optimal-states-api36 02-short-session ---
+lock_ms=179780 observation_end_ms=192610
+exempt arm={'': '5390', ':watch': ''} after_am_kill=None before_lock={'': '5390', ':watch': ''} after={'': '5390', ':watch': ''}
+display arm={'': '5433', ':watch': ''} after_am_kill=None before_lock={'': '5433', ':watch': ''} after={'': '5433', ':watch': ''}
+early arm={'': '5484', ':watch': ''} after_am_kill=None before_lock={'': '5484', ':watch': ''} after={'': '5484', ':watch': ''}
+split arm={'': '5545', ':watch': '5566'} after_am_kill=None before_lock={'': '5545', ':watch': '5566'} after={'': '5545', ':watch': '5566'}
+retained arm={'': '5606', ':watch': ''} after_am_kill=None before_lock={'': '5606', ':watch': ''} after={'': '5606', ':watch': ''}
+167868 up=167868 cpu=1296 start=162400 pid=5390 check initial interactive=true locked=false enough=false
+171090 up=171090 cpu=1085 start=165637 pid=5433 check initial interactive=true locked=false enough=false
+174172 up=174172 cpu=1035 start=168359 pid=5484 check initial interactive=true locked=false enough=false
+176152 up=176152 cpu=923 start=170695 pid=5545 check initial interactive=true locked=false enough=false
+179401 up=179401 cpu=892 start=173915 pid=5606 check initial interactive=true locked=false enough=false
+
+--- optimal-states-api36 03-ordinary ---
+lock_ms=216960 observation_end_ms=229110
+split arm={'': '6096', ':watch': '6131'} after_am_kill=None before_lock={'': '6096', ':watch': '6131'} after={'': '6096', ':watch': '6131'}
+display arm={'': '6161', ':watch': ''} after_am_kill=None before_lock={'': '6161', ':watch': ''} after={'': '6161', ':watch': ''}
+exempt arm={'': '6196', ':watch': ''} after_am_kill=None before_lock={'': '6196', ':watch': ''} after={'': '6196', ':watch': ''}
+early arm={'': '6234', ':watch': ''} after_am_kill=None before_lock={'': '6234', ':watch': ''} after={'': '6234', ':watch': ''}
+retained arm={'': '6271', ':watch': ''} after_am_kill=None before_lock={'': '6271', ':watch': ''} after={'': '6271', ':watch': ''}
+207010 up=207010 cpu=1086 start=201514 pid=6096 check initial interactive=true locked=false enough=true
+218908 up=218908 cpu=1372 start=201514 pid=6096 check live interactive=false locked=true enough=true
+218913 up=218913 cpu=1374 start=201514 pid=6096 eligible live
+209197 up=209197 cpu=615 start=203523 pid=6161 check initial interactive=true locked=false enough=true
+219863 up=219863 cpu=977 start=203523 pid=6161 check live interactive=false locked=true enough=true
+219878 up=219878 cpu=980 start=203523 pid=6161 eligible live
+212018 up=212018 cpu=1087 start=206259 pid=6196 check initial interactive=true locked=false enough=true
+214670 up=214670 cpu=767 start=209143 pid=6234 check initial interactive=true locked=false enough=true
+216950 up=216950 cpu=507 start=211342 pid=6271 check initial interactive=true locked=false enough=true
+218967 up=218967 cpu=641 start=211342 pid=6271 check live interactive=false locked=true enough=true
+218991 up=218991 cpu=643 start=211342 pid=6271 eligible live
+
+--- optimal-states-api36 04-prelock ---
+lock_ms=246790 observation_end_ms=322850
+early arm={'': '6615', ':watch': ''} after_am_kill=None before_lock={'': '6615', ':watch': ''} after={'': '6615', ':watch': ''}
+exempt arm={'': '6649', ':watch': ''} after_am_kill=None before_lock={'': '6649', ':watch': ''} after={'': '6649', ':watch': ''}
+split arm={'': '6684', ':watch': '6701'} after_am_kill=None before_lock={'': '6684', ':watch': '6701'} after={'': '6684', ':watch': '6701'}
+retained arm={'': '6739', ':watch': ''} after_am_kill=None before_lock={'': '6739', ':watch': ''} after={'': '6739', ':watch': ''}
+display arm={'': '6772', ':watch': ''} after_am_kill=None before_lock={'': '6772', ':watch': ''} after={'': '6772', ':watch': ''}
+302220 up=302220 cpu=1521 start=233871 pid=6615 check initial interactive=false locked=true enough=true
+302231 up=302231 cpu=1523 start=233871 pid=6615 eligible initial
+302229 up=302229 cpu=1325 start=236150 pid=6649 check initial interactive=false locked=true enough=true
+302246 up=302246 cpu=1330 start=236150 pid=6649 eligible initial
+302173 up=302173 cpu=1364 start=237910 pid=6684 check initial interactive=false locked=true enough=true
+302177 up=302177 cpu=1365 start=237910 pid=6684 eligible initial
+302132 up=302132 cpu=1460 start=239986 pid=6739 check initial interactive=false locked=true enough=true
+302146 up=302146 cpu=1462 start=239986 pid=6739 eligible initial
+302138 up=302138 cpu=1280 start=241897 pid=6772 check initial interactive=false locked=true enough=true
+302151 up=302151 cpu=1281 start=241897 pid=6772 eligible initial
+
+--- optimal-states-api36 05-main-loss ---
+lock_ms=343210 observation_end_ms=355270
+split arm={'': '7353', ':watch': '7372'} after_am_kill={'': '', ':watch': '7372'} before_lock={'': '', ':watch': '7372'} after={'': '7642', ':watch': '7372'}
+early arm={'': '7403', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+display arm={'': '7437', ':watch': ''} after_am_kill={'': '7437', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '7471', ':watch': ''} after_am_kill={'': '7471', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '7504', ':watch': ''} after_am_kill={'': '7565', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+332607 up=332607 cpu=1392 start=327025 pid=7353 check initial interactive=true locked=false enough=true
+344546 up=344546 cpu=79 start=344467 pid=7642 check live interactive=false locked=true enough=true
+344554 up=344554 cpu=85 start=344467 pid=7642 eligible live
+334532 up=334532 cpu=1402 start=329316 pid=7403 check initial interactive=true locked=false enough=true
+336535 up=336535 cpu=1144 start=331120 pid=7437 check initial interactive=true locked=false enough=true
+338126 up=338126 cpu=969 start=332730 pid=7471 check initial interactive=true locked=false enough=true
+340605 up=340605 cpu=129 start=340533 pid=7565 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api36 06-saver ---
+lock_ms=371130 observation_end_ms=383190
+retained arm={'': '7816', ':watch': ''} after_am_kill=None before_lock={'': '7816', ':watch': ''} after={'': '7816', ':watch': ''}
+display arm={'': '7866', ':watch': ''} after_am_kill=None before_lock={'': '7866', ':watch': ''} after={'': '7866', ':watch': ''}
+exempt arm={'': '7901', ':watch': ''} after_am_kill=None before_lock={'': '7901', ':watch': ''} after={'': '7901', ':watch': ''}
+early arm={'': '7935', ':watch': ''} after_am_kill=None before_lock={'': '7935', ':watch': ''} after={'': '7935', ':watch': ''}
+split arm={'': '7969', ':watch': '7986'} after_am_kill=None before_lock={'': '7969', ':watch': '7986'} after={'': '7969', ':watch': '7986'}
+364758 up=364758 cpu=1161 start=359387 pid=7816 check initial interactive=true locked=false enough=true
+372475 up=372475 cpu=1321 start=359387 pid=7816 check live interactive=false locked=true enough=true
+372487 up=372487 cpu=1324 start=359387 pid=7816 eligible live
+366609 up=366609 cpu=1402 start=361193 pid=7866 check initial interactive=true locked=false enough=true
+373459 up=373459 cpu=1437 start=361193 pid=7866 check live interactive=false locked=true enough=true
+373462 up=373462 cpu=1440 start=361193 pid=7866 eligible live
+368378 up=368378 cpu=1191 start=363094 pid=7901 check initial interactive=true locked=false enough=true
+369971 up=369971 cpu=1036 start=364700 pid=7935 check initial interactive=true locked=false enough=true
+371726 up=371726 cpu=1081 start=366339 pid=7969 check initial interactive=false locked=false enough=true
+372484 up=372484 cpu=1098 start=366339 pid=7969 check live interactive=false locked=true enough=true
+372486 up=372486 cpu=1099 start=366339 pid=7969 eligible live
+
+--- optimal-states-api36 07-restricted ---
+lock_ms=400680 observation_end_ms=412810
+retained arm={'': '8203', ':watch': ''} after_am_kill=None before_lock={'': '8203', ':watch': ''} after={'': '8203', ':watch': ''}
+early arm={'': '8238', ':watch': ''} after_am_kill=None before_lock={'': '8238', ':watch': ''} after={'': '8238', ':watch': ''}
+display arm={'': '8273', ':watch': ''} after_am_kill=None before_lock={'': '8273', ':watch': ''} after={'': '8273', ':watch': ''}
+exempt arm={'': '8311', ':watch': ''} after_am_kill=None before_lock={'': '8311', ':watch': ''} after={'': '8311', ':watch': ''}
+split arm={'': '8345', ':watch': '8362'} after_am_kill=None before_lock={'': '8345', ':watch': '8362'} after={'': '8345', ':watch': '8362'}
+392147 up=392147 cpu=1547 start=386552 pid=8203 check initial interactive=true locked=false enough=true
+402541 up=402541 cpu=1565 start=386552 pid=8203 check live interactive=false locked=true enough=true
+402549 up=402549 cpu=1566 start=386552 pid=8203 eligible live
+394814 up=394814 cpu=1388 start=389649 pid=8238 check initial interactive=true locked=false enough=true
+396502 up=396514 cpu=1390 start=391051 pid=8273 check initial interactive=true locked=false enough=true
+402553 up=402553 cpu=1406 start=391051 pid=8273 check live interactive=false locked=true enough=true
+402558 up=402558 cpu=1407 start=391051 pid=8273 eligible live
+398572 up=398572 cpu=1321 start=393373 pid=8311 check initial interactive=true locked=false enough=true
+400476 up=400476 cpu=1249 start=395042 pid=8345 check initial interactive=true locked=false enough=true
+402550 up=402550 cpu=1263 start=395042 pid=8345 check live interactive=false locked=true enough=true
+402555 up=402555 cpu=1266 start=395042 pid=8345 eligible live
+
+--- optimal-states-api36 08-ordinary ---
+lock_ms=429890 observation_end_ms=441960
+retained arm={'': '8624', ':watch': ''} after_am_kill=None before_lock={'': '8624', ':watch': ''} after={'': '8624', ':watch': ''}
+display arm={'': '8658', ':watch': ''} after_am_kill=None before_lock={'': '8658', ':watch': ''} after={'': '8658', ':watch': ''}
+split arm={'': '8691', ':watch': '8708'} after_am_kill=None before_lock={'': '8691', ':watch': '8708'} after={'': '8691', ':watch': '8708'}
+early arm={'': '8738', ':watch': ''} after_am_kill=None before_lock={'': '8738', ':watch': ''} after={'': '8738', ':watch': ''}
+exempt arm={'': '8782', ':watch': ''} after_am_kill=None before_lock={'': '8782', ':watch': ''} after={'': '8782', ':watch': ''}
+422780 up=422780 cpu=1461 start=417410 pid=8624 check initial interactive=true locked=false enough=true
+431224 up=431224 cpu=1489 start=417410 pid=8624 check live interactive=false locked=true enough=true
+431242 up=431242 cpu=1490 start=417410 pid=8624 eligible live
+424588 up=424588 cpu=1382 start=418855 pid=8658 check initial interactive=true locked=false enough=true
+431236 up=431236 cpu=1395 start=418855 pid=8658 check live interactive=false locked=true enough=true
+431249 up=431249 cpu=1396 start=418855 pid=8658 eligible live
+426515 up=426515 cpu=1333 start=421226 pid=8691 check initial interactive=true locked=false enough=true
+431254 up=431254 cpu=1344 start=421226 pid=8691 check live interactive=false locked=true enough=true
+431261 up=431261 cpu=1345 start=421226 pid=8691 eligible live
+428498 up=428498 cpu=1042 start=422981 pid=8738 check initial interactive=true locked=false enough=true
+430758 up=430758 cpu=1234 start=425277 pid=8782 check initial interactive=false locked=false enough=true
+431225 up=431225 cpu=1254 start=425277 pid=8782 check live interactive=false locked=true enough=true
+431230 up=431230 cpu=1256 start=425277 pid=8782 eligible live
+
+--- optimal-states-api36 09-main-loss ---
+lock_ms=463480 observation_end_ms=475580
+display arm={'': '9021', ':watch': ''} after_am_kill={'': '9021', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '9056', ':watch': ''} after_am_kill={'': '', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '9089', ':watch': ''} after_am_kill={'': '9089', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '9125', ':watch': '9142'} after_am_kill={'': '', ':watch': '9142'} before_lock={'': '', ':watch': '9142'} after={'': '9305', ':watch': '9142'}
+early arm={'': '9171', ':watch': ''} after_am_kill={'': '9230', ':watch': ''} before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+452104 up=452104 cpu=1479 start=446812 pid=9021 check initial interactive=true locked=false enough=true
+454025 up=454025 cpu=1431 start=448326 pid=9056 check initial interactive=true locked=false enough=true
+455765 up=455765 cpu=1210 start=450506 pid=9089 check initial interactive=true locked=false enough=true
+457902 up=457902 cpu=1207 start=452364 pid=9125 check initial interactive=true locked=false enough=true
+465105 up=465105 cpu=116 start=465071 pid=9305 check live interactive=false locked=true enough=true
+465111 up=465111 cpu=122 start=465071 pid=9305 eligible live
+460271 up=460271 cpu=148 start=460075 pid=9230 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api36 10-deep ---
+lock_ms=492680 observation_end_ms=568850
+exempt arm={'': '9463', ':watch': ''} after_am_kill=None before_lock={'': '9463', ':watch': ''} after={'': '9463', ':watch': ''}
+split arm={'': '9497', ':watch': '9515'} after_am_kill=None before_lock={'': '9497', ':watch': '9515'} after={'': '9497', ':watch': '9515'}
+display arm={'': '9546', ':watch': ''} after_am_kill=None before_lock={'': '9546', ':watch': ''} after={'': '9546', ':watch': ''}
+early arm={'': '9580', ':watch': ''} after_am_kill=None before_lock={'': '9580', ':watch': ''} after={'': '9580', ':watch': ''}
+retained arm={'': '9614', ':watch': ''} after_am_kill=None before_lock={'': '9614', ':watch': ''} after={'': '9614', ':watch': ''}
+568074 up=568074 cpu=1437 start=480440 pid=9463 check initial interactive=false locked=true enough=true
+568077 up=568077 cpu=1438 start=480440 pid=9463 eligible initial
+568056 up=568056 cpu=1285 start=481730 pid=9497 check initial interactive=false locked=true enough=true
+568063 up=568063 cpu=1290 start=481730 pid=9497 eligible initial
+568021 up=568021 cpu=1515 start=484087 pid=9546 check initial interactive=false locked=true enough=true
+568025 up=568025 cpu=1518 start=484087 pid=9546 eligible initial
+568073 up=568073 cpu=1507 start=486037 pid=9580 check initial interactive=false locked=true enough=true
+568080 up=568080 cpu=1513 start=486037 pid=9580 eligible initial
+568034 up=568034 cpu=1202 start=487949 pid=9614 check initial interactive=false locked=true enough=true
+568035 up=568035 cpu=1203 start=487949 pid=9614 eligible initial
+
+--- optimal-states-api36 11-light ---
+lock_ms=586120 observation_end_ms=662270
+exempt arm={'': '9855', ':watch': ''} after_am_kill=None before_lock={'': '9855', ':watch': ''} after={'': '9855', ':watch': ''}
+retained arm={'': '9889', ':watch': ''} after_am_kill=None before_lock={'': '9889', ':watch': ''} after={'': '9889', ':watch': ''}
+split arm={'': '9922', ':watch': '9940'} after_am_kill=None before_lock={'': '9922', ':watch': '9940'} after={'': '9922', ':watch': '9940'}
+early arm={'': '9970', ':watch': ''} after_am_kill=None before_lock={'': '9970', ':watch': ''} after={'': '9970', ':watch': ''}
+display arm={'': '10005', ':watch': ''} after_am_kill=None before_lock={'': '10005', ':watch': ''} after={'': '10005', ':watch': ''}
+660788 up=660788 cpu=1582 start=573167 pid=9855 check initial interactive=false locked=true enough=true
+660796 up=660796 cpu=1585 start=573167 pid=9855 eligible initial
+660743 up=660743 cpu=1536 start=575262 pid=9889 check initial interactive=false locked=true enough=true
+660747 up=660747 cpu=1539 start=575262 pid=9889 eligible initial
+660765 up=660765 cpu=1433 start=577408 pid=9922 check initial interactive=false locked=true enough=true
+660784 up=660784 cpu=1434 start=577408 pid=9922 eligible initial
+660829 up=660829 cpu=1423 start=579590 pid=9970 check initial interactive=false locked=true enough=true
+660833 up=660833 cpu=1425 start=579590 pid=9970 eligible initial
+660785 up=660785 cpu=1405 start=581429 pid=10005 check initial interactive=false locked=true enough=true
+660788 up=660788 cpu=1408 start=581429 pid=10005 eligible initial
+
+--- optimal-states-api36 12-user-stop ---
+lock_ms=680880 observation_end_ms=692940
+early arm={'': '10235', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '10286', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '10318', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '10361', ':watch': '10380'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+display arm={'': '10409', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+671844 up=671844 cpu=1437 start=666326 pid=10235 check initial interactive=true locked=false enough=true
+673561 up=673561 cpu=1262 start=668105 pid=10286 check initial interactive=true locked=false enough=true
+675721 up=675721 cpu=1328 start=670289 pid=10318 check initial interactive=true locked=false enough=true
+677734 up=677734 cpu=1144 start=672436 pid=10361 check initial interactive=true locked=false enough=true
+679670 up=679670 cpu=1272 start=674052 pid=10409 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api36 13-package-update ---
+lock_ms=712740 observation_end_ms=724930
+display arm={'': '10639', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '10677', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '10710', ':watch': '10727'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '10759', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '10793', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+702172 up=702172 cpu=1439 start=696553 pid=10639 check initial interactive=true locked=false enough=true
+704505 up=704505 cpu=1308 start=699223 pid=10677 check initial interactive=true locked=false enough=true
+706443 up=706443 cpu=1155 start=701136 pid=10710 check initial interactive=true locked=false enough=true
+708252 up=708252 cpu=984 start=702886 pid=10759 check initial interactive=true locked=false enough=true
+710234 up=710234 cpu=1216 start=704437 pid=10793 check initial interactive=true locked=false enough=true
+
+--- optimal-states-api36 14-reboot ---
+lock_ms=30940 observation_end_ms=43150
+display arm={'': '11092', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+exempt arm={'': '11131', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+early arm={'': '11164', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+split arm={'': '11200', ':watch': '11217'} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+retained arm={'': '11248', ':watch': ''} after_am_kill=None before_lock={'': '', ':watch': ''} after={'': '', ':watch': ''}
+734716 up=734716 cpu=1492 start=728979 pid=11092 check initial interactive=true locked=false enough=true
+736598 up=736598 cpu=1294 start=731203 pid=11131 check initial interactive=true locked=false enough=true
+738992 up=738992 cpu=1386 start=733058 pid=11164 check initial interactive=true locked=false enough=true
+740346 up=740346 cpu=1090 start=734753 pid=11200 check initial interactive=true locked=false enough=true

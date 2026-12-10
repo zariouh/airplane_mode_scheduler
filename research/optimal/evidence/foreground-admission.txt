@@ -1,0 +1,135 @@
+--- optimal-start-api35 content0.txt ---
+49444 up=49444 cpu=120 start=49084 pid=2936 arm_start source=content exactAccess=true exempt=false
+49494 up=49494 cpu=128 start=49084 pid=2936 content_job_result=1
+108024 up=108024 cpu=48 start=107971 pid=3913 fgs_request source=content
+108030 up=108030 cpu=49 start=107971 pid=3913 fgs_api_rejected android.app.ForegroundServiceStartNotAllowedException: startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.content0/org.goairplane.optimal.Probe$Watch
+
+--- optimal-start-api35 content1.txt ---
+53074 up=53074 cpu=98 start=52737 pid=3093 arm_start source=content exactAccess=true exempt=true
+53081 up=53081 cpu=100 start=52737 pid=3093 content_job_result=1
+108050 up=108050 cpu=68 start=107966 pid=3914 fgs_request source=content
+108057 up=108057 cpu=69 start=107966 pid=3914 fgs_api_accepted
+108081 up=108081 cpu=71 start=107966 pid=3914 listening
+108082 up=108082 cpu=72 start=107966 pid=3914 service_started
+232962 up=232962 cpu=260 start=107966 pid=3914 event interactive=false locked=true
+233015 up=233015 cpu=286 start=107966 pid=3914 check live interactive=false locked=true enough=true
+233032 up=233032 cpu=291 start=107966 pid=3914 eligible live
+233058 up=233058 cpu=297 start=107966 pid=3914 cleanup
+233065 up=233065 cpu=297 start=107966 pid=3914 service_stopped
+
+--- optimal-start-api35 exact0.txt ---
+43180 up=43180 cpu=107 start=42367 pid=2596 arm_start source=exact exactAccess=true exempt=false
+133273 up=133273 cpu=78 start=133251 pid=4601 fgs_request source=exact
+133277 up=133277 cpu=82 start=133251 pid=4601 fgs_api_accepted
+133283 up=133283 cpu=89 start=133251 pid=4601 listening
+133284 up=133284 cpu=90 start=133251 pid=4601 service_started
+232992 up=232992 cpu=260 start=133251 pid=4601 event interactive=false locked=true
+233020 up=233020 cpu=263 start=133251 pid=4601 check live interactive=false locked=true enough=true
+233041 up=233041 cpu=270 start=133251 pid=4601 eligible live
+233079 up=233079 cpu=287 start=133251 pid=4601 cleanup
+233080 up=233080 cpu=287 start=133251 pid=4601 service_stopped
+
+--- optimal-start-api35 exact1.txt ---
+46578 up=46578 cpu=204 start=46081 pid=2785 arm_start source=exact exactAccess=true exempt=true
+136746 up=136746 cpu=79 start=136725 pid=4616 fgs_request source=exact
+136750 up=136750 cpu=83 start=136725 pid=4616 fgs_api_accepted
+136754 up=136754 cpu=88 start=136725 pid=4616 listening
+136754 up=136754 cpu=88 start=136725 pid=4616 service_started
+232992 up=232992 cpu=268 start=136725 pid=4616 event interactive=false locked=true
+233027 up=233027 cpu=272 start=136725 pid=4616 check live interactive=false locked=true enough=true
+233040 up=233040 cpu=275 start=136725 pid=4616 eligible live
+233112 up=233112 cpu=283 start=136725 pid=4616 cleanup
+233115 up=233115 cpu=285 start=136725 pid=4616 service_stopped
+
+--- optimal-start-api35 inexact0.txt ---
+34125 up=34125 cpu=306 start=33598 pid=2086 arm_start source=inexact exactAccess=false exempt=false
+125409 up=125409 cpu=61 start=125321 pid=4536 fgs_request source=inexact
+125415 up=125415 cpu=63 start=125321 pid=4536 fgs_api_rejected android.app.ForegroundServiceStartNotAllowedException: startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.inexact0/org.goairplane.optimal.Probe$Watch
+
+--- optimal-start-api35 inexact1.txt ---
+38678 up=38678 cpu=201 start=38083 pid=2386 arm_start source=inexact exactAccess=true exempt=true
+196259 up=196259 cpu=75 start=196239 pid=4688 fgs_request source=inexact
+196263 up=196263 cpu=79 start=196239 pid=4688 fgs_api_accepted
+196267 up=196267 cpu=84 start=196239 pid=4688 listening
+196267 up=196267 cpu=85 start=196239 pid=4688 service_started
+233077 up=233077 cpu=258 start=196239 pid=4688 event interactive=false locked=true
+233123 up=233123 cpu=260 start=196239 pid=4688 check live interactive=false locked=true enough=true
+233136 up=233136 cpu=263 start=196239 pid=4688 eligible live
+233143 up=233143 cpu=263 start=196239 pid=4688 cleanup
+233147 up=233147 cpu=264 start=196239 pid=4688 service_stopped
+
+--- optimal-start-api35 pids-before.txt ---
+inexact0
+inexact1
+exact0
+exact1
+content0
+content1
+
+--- optimal-start-api36 content0.txt ---
+72155 up=72155 cpu=166 start=71988 pid=3001 arm_start source=content exactAccess=false exempt=false
+72486 up=72486 cpu=357 start=71988 pid=3001 content_job_result=1
+130952 up=130952 cpu=73 start=130763 pid=4183 fgs_request source=content
+130959 up=130959 cpu=74 start=130763 pid=4183 fgs_api_rejected android.app.ForegroundServiceStartNotAllowedException: startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.content0/org.goairplane.optimal.Probe$Watch
+
+--- optimal-start-api36 content1.txt ---
+76178 up=76178 cpu=146 start=76019 pid=3146 arm_start source=content exactAccess=true exempt=true
+76188 up=76188 cpu=150 start=76019 pid=3146 content_job_result=1
+130843 up=130843 cpu=76 start=130738 pid=4184 fgs_request source=content
+130857 up=130857 cpu=87 start=130738 pid=4184 fgs_api_accepted
+130914 up=130914 cpu=136 start=130738 pid=4184 listening
+130914 up=130914 cpu=137 start=130738 pid=4184 service_started
+255743 up=255743 cpu=318 start=130738 pid=4184 event interactive=false locked=true
+255780 up=255780 cpu=329 start=130738 pid=4184 check live interactive=false locked=true enough=true
+255808 up=255808 cpu=334 start=130738 pid=4184 eligible live
+255844 up=255844 cpu=343 start=130738 pid=4184 cleanup
+255844 up=255844 cpu=344 start=130738 pid=4184 service_stopped
+
+--- optimal-start-api36 exact0.txt ---
+64045 up=64045 cpu=77 start=63936 pid=2704 arm_start source=exact exactAccess=true exempt=false
+154174 up=154174 cpu=67 start=154138 pid=4946 fgs_request source=exact
+154181 up=154181 cpu=70 start=154138 pid=4946 fgs_api_accepted
+154196 up=154196 cpu=77 start=154138 pid=4946 listening
+154197 up=154197 cpu=78 start=154138 pid=4946 service_started
+255726 up=255726 cpu=385 start=154138 pid=4946 event interactive=false locked=true
+255764 up=255764 cpu=399 start=154138 pid=4946 check live interactive=false locked=true enough=true
+255783 up=255783 cpu=402 start=154138 pid=4946 eligible live
+255796 up=255796 cpu=405 start=154138 pid=4946 cleanup
+255813 up=255813 cpu=411 start=154138 pid=4946 service_stopped
+
+--- optimal-start-api36 exact1.txt ---
+69034 up=69034 cpu=149 start=68288 pid=2857 arm_start source=exact exactAccess=true exempt=true
+159124 up=159124 cpu=84 start=159101 pid=4965 fgs_request source=exact
+159128 up=159128 cpu=88 start=159101 pid=4965 fgs_api_accepted
+159134 up=159134 cpu=96 start=159101 pid=4965 listening
+159134 up=159134 cpu=97 start=159101 pid=4965 service_started
+255755 up=255755 cpu=289 start=159101 pid=4965 event interactive=false locked=true
+255806 up=255806 cpu=292 start=159101 pid=4965 check live interactive=false locked=true enough=true
+255817 up=255817 cpu=294 start=159101 pid=4965 eligible live
+255839 up=255840 cpu=312 start=159101 pid=4965 cleanup
+255840 up=255840 cpu=313 start=159101 pid=4965 service_stopped
+
+--- optimal-start-api36 inexact0.txt ---
+56412 up=56412 cpu=153 start=55469 pid=2252 arm_start source=inexact exactAccess=false exempt=false
+148022 up=148022 cpu=106 start=147857 pid=4828 fgs_request source=inexact
+148042 up=148042 cpu=114 start=147857 pid=4828 fgs_api_rejected android.app.ForegroundServiceStartNotAllowedException: startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.inexact0/org.goairplane.optimal.Probe$Watch
+
+--- optimal-start-api36 inexact1.txt ---
+60689 up=60689 cpu=199 start=60488 pid=2463 arm_start source=inexact exactAccess=true exempt=true
+200515 up=200515 cpu=82 start=200492 pid=5013 fgs_request source=inexact
+200519 up=200519 cpu=86 start=200492 pid=5013 fgs_api_accepted
+200525 up=200525 cpu=95 start=200492 pid=5013 listening
+200525 up=200525 cpu=95 start=200492 pid=5013 service_started
+255764 up=255764 cpu=292 start=200492 pid=5013 event interactive=false locked=true
+255787 up=255787 cpu=304 start=200492 pid=5013 check live interactive=false locked=true enough=true
+255814 up=255814 cpu=312 start=200492 pid=5013 eligible live
+255859 up=255859 cpu=318 start=200492 pid=5013 cleanup
+255860 up=255860 cpu=318 start=200492 pid=5013 service_stopped
+
+--- optimal-start-api36 pids-before.txt ---
+inexact0
+inexact1
+exact0
+exact1
+content0
+content1
