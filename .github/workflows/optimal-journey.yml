@@ -1,0 +1,99 @@
+name: Smart Resume scheduler research journey
+on:
+  push:
+    branches: [research/smart-resume-optimal-architecture]
+    paths: [.github/workflows/optimal-journey.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    if: github.ref == 'refs/heads/research/smart-resume-optimal-architecture'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    name: Scheduler journey API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 52
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17.0.17+10'
+      - name: Install pinned Flutter and Android SDK packages
+        run: |
+          test "$(cat .flutter-version)" = 3.41.9
+          archive="$RUNNER_TEMP/flutter.tar.xz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.41.9-stable.tar.xz \
+            --output "$archive"
+          echo "cf2631dde02570733921a530f47a96abe896b5e334682d2743c29530ea88bb2e  $archive" | sha256sum --check
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          sdk="$RUNNER_TEMP/android-sdk"
+          tools="$RUNNER_TEMP/android-command-line-tools.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+            --output "$tools"
+          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $tools" | sha1sum --check
+          unzip -q "$tools" -d "$RUNNER_TEMP/android-command-line-tools"
+          rm -f "$tools"
+          mkdir -p "$sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-command-line-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          manager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
+          yes 2>/dev/null | "$manager" --sdk_root="$sdk" --licenses ||
+            test "${PIPESTATUS[1]}" -eq 0
+          "$manager" --sdk_root="$sdk" --install 'platform-tools' 'platforms;android-36' \
+            'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+
+      - name: Configure the CI Maven Central mirror
+        run: |
+          # Hosted runner egress has hit Central's download rate limit during Android lint.
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/android-draft-central.gradle" <<'GRADLE'
+          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+          def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2')
+          def useCentralMirror = { repositories ->
+              repositories.withType(MavenArtifactRepository).all { repository ->
+                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                      repository.url = centralMirror
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              // Flutter's included build defaults to the Plugin Portal, which
+              // redirects Kotlin dependencies to rate-limited Maven Central.
+              if (settings.settingsDir.name == 'gradle' &&
+                  settings.settingsDir.parentFile.name == 'flutter_tools') {
+                  settings.pluginManagement.repositories.maven { url = centralMirror }
+                  settings.pluginManagement.repositories.gradlePluginPortal()
+              }
+              useCentralMirror(settings.pluginManagement.repositories)
+              useCentralMirror(settings.dependencyResolutionManagement.repositories)
+          }
+          gradle.beforeProject { project ->
+              useCentralMirror(project.buildscript.repositories)
+              useCentralMirror(project.repositories)
+          }
+          GRADLE
+
+      - name: Exercise delivered scheduler with research fixtures
+        env:
+          ANDROID_API: ${{ matrix.api }}
+        run: bash research/optimal/e2e/run.sh
+      - name: Stage raw evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: optimal-journey-api${{ matrix.api }}
+          path: ${{ runner.temp }}/lifetime-evidence
