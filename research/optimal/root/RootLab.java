@@ -29,12 +29,15 @@ public class RootLab extends Activity {
         super.onCreate(saved);
         if(saved != null) return;
         String generation = UUID.randomUUID().toString();
-        long expires = SystemClock.elapsedRealtime()+90000;
+        long now=SystemClock.elapsedRealtime();
+        boolean longTrial=getIntent().getBooleanExtra("longTrial",false);
+        long expires = now+(longTrial ? 36*60000L : 90000L);
+        long earliest=now+(longTrial ? 300000L : 0L);
         getSharedPreferences("lab",0).edit().putString("token",generation).putLong("end",expires)
-            .putInt("boot",boot(this)).commit();
+            .putLong("earliest",earliest).putInt("boot",boot(this)).commit();
         Intent callback = new Intent(this, Result.class).setData(Uri.parse("lab://lock/"+generation));
         PendingIntent ticket=PendingIntent.getBroadcast(this,0,callback,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_ONE_SHOT);
-        Intent request=new Intent(this, Watch.class).putExtra("ticket",ticket).putExtra("end",expires);
+        Intent request=new Intent(this, Watch.class).putExtra("ticket",ticket).putExtra("end",expires).putExtra("earliest",earliest);
         if(!"bound".equals(getIntent().getStringExtra("mode"))) request.addCategory(RootService.CATEGORY_DAEMON_MODE);
         // For the debug-shell-assisted trial the laboratory host launches the pinned
         // upstream bootstrap independently. Never run a command supplied by an app.
@@ -50,7 +53,7 @@ public class RootLab extends Activity {
         public void onReceive(Context c,Intent i) {
             android.content.SharedPreferences p=c.getSharedPreferences("lab",0);
             boolean current=i.getData()!=null && i.getData().getLastPathSegment().equals(p.getString("token",null))
-                && p.getInt("boot",-1)==boot(c) && SystemClock.elapsedRealtime()<p.getLong("end",0);
+                && SystemClock.elapsedRealtime()>=p.getLong("earliest",Long.MAX_VALUE) && p.getInt("boot",-1)==boot(c) && SystemClock.elapsedRealtime()<p.getLong("end",0);
             boolean rest=!c.getSystemService(PowerManager.class).isInteractive() && c.getSystemService(KeyguardManager.class).isKeyguardLocked();
             record("private_ticket_received current="+current+" resting="+rest);
             if(current && rest) p.edit().remove("token").commit();
@@ -62,10 +65,11 @@ public class RootLab extends Activity {
         BroadcastReceiver screen;
         DisplayManager.DisplayListener display;
         PendingIntent target;
-        long expires;
+        long expires, earliest;
         @Override public IBinder onBind(Intent i) {
             target=i.getParcelableExtra("ticket", PendingIntent.class);
-            expires=Math.min(i.getLongExtra("end",0), SystemClock.elapsedRealtime()+90000);
+            expires=Math.min(i.getLongExtra("end",0), SystemClock.elapsedRealtime()+36*60000L);
+            earliest=i.getLongExtra("earliest",Long.MAX_VALUE);
             if (target==null || !target.isImmutable() || !getPackageName().equals(target.getCreatorPackage())
                     || target.getCreatorUid()!=getApplicationInfo().uid || expires<=SystemClock.elapsedRealtime()) {
                 record("invalid_ticket"); stopSelf(); return null;
@@ -97,7 +101,7 @@ public class RootLab extends Activity {
                 record("display_subscribed");
             } catch(RuntimeException e) {display=null;record("display_unavailable "+e);}
             // One diagnostic sample per binding, never an authorization path.
-            handler.postDelayed(()->opportunity("diagnostic_sample",false),10000);
+            if(expires-SystemClock.elapsedRealtime()<=90000) handler.postDelayed(()->opportunity("diagnostic_sample",false),10000);
             return new Binder();
         }
         void opportunity(String source,boolean signaled) {
@@ -106,7 +110,9 @@ public class RootLab extends Activity {
                 boolean locked=getSystemService(KeyguardManager.class).isKeyguardLocked();
                 record(source+" signal="+signaled+" interactive="+interactive+" keyguard="+locked);
                 if(SystemClock.elapsedRealtime()>=expires) {stopSelf();return;}
-                if(signaled && !interactive && locked && target!=null){
+                if(signaled && SystemClock.elapsedRealtime()>=earliest && !interactive && locked && target!=null){
+                    int flags=getPackageManager().getApplicationInfo(getPackageName(),0).flags;
+                    if((flags & android.content.pm.ApplicationInfo.FLAG_STOPPED)!=0){record("app_stopped");stopSelf();return;}
                     target.send(); target=null;record("immutable_ticket_sent");stopSelf();
                 }
             } catch(Exception e){record("event_failed "+e);stopSelf();}
