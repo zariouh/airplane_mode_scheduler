@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Collect on a disposable Android emulator. No host writes a production preference."""
+import contextlib
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+PACKAGE = "org.goairplane.lifetime"
+OUT = Path(sys.argv[1])
+OUT.mkdir(parents=True, exist_ok=True)
+HOST = OUT / "host.txt"
+
+
+def adb(*args):
+    result = subprocess.run(["adb", *args], text=True, capture_output=True, timeout=60)
+    return (result.stdout + result.stderr).strip()
+
+
+def shell(*args):
+    return adb("shell", *args)
+
+
+def mark(message):
+    line = f"{time.time():.3f} {message}"
+    print(line, flush=True)
+    with HOST.open("a") as stream:
+        stream.write(line + "\n")
+
+
+def trace():
+    return adb("exec-out", "run-as", PACKAGE, "cat", "files/events.txt")
+
+
+def uptime():
+    return shell("cat", "/proc/uptime").split()[0]
+
+
+def state(label):
+    mark(f"{label} device_elapsed_s={uptime()} pid={shell('pidof', PACKAGE) or '-'} "
+         f"idle={shell('dumpsys', 'deviceidle', 'get', 'deep')} "
+         f"light={shell('dumpsys', 'deviceidle', 'get', 'light')}")
+
+
+def screen(off):
+    if off:
+        mark(f"lock_begin device_elapsed_s={uptime()}")
+        shell("input", "keyevent", "KEYCODE_SLEEP")
+        mark(f"lock_end device_elapsed_s={uptime()}")
+    else:
+        shell("input", "keyevent", "KEYCODE_WAKEUP")
+        shell("wm", "dismiss-keyguard")
+        time.sleep(1)
+
+
+def wait_for_event(text, seconds, tick=2):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if text in trace():
+            return True
+        time.sleep(tick)
+    return text in trace()
+
+
+def start(mode=None, delay=0, backup=0, expiry=900):
+    intent = ["am", "start", "-W", "-n", PACKAGE + "/.Probe"]
+    if mode:
+        intent.extend(["--es", "mode", mode, "--el", "delay", str(delay),
+                       "--el", "backup", str(backup), "--el", "expiry", str(expiry)])
+    mark("start " + shell(*intent).replace("\n", " | "))
+    return wait_for_event("armed mode=" if mode else "foreground_entry", 15)
+
+
+def kill():
+    old = shell("pidof", PACKAGE)
+    for _ in range(8):
+        shell("am", "kill", PACKAGE)
+        time.sleep(.65)
+        if not shell("pidof", PACKAGE):
+            mark(f"ordinary_am_kill old_pid={old or '-'} confirmed_no_pid=true")
+            return True
+    mark(f"am_kill_inconclusive old_pid={old or '-'} pid={shell('pidof', PACKAGE)}")
+    return False
+
+
+def dump(name, step):
+    content = trace()
+    (OUT / f"{name}-{step}.txt").write_text(content + "\n")
+    record = shell("dumpsys", "activity", "processes")
+    lines = record.splitlines()
+    mids = [i for i, line in enumerate(lines) if PACKAGE in line]
+    excerpt = sorted({j for i in mids for j in range(max(0, i-1), min(i+18, len(lines)))})
+    (OUT / f"{name}-{step}-process.txt").write_text(
+        "\n".join(lines[i] for i in excerpt) + "\n")
+    statuses = [f"{id}: " + shell("cmd", "jobscheduler", "get-job-state", PACKAGE, str(id))
+                for id in (71, 72)]
+    (OUT / f"{name}-{step}-jobs.txt").write_text("\n".join(statuses) + "\n")
+
+
+def reset():
+    shell("dumpsys", "deviceidle", "unforce")
+    shell("dumpsys", "battery", "reset")
+    screen(False)
+    shell("pm", "clear", PACKAGE)  # Between independent trials only.
+    shell("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    shell("cmd", "connectivity", "airplane-mode", "disable")
+    shell("locksettings", "set-disabled", "false")
+
+
+@contextlib.contextmanager
+def trial(name, mode="hybrid", delay=0, backup=0, expiry=900):
+    reset()
+    mark(f"trial={name}")
+    try:
+        if not start(mode, delay, backup, expiry):
+            raise RuntimeError("probe did not arm")
+        yield
+    except Exception as err:
+        mark(f"trial_error {name}: {err}")
+    finally:
+        dump(name, "final")
+        state("finish")
+        shell("dumpsys", "deviceidle", "unforce")
+        shell("dumpsys", "battery", "reset")
+        screen(False)
+
+
+def background(secs=2):
+    shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(secs)
+
+
+shell("settings", "put", "system", "screen_off_timeout", "1200000")
+shell("settings", "put", "global", "stay_on_while_plugged_in", "0")
+(OUT / "device.txt").write_text(shell("getprop", "ro.build.fingerprint") + "\n" +
+                                shell("dumpsys", "activity", "settings") + "\n")
+
+for repeat in (1, 2):
+    for name, foreground, settle in [("visible", True, 0), ("background", False, 2), ("cached", False, 20)]:
+        with trial(f"{name}-{repeat}"):
+            if not foreground:
+                background(settle)
+            dump(f"{name}-{repeat}", "before-lock")
+            screen(True)
+            time.sleep(7)
+            state("quiet")
+
+    with trial(f"killed-{repeat}"):
+        background()
+        kill()
+        dump(f"killed-{repeat}", "before-lock")
+        screen(True)
+        time.sleep(12)
+        state("quiet")
+        dump(f"killed-{repeat}", "after-first-lock")
+        screen(False)
+        start()
+        screen(True)
+        time.sleep(5)
+
+with trial("control", "control"):
+    background()
+    kill()
+    screen(True)
+    time.sleep(12)
+
+# Accelerated follow-ups exercise real AlarmManager delivery, not product delays.
+for name, mode, interval, quiet in [
+    ("standard-cold", "standard", 38, 80),
+    ("backup-cold-early", "backup", 38, 80),
+    ("backup-cold-later", "backup", 90, 120),
+    ("opportunistic-entry", "entry", 38, 75),
+]:
+    with trial(name, mode, backup=interval):
+        background()
+        kill()
+        dump(name, "before-lock")
+        screen(True)
+        time.sleep(quiet)
+
+with trial("backup-cancel-live", "backup", backup=40):
+    screen(True)
+    time.sleep(47)
+
+with trial("standard-unlocked", "standard", backup=16):
+    background()
+    time.sleep(62)
+
+for kind in ("light", "deep"):
+    with trial(f"doze-{kind}", "backup", backup=40):
+        background()
+        kill()
+        screen(True)
+        shell("dumpsys", "battery", "unplug")
+        mark(f"force_{kind} " + shell("dumpsys", "deviceidle", "force-idle", kind))
+        time.sleep(50)
+        dump(f"doze-{kind}", "while-idle")
+        mark("control_exit_idle")
+        shell("dumpsys", "deviceidle", "unforce")
+        time.sleep(8)
+
+with trial("foreground-start-visible", "foreground"):
+    background(20)
+    screen(True)
+    time.sleep(8)
+
+with trial("foreground-start-inexact", "foreground", delay=15):
+    background()
+    mark(f"first_alarm_seen={wait_for_event('evaluate source=initial_alarm', 100, 4)}")
+    screen(True)
+    time.sleep(8)
+
+with trial("lock-before-first", delay=20):
+    background()
+    kill()
+    screen(True)
+    time.sleep(65)
+
+with trial("multiple-cycles-without-keyguard"):
+    shell("locksettings", "set-disabled", "true")
+    for _ in range(4):
+        screen(True)
+        time.sleep(1.4)
+        screen(False)
+
+with trial("near-end", expiry=299):
+    screen(True)
+    time.sleep(4)
+
+with trial("force-stop", "backup", backup=30):
+    background()
+    mark("explicit_force_stop " + shell("am", "force-stop", PACKAGE))
+    screen(True)
+    time.sleep(44)
+
+with trial("five-minute-real-alarm", delay=300, expiry=1800):
+    background()
+    mark(f"five_minute_callback_seen={wait_for_event('evaluate source=initial_alarm', 540, 8)}")
+    dump("five-minute-real-alarm", "before-kill")
+    kill()
+    screen(True)
+    time.sleep(14)
+    state("quiet")
+    dump("five-minute-real-alarm", "after-first-lock")
+
+(OUT / "battery.txt").write_text(shell("dumpsys", "batterystats", "--charged", PACKAGE) + "\n")

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Build a disposable, emulator-only fixture. No release credential is used.
+set -euo pipefail
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+output="$(realpath -m -- "${1:?Provide an output directory}")"
+sdk="${ANDROID_HOME:?}"
+tools="$sdk/build-tools/36.0.0"
+platform="$sdk/platforms/android-36/android.jar"
+mkdir -p "$output/classes" "$output/dex"
+javac --release 8 -cp "$platform" -d "$output/classes" "$here/Probe.java"
+jar cf "$output/classes.jar" -C "$output/classes" .
+"$tools/d8" --lib "$platform" --min-api 24 --output "$output/dex" "$output/classes.jar"
+"$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" \
+    --min-sdk-version 24 --target-sdk-version 36 -o "$output/resources.apk"
+(cd "$output/dex" && zip -q "$output/resources.apk" classes.dex)
+"$tools/zipalign" -f 4 "$output/resources.apk" "$output/aligned.apk"
+key="$(mktemp -d)"
+trap 'rm -rf -- "$key"' EXIT
+keytool -genkeypair -keystore "$key/fixture.p12" -storepass emulatortest -alias fixture \
+    -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Disposable Emulator Fixture' >/dev/null 2>&1
+"$tools/apksigner" sign --ks "$key/fixture.p12" --ks-pass pass:emulatortest \
+    --out "$output/probe.apk" "$output/aligned.apk"
+"$tools/apksigner" verify "$output/probe.apk"
