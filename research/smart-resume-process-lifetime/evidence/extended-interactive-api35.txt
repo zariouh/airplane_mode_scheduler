@@ -1,0 +1,28 @@
+API 35, GitHub Actions artifact 16439314450
+Host exercise after backgrounding the probe
+1796928198.893 start Starting: Intent { cmp=org.goairplane.lifetime/.Probe (has extras) } | Status: ok | LaunchState: COLD | Activity: org.goairplane.lifetime/.Probe | TotalTime: 1775 | WaitTime: 1781 | Complete
+1796928259.319 interactive_control device_elapsed_s=228.33 pid=5197 idle=ACTIVE light=ACTIVE
+1796928317.457 interactive_control device_elapsed_s=286.46 pid=5197 idle=ACTIVE light=ACTIVE
+1796928375.596 interactive_control device_elapsed_s=344.60 pid=5197 idle=ACTIVE light=ACTIVE
+1796928433.755 interactive_control device_elapsed_s=402.74 pid=5197 idle=ACTIVE light=ACTIVE
+1796928491.883 interactive_control device_elapsed_s=460.89 pid=5197 idle=ACTIVE light=ACTIVE
+1796928491.983 lock_begin device_elapsed_s=461.08
+1796928492.093 lock_end device_elapsed_s=461.19
+1796928510.225 finish device_elapsed_s=479.28 pid=5197 idle=ACTIVE light=ACTIVE
+Process state and registered screen receiver before lock
+oom adj: max=1001 curRaw=900 setRaw=900 cur=900 set=900
+- ReceiverList{c80be99 5197 org.goairplane.lifetime/10209/u0 remote:4ca4be0}
+hasPendingCompaction=false    isFreezeExempt=false isPendingFreeze=false isFrozen=true
+Persisted event trace and job state after the lock
+elapsed=166892 uptime=166892 wall=1796928197194 pid=5197 created=166782 importance=100 cpu_ms=214 process_entry source=activity
+elapsed=166914 uptime=166914 wall=1796928197216 pid=5197 created=166782 importance=100 cpu_ms=217 exit_info old_pid=4792 timestamp=1796928196307 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=166920 uptime=166920 wall=1796928197222 pid=5197 created=166782 importance=100 cpu_ms=218 exit_info old_pid=3884 timestamp=1796928169770 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=166920 uptime=166920 wall=1796928197222 pid=5197 created=166782 importance=100 cpu_ms=218 exit_info old_pid=2129 timestamp=1796928082551 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=167263 uptime=167263 wall=1796928197565 pid=5197 created=166782 importance=100 cpu_ms=304 armed mode=hybrid token=25ed78c9-4ebe-4408-aa4b-a867285871ec delay_ms=0 backup_ms=0
+elapsed=167420 uptime=167420 wall=1796928197723 pid=5197 created=166782 importance=100 cpu_ms=406 evaluate source=initial_controlled token=25ed78c9-4ebe-4408-aa4b-a867285871ec interactive=true keyguard=false doze=false airplane=0 remaining_ms=899824
+elapsed=167434 uptime=167434 wall=1796928197736 pid=5197 created=166782 importance=100 cpu_ms=410 withheld source=initial_controlled reason=phone_state_or_radio
+elapsed=167445 uptime=167445 wall=1796928197747 pid=5197 created=166782 importance=100 cpu_ms=419 receiver_registered token=25ed78c9-4ebe-4408-aa4b-a867285871ec live=0
+elapsed=167464 uptime=167464 wall=1796928197766 pid=5197 created=166782 importance=100 cpu_ms=427 job_set id=71 requires_idle=true result=1 pending_reason=8
+71: waiting
+72: unknown(u0a209/jid72)
+Could not find job 72 in package org.goairplane.lifetime / user 0

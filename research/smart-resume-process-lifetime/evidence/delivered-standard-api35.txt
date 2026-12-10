@@ -1,0 +1,35 @@
+API 35, delivered Standard, GitHub Actions artifact 16443807919
+Host trace (UNIX wall-clock and device elapsed time)
+1796928113.356 elapsed_s=68.46 seeded pid=- radio=0
+1796928637.727 elapsed_s=592.83 first-interactive-evaluation pid=4924 radio=0
+1796928638.603 elapsed_s=593.70 am_kill old_pid=4924 confirmed_no_pid=true
+1796928638.740 elapsed_s=593.84 before-first-lock pid=- radio=0
+1796928638.753 elapsed_s=593.85 lock_begin
+1796928638.832 elapsed_s=593.93 lock_end
+1796928683.959 elapsed_s=639.06 after-first-lock pid=- radio=0
+1796929693.622 elapsed_s=1648.71 standard-after-quiet-window pid=5388 radio=0
+First exit record after the first lock
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 18:50:37.121 pid=4924 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=com.airplane.scheduler reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+Protected OFF value from each preference snapshot
+seeded: 1796946060000
+first-interactive-evaluation: 1796946060000
+before-first-lock: 1796946060000
+after-first-lock: 1796946060000
+standard-after-quiet-window: 1796946060000
+Relevant scheduler trace
+2026-12-10T18:41:50.705Z Auto-resume requested policy=smart earliestElapsed=366451 off=2026-12-10T23:41:00Z
+2026-12-10T18:41:50.943Z Auto-resume wakeup registered elapsed=366451 session=content-fixture
+2026-12-10T18:41:50.982Z Content observation result setting=false classification=ANDROID_OFF resumeCreated=true
+2026-12-10T18:50:35.919Z Auto-resume check source=alarm detail=automatic resume alarm minimumMinutes=5 earliestElapsed=366451 deliveredAt=2026-12-10T18:50:35.831Z deliveredElapsed=591577 delayMs=525126 interactive=true keyguard=false doze=false remainingMs=17424082
+2026-12-10T18:50:35.921Z Auto-resume evaluated session=content-fixture policy=smart count=1 source=alarm decision=phone interactive commandAuthorized=false next=1491667 off=2026-12-10T23:41:00Z
+2026-12-10T18:50:35.928Z Auto-resume wakeup registered elapsed=1491667 session=content-fixture
+2026-12-10T19:08:01.037Z Auto-resume check source=alarm detail=automatic resume alarm minimumMinutes=5 earliestElapsed=366451 deliveredAt=2026-12-10T19:08:00.753Z deliveredElapsed=1636499 delayMs=1570048 interactive=false keyguard=true doze=false remainingMs=16378977
+2026-12-10T19:08:01.072Z Auto-resume evaluated session=content-fixture policy=smart count=2 source=alarm decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T23:41:00Z
+2026-12-10T19:08:01.152Z Auto-resume command id=d63bff92-b9de-45cc-9df3-eb3ab4a603b0 submitted=true
+2026-12-10T19:08:01.171Z Command id=d63bff92-b9de-45cc-9df3-eb3ab4a603b0 bounded automatic command wake lock acquired
+2026-12-10T19:08:01.281Z Command id=d63bff92-b9de-45cc-9df3-eb3ab4a603b0 bounded automatic command wake lock finished
+2026-12-10T19:08:01.285Z Command id=d63bff92-b9de-45cc-9df3-eb3ab4a603b0 execution finished elapsedMs=137 late=false outcome=UNSUPPORTED
+2026-12-10T19:08:01.615Z Incomplete command id=193c3ed9-8d73-4aba-8cd7-5e36a803daf2; preserving restoration

@@ -1,0 +1,47 @@
+API 35, 1.13.3 research build, GitHub Actions artifact 16440846944
+Host trace (UNIX wall clock and device elapsed time)
+1796928037.004 elapsed_s=53.84 seeded pid=- radio=0
+1796928386.423 elapsed_s=403.26 first-interactive-evaluation pid=4786 radio=0
+1796928387.295 elapsed_s=404.13 am_kill old_pid=4786 confirmed_no_pid=true
+1796928387.414 elapsed_s=404.25 before-first-lock pid=- radio=0
+1796928387.427 elapsed_s=404.27 lock_begin
+1796928387.497 elapsed_s=404.33 lock_end
+1796928432.617 elapsed_s=449.45 after-first-lock pid=- radio=0
+1796928432.802 elapsed_s=449.60 opening_app_after_missed_lock
+1796928438.163 elapsed_s=455.00 reopened pid=4971 radio=0
+1796928438.208 elapsed_s=455.04 lock_begin
+1796928438.443 elapsed_s=455.15 lock_end
+1796928440.717 elapsed_s=457.56 after-second-lock pid=4971 radio=0
+After first lock — Android job state IDs 710 and 711
+unknown(u0a209/jid710)
+Could not find job 710 in package com.airplane.scheduler / user 0
+waiting
+After first lock — first exit record
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 18:46:25.556 pid=4786 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=com.airplane.scheduler reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+Protected OFF value from each native preference snapshot
+seeded: 1796946000000
+first-interactive-evaluation: 1796946000000
+before-first-lock: 1796946000000
+after-first-lock: 1796946000000
+reopened: 1796946000000
+after-second-lock: 1796946000000
+Relevant scheduler trace through the second lock
+2026-12-10T18:40:35.325Z Auto-resume requested policy=smart earliestElapsed=353067 off=2026-12-10T23:40:00Z
+2026-12-10T18:40:35.410Z Auto-resume wakeup registered elapsed=353067 session=content-fixture
+2026-12-10T18:40:35.423Z Content observation result setting=false classification=ANDROID_OFF resumeCreated=true
+2026-12-10T18:46:23.562Z Auto-resume check source=alarm detail=automatic resume alarm minimumMinutes=5 earliestElapsed=353067 deliveredAt=2026-12-10T18:46:23.434Z deliveredElapsed=401177 delayMs=348110 interactive=true keyguard=false doze=false remainingMs=17616441
+2026-12-10T18:46:23.563Z Auto-resume evaluated session=content-fixture policy=smart count=1 source=alarm decision=phone interactive commandAuthorized=false next=null off=2026-12-10T23:40:00Z live=0/3 settling=0 idleEvaluated=false idleJobRetained=true liveRemaining=3
+2026-12-10T18:46:23.574Z Smart Resume deferred job registered session=content-fixture generation=4d60fc94-d2b5-42cd-915a-d156b6698cd0 idle=true network=none persisted=false
+2026-12-10T18:46:23.584Z Smart Resume screen-state listener registered=true liveUsed=0 settling=false
+2026-12-10T18:47:14.480Z Smart Resume screen-state listener registered=true liveUsed=0 settling=false
+2026-12-10T18:47:18.717Z Smart Resume screen-off opportunity=1/3 cycle=0 deliveredAt=2026-12-10T18:47:18.716Z elapsed=456458
+2026-12-10T18:47:18.730Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=353067 deliveredAt=2026-12-10T18:47:18.716Z deliveredElapsed=456458 delayMs=403391 interactive=false keyguard=true doze=false remainingMs=17561273
+2026-12-10T18:47:18.730Z Auto-resume evaluated session=content-fixture policy=smart count=1 source=opportunity decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T23:40:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=0
+2026-12-10T18:47:18.757Z Smart Resume deferred job cancelled reason=request changed or ended
+2026-12-10T18:47:18.789Z Auto-resume command id=129dddc6-2a62-4a71-b481-c4d65e6018b5 submitted=true
+2026-12-10T18:47:18.815Z Smart Resume screen-state listener registered=false liveUsed=null settling=false
+2026-12-10T18:47:18.846Z Command id=129dddc6-2a62-4a71-b481-c4d65e6018b5 execution finished elapsedMs=57 late=false outcome=UNSUPPORTED
+2026-12-10T18:47:18.918Z Incomplete command id=ec965a78-8e20-4d73-923a-c2e718ebd8dd; preserving restoration

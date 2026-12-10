@@ -1,0 +1,103 @@
+lifetime-probe-api35
+  visible-1 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=2256
+    outcome would_evaluate_resume source=screen_off work_ms=2 lock_delay_s=4.628 receipt_to_evaluation_s=0.005 uptime_s=43.668 pid_cpu_ms=1017
+  background-1 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=3093
+    outcome would_evaluate_resume source=screen_off work_ms=15 lock_delay_s=4.297 receipt_to_evaluation_s=0.095 uptime_s=61.817 pid_cpu_ms=1070
+  cached-1 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=3888
+    outcome would_evaluate_resume source=screen_off work_ms=28 lock_delay_s=1.921 receipt_to_evaluation_s=0.048 uptime_s=95.681 pid_cpu_ms=1109
+  killed-1 locks=2 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=4576,4987
+    outcome would_evaluate_resume source=screen_off work_ms=3 lock_delay_s=0.995 receipt_to_evaluation_s=0.006 uptime_s=145.155 pid_cpu_ms=1181
+    ordinary_am_kill old_pid=4576 confirmed_no_pid=true
+  visible-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5195
+    outcome would_evaluate_resume source=screen_off work_ms=1 lock_delay_s=0.943 receipt_to_evaluation_s=0.003 uptime_s=156.223 pid_cpu_ms=1190
+  background-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5398
+    outcome would_evaluate_resume source=screen_off work_ms=7 lock_delay_s=1.721 receipt_to_evaluation_s=0.023 uptime_s=172.321 pid_cpu_ms=1292
+  cached-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5635
+    outcome would_evaluate_resume source=screen_off work_ms=10 lock_delay_s=1.097 receipt_to_evaluation_s=0.046 uptime_s=204.247 pid_cpu_ms=1298
+  killed-2 locks=2 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5831,5956
+    outcome would_evaluate_resume source=screen_off work_ms=4 lock_delay_s=0.994 receipt_to_evaluation_s=0.007 uptime_s=251.354 pid_cpu_ms=1189
+    ordinary_am_kill old_pid=5831 confirmed_no_pid=true
+  control locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=6162
+    ordinary_am_kill old_pid=6162 confirmed_no_pid=true
+  standard-cold locks=1 screen_offs=0 alarms=1 alarm_late_s=[('standard_first', 28.638)] job_deliveries=[] pids=6346,6444
+    outcome would_evaluate_resume source=standard_first work_ms=28 lock_delay_s=62.919 receipt_to_evaluation_s=- uptime_s=346.109 pid_cpu_ms=69
+    ordinary_am_kill old_pid=6346 confirmed_no_pid=true
+  backup-cold-early locks=1 screen_offs=0 alarms=1 alarm_late_s=[('backup', 28.579)] job_deliveries=[] pids=6635,6714
+    outcome would_evaluate_resume source=backup work_ms=6 lock_delay_s=62.916 receipt_to_evaluation_s=- uptime_s=434.116 pid_cpu_ms=94
+    ordinary_am_kill old_pid=6635 confirmed_no_pid=true
+  backup-cold-later locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=6861
+    ordinary_am_kill old_pid=6861 confirmed_no_pid=true
+  opportunistic-entry locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=7063
+    ordinary_am_kill old_pid=7063 confirmed_no_pid=true
+  backup-cancel-live locks=1 screen_offs=1 alarms=1 alarm_late_s=[] job_deliveries=[] pids=7339
+    outcome would_evaluate_resume source=screen_off work_ms=5 lock_delay_s=1.163 receipt_to_evaluation_s=0.007 uptime_s=668.993 pid_cpu_ms=1142
+  standard-unlocked locks=0 screen_offs=0 alarms=2 alarm_late_s=[('standard_first', 11.999)] job_deliveries=[] pids=7592
+  doze-light locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=7734
+    ordinary_am_kill old_pid=7734 confirmed_no_pid=true
+  doze-deep locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=8002
+    ordinary_am_kill old_pid=8002 confirmed_no_pid=true
+  foreground-start-visible locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=8283
+    outcome would_evaluate_resume source=screen_off work_ms=3 lock_delay_s=1.113 receipt_to_evaluation_s=0.021 uptime_s=947.513 pid_cpu_ms=1327
+    fgs 0.000s:fgs_start_requested 0.053s:fgs_enter 21.953s:fgs_exit
+  foreground-start-inexact locks=1 screen_offs=1 alarms=1 alarm_late_s=[('initial_alarm', 11.25)] job_deliveries=[] pids=8462
+    outcome would_evaluate_resume source=screen_off work_ms=7 lock_delay_s=1.357 receipt_to_evaluation_s=0.039 uptime_s=987.027 pid_cpu_ms=1131
+    fgs 0.000s:fgs_start_rejected ForegroundServiceStartNotAllowedException startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.lifetime/.Probe$Watch
+  lock-before-first locks=1 screen_offs=0 alarms=1 alarm_late_s=[('initial_alarm', 15.049)] job_deliveries=[] pids=8678,8738
+    outcome would_evaluate_resume source=initial_alarm work_ms=6 lock_delay_s=31.298 receipt_to_evaluation_s=- uptime_s=1032.908 pid_cpu_ms=82
+    ordinary_am_kill old_pid=8678 confirmed_no_pid=true
+  multiple-cycles-without-keyguard locks=4 screen_offs=4 alarms=0 alarm_late_s=[] job_deliveries=[] pids=8884
+  near-end locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=9125
+  force-stop locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=9277
+  five-minute-real-alarm locks=1 screen_offs=0 alarms=1 alarm_late_s=[('initial_alarm', 34.651)] job_deliveries=[] pids=9472
+    ordinary_am_kill old_pid=9472 confirmed_no_pid=true
+lifetime-probe-api36
+  visible-1 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=2281
+    outcome would_evaluate_resume source=screen_off work_ms=12 lock_delay_s=4.318 receipt_to_evaluation_s=0.015 uptime_s=62.498 pid_cpu_ms=1216
+  background-1 locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=3218
+  cached-1 locks=1 screen_offs=2 alarms=0 alarm_late_s=[] job_deliveries=[] pids=3962
+    outcome would_evaluate_resume source=screen_off work_ms=9 lock_delay_s=1.414 receipt_to_evaluation_s=0.014 uptime_s=114.554 pid_cpu_ms=1039
+  killed-1 locks=2 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=4885,5279
+    outcome would_evaluate_resume source=screen_off work_ms=14 lock_delay_s=0.840 receipt_to_evaluation_s=0.018 uptime_s=164.19 pid_cpu_ms=1139
+    ordinary_am_kill old_pid=4885 confirmed_no_pid=true
+  visible-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5549
+    outcome would_evaluate_resume source=screen_off work_ms=2 lock_delay_s=1.226 receipt_to_evaluation_s=0.003 uptime_s=175.736 pid_cpu_ms=1238
+  background-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=5725
+    outcome would_evaluate_resume source=screen_off work_ms=9 lock_delay_s=0.916 receipt_to_evaluation_s=0.020 uptime_s=190.876 pid_cpu_ms=1246
+  cached-2 locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=6143
+    outcome would_evaluate_resume source=screen_off work_ms=20 lock_delay_s=0.967 receipt_to_evaluation_s=0.039 uptime_s=223.647 pid_cpu_ms=1276
+  killed-2 locks=2 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=6382,6505
+    outcome would_evaluate_resume source=screen_off work_ms=3 lock_delay_s=0.824 receipt_to_evaluation_s=0.016 uptime_s=270.244 pid_cpu_ms=1289
+    ordinary_am_kill old_pid=6382 confirmed_no_pid=true
+  control locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=6751
+    ordinary_am_kill old_pid=6751 confirmed_no_pid=true
+  standard-cold locks=1 screen_offs=0 alarms=1 alarm_late_s=[('standard_first', 28.678)] job_deliveries=[] pids=6921,7019
+    outcome would_evaluate_resume source=standard_first work_ms=22 lock_delay_s=62.886 receipt_to_evaluation_s=- uptime_s=365.296 pid_cpu_ms=115
+    ordinary_am_kill old_pid=6921 confirmed_no_pid=true
+  backup-cold-early locks=1 screen_offs=0 alarms=1 alarm_late_s=[('backup', 28.616)] job_deliveries=[] pids=7212,7285
+    outcome would_evaluate_resume source=backup work_ms=7 lock_delay_s=62.947 receipt_to_evaluation_s=- uptime_s=453.607 pid_cpu_ms=77
+    ordinary_am_kill old_pid=7212 confirmed_no_pid=true
+  backup-cold-later locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=7450
+    ordinary_am_kill old_pid=7450 confirmed_no_pid=true
+  opportunistic-entry locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=7642
+    ordinary_am_kill old_pid=7642 confirmed_no_pid=true
+  backup-cancel-live locks=1 screen_offs=1 alarms=1 alarm_late_s=[] job_deliveries=[] pids=7888
+    outcome would_evaluate_resume source=screen_off work_ms=11 lock_delay_s=1.145 receipt_to_evaluation_s=0.014 uptime_s=687.635 pid_cpu_ms=1054
+  standard-unlocked locks=0 screen_offs=0 alarms=2 alarm_late_s=[('standard_first', 11.999)] job_deliveries=[] pids=8038
+  doze-light locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=8178
+    ordinary_am_kill old_pid=8178 confirmed_no_pid=true
+  doze-deep locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=8418
+    ordinary_am_kill old_pid=8418 confirmed_no_pid=true
+  foreground-start-visible locks=1 screen_offs=1 alarms=0 alarm_late_s=[] job_deliveries=[] pids=8640
+    outcome would_evaluate_resume source=screen_off work_ms=12 lock_delay_s=0.858 receipt_to_evaluation_s=0.019 uptime_s=963.368 pid_cpu_ms=1089
+    fgs 0.000s:fgs_start_requested 0.145s:fgs_enter 21.983s:fgs_exit
+  foreground-start-inexact locks=1 screen_offs=1 alarms=1 alarm_late_s=[('initial_alarm', 11.229)] job_deliveries=[] pids=8820
+    outcome would_evaluate_resume source=screen_off work_ms=28 lock_delay_s=1.008 receipt_to_evaluation_s=0.121 uptime_s=1003.028 pid_cpu_ms=1192
+    fgs 0.000s:fgs_start_rejected ForegroundServiceStartNotAllowedException startForegroundService() not allowed due to mAllowStartForeground false: service org.goairplane.lifetime/.Probe$Watch
+  lock-before-first locks=1 screen_offs=0 alarms=1 alarm_late_s=[('initial_alarm', 14.931)] job_deliveries=[] pids=8999,9057
+    outcome would_evaluate_resume source=initial_alarm work_ms=11 lock_delay_s=30.986 receipt_to_evaluation_s=- uptime_s=1048.906 pid_cpu_ms=90
+    ordinary_am_kill old_pid=8999 confirmed_no_pid=true
+  multiple-cycles-without-keyguard locks=4 screen_offs=4 alarms=0 alarm_late_s=[] job_deliveries=[] pids=9190
+  near-end locks=1 screen_offs=0 alarms=0 alarm_late_s=[] job_deliveries=[] pids=9422
+  force-stop locks=1 screen_offs=0 alarms=1 alarm_late_s=[] job_deliveries=[] pids=9567
+  five-minute-real-alarm locks=1 screen_offs=0 alarms=1 alarm_late_s=[('initial_alarm', 128.847)] job_deliveries=[] pids=9746
+    ordinary_am_kill old_pid=9746 confirmed_no_pid=true

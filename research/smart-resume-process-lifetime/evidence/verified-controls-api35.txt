@@ -1,0 +1,71 @@
+API 35, verified controls, GitHub Actions artifact 16443250601
+Task removal, forced idle delivery and FGS cap
+trial=remove-from-recents
+1796928820.070 start Starting: Intent { cmp=org.goairplane.lifetime/.Probe (has extras) } | Status: ok | LaunchState: COLD | Activity: org.goairplane.lifetime/.Probe | TotalTime: 1972 | WaitTime: 1975 | Complete
+1796928820.908 recents_remove task=9
+1796928823.063 recent_task_contains_package=False
+1796928823.461 after_task_removal device_elapsed_s=135.24 pid=- idle=ACTIVE light=ACTIVE
+1796928823.636 lock_begin device_elapsed_s=135.59
+1796928823.718 lock_end device_elapsed_s=135.67
+1796928835.833 finish device_elapsed_s=147.75 pid=- idle=ACTIVE light=ACTIVE
+1796928838.681 trial=controlled-idle-delivery
+1796928839.846 start Starting: Intent { cmp=org.goairplane.lifetime/.Probe (has extras) } | Status: ok | LaunchState: COLD | Activity: org.goairplane.lifetime/.Probe | TotalTime: 1119 | WaitTime: 1123 | Complete
+1796928843.028 ordinary_am_kill old_pid=3992 confirmed_no_pid=true
+1796928843.040 lock_begin device_elapsed_s=154.99
+1796928843.136 lock_end device_elapsed_s=155.08
+1796928851.221 forced_job_delivery Running job [FORCED]
+1796928853.363 finish device_elapsed_s=165.28 pid=4070 idle=ACTIVE light=ACTIVE
+1796928856.013 trial=foreground-cap
+1796928857.301 start Starting: Intent { cmp=org.goairplane.lifetime/.Probe (has extras) } | Status: ok | LaunchState: COLD | Activity: org.goairplane.lifetime/.Probe | TotalTime: 1261 | WaitTime: 1263 | Complete
+1796928950.606 lock_begin device_elapsed_s=262.56
+1796928950.678 lock_end device_elapsed_s=262.63
+1796928958.787 finish device_elapsed_s=270.70 pid=4211 idle=ACTIVE light=ACTIVE
+Job state after task removal
+71: waiting
+72: unknown(u0a209/jid72)
+Could not find job 72 in package org.goairplane.lifetime / user 0
+First process exit record after task removal
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 18:53:40.785 pid=3773 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.lifetime reason=10 (USER REQUESTED) subreason=22 (REMOVE TASK) status=0
+          importance=400 pss=0.00 rss=0.00 description=remove task state=empty trace=null
+Job state before forced delivery
+71: waiting
+72: unknown(u0a209/jid72)
+Could not find job 72 in package org.goairplane.lifetime / user 0
+Forced idle delivery trace
+elapsed=151173 uptime=151173 wall=1796928838427 pid=3992 created=151146 importance=100 cpu_ms=80 process_entry source=activity
+elapsed=151188 uptime=151188 wall=1796928838442 pid=3992 created=151146 importance=100 cpu_ms=81 exit_info old_pid=3773 timestamp=1796928820785 reason=10 status=0 importance=400 description=[REMOVE TASK] remove task
+elapsed=151189 uptime=151189 wall=1796928838443 pid=3992 created=151146 importance=100 cpu_ms=81 exit_info old_pid=3503 timestamp=1796928815976 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=151190 uptime=151190 wall=1796928838444 pid=3992 created=151146 importance=100 cpu_ms=82 exit_info old_pid=2226 timestamp=1796928729015 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=151256 uptime=151256 wall=1796928838510 pid=3992 created=151146 importance=100 cpu_ms=135 armed mode=hybrid token=c4a25ccf-f30a-48c0-ac70-c23338452546 delay_ms=0 backup_ms=0
+elapsed=151258 uptime=151258 wall=1796928838512 pid=3992 created=151146 importance=100 cpu_ms=136 evaluate source=initial_controlled token=c4a25ccf-f30a-48c0-ac70-c23338452546 interactive=true keyguard=false doze=false airplane=0 remaining_ms=899982
+elapsed=151258 uptime=151258 wall=1796928838512 pid=3992 created=151146 importance=100 cpu_ms=137 withheld source=initial_controlled reason=phone_state_or_radio
+elapsed=151348 uptime=151348 wall=1796928838602 pid=3992 created=151146 importance=100 cpu_ms=142 receiver_registered token=c4a25ccf-f30a-48c0-ac70-c23338452546 live=0
+elapsed=151349 uptime=151349 wall=1796928838604 pid=3992 created=151146 importance=100 cpu_ms=143 job_set id=71 requires_idle=true result=1 pending_reason=8
+elapsed=163243 uptime=163243 wall=1796928850497 pid=4070 created=163243 importance=230 cpu_ms=71 process_entry source=job
+elapsed=163244 uptime=163244 wall=1796928850498 pid=4070 created=163243 importance=230 cpu_ms=72 exit_info old_pid=3992 timestamp=1796928841545 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=163244 uptime=163244 wall=1796928850498 pid=4070 created=163243 importance=230 cpu_ms=73 exit_info old_pid=3773 timestamp=1796928820785 reason=10 status=0 importance=400 description=[REMOVE TASK] remove task
+elapsed=163244 uptime=163244 wall=1796928850498 pid=4070 created=163243 importance=230 cpu_ms=73 exit_info old_pid=3503 timestamp=1796928815976 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=163244 uptime=163244 wall=1796928850499 pid=4070 created=163243 importance=230 cpu_ms=73 exit_info old_pid=2226 timestamp=1796928729015 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=163244 uptime=163244 wall=1796928850499 pid=4070 created=163243 importance=230 cpu_ms=73 job_delivery id=71
+elapsed=163248 uptime=163248 wall=1796928850503 pid=4070 created=163243 importance=230 cpu_ms=81 evaluate source=idle_job token=c4a25ccf-f30a-48c0-ac70-c23338452546 interactive=false keyguard=true doze=false airplane=0 remaining_ms=887993
+elapsed=163250 uptime=163250 wall=1796928850505 pid=4070 created=163243 importance=230 cpu_ms=84 would_evaluate_resume source=idle_job work_ms=5
+Foreground service at the cap
+elapsed=168778 uptime=168778 wall=1796928856032 pid=4211 created=168774 importance=100 cpu_ms=180 process_entry source=activity
+elapsed=168780 uptime=168780 wall=1796928856034 pid=4211 created=168774 importance=100 cpu_ms=181 exit_info old_pid=4070 timestamp=1796928855086 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=168786 uptime=168786 wall=1796928856040 pid=4211 created=168774 importance=100 cpu_ms=183 exit_info old_pid=3992 timestamp=1796928841545 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=168786 uptime=168786 wall=1796928856040 pid=4211 created=168774 importance=100 cpu_ms=184 exit_info old_pid=3773 timestamp=1796928820785 reason=10 status=0 importance=400 description=[REMOVE TASK] remove task
+elapsed=168786 uptime=168786 wall=1796928856040 pid=4211 created=168774 importance=100 cpu_ms=184 exit_info old_pid=3503 timestamp=1796928815976 reason=10 status=0 importance=400 description=[FORCE STOP] stop org.goairplane.lifetime due to clear data
+elapsed=168928 uptime=168928 wall=1796928856182 pid=4211 created=168774 importance=100 cpu_ms=244 armed mode=foreground token=46881117-bf24-47cb-82e6-40c4f776ab2b delay_ms=0 backup_ms=0
+elapsed=168929 uptime=168929 wall=1796928856184 pid=4211 created=168774 importance=100 cpu_ms=245 evaluate source=initial_controlled token=46881117-bf24-47cb-82e6-40c4f776ab2b interactive=true keyguard=false doze=false airplane=0 remaining_ms=899959
+elapsed=168931 uptime=168931 wall=1796928856185 pid=4211 created=168774 importance=100 cpu_ms=245 withheld source=initial_controlled reason=phone_state_or_radio
+elapsed=168941 uptime=168941 wall=1796928856195 pid=4211 created=168774 importance=100 cpu_ms=252 receiver_registered token=46881117-bf24-47cb-82e6-40c4f776ab2b live=0
+elapsed=168942 uptime=168942 wall=1796928856197 pid=4211 created=168774 importance=100 cpu_ms=252 job_set id=71 requires_idle=true result=1 pending_reason=8
+elapsed=168946 uptime=168946 wall=1796928856200 pid=4211 created=168774 importance=100 cpu_ms=256 fgs_start_requested
+elapsed=168970 uptime=168970 wall=1796928856224 pid=4211 created=168774 importance=100 cpu_ms=280 fgs_enter
+elapsed=259058 uptime=259058 wall=1796928946312 pid=4211 created=168774 importance=125 cpu_ms=1008 fgs_exit
+elapsed=263511 uptime=263511 wall=1796928950765 pid=4211 created=168774 importance=300 cpu_ms=1019 screen_delivery off=true cycle=0 interactive=false keyguard=true doze=false airplane=0
+elapsed=263520 uptime=263520 wall=1796928950774 pid=4211 created=168774 importance=300 cpu_ms=1022 evaluate source=screen_off token=46881117-bf24-47cb-82e6-40c4f776ab2b interactive=false keyguard=true doze=false airplane=0 remaining_ms=805369
+elapsed=263523 uptime=263523 wall=1796928950778 pid=4211 created=168774 importance=300 cpu_ms=1023 would_evaluate_resume source=screen_off work_ms=5
+elapsed=263535 uptime=263535 wall=1796928950790 pid=4211 created=168774 importance=300 cpu_ms=1028 receiver_removed

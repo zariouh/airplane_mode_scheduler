@@ -1,0 +1,25 @@
+API 35, single-backup Battery Saver control, GitHub Actions artifact 16443980733
+Power state before arming
+mIsPowered=false
+Battery Saver is currently: ON
+mIsPowered=false
+Host trace
+1796929187.027 trial=battery-saver-cold
+1796929191.391 enable_battery_saver
+1796929197.752 start Starting: Intent { cmp=org.goairplane.lifetime/.Probe (has extras) } | Status: ok | LaunchState: COLD | Activity: org.goairplane.lifetime/.Probe | TotalTime: 4450 | WaitTime: 4579 | Complete
+1796929202.538 ordinary_am_kill old_pid=2607 confirmed_no_pid=true
+1796929203.386 lock_begin device_elapsed_s=59.86
+1796929203.745 lock_end device_elapsed_s=60.22
+1796929285.930 finish device_elapsed_s=142.35 pid=4028 idle=IDLE light=OVERRIDE
+Delivery trace
+elapsed=50549 uptime=50549 wall=1796929193938 pid=2607 created=50535 importance=100 cpu_ms=114 process_entry source=activity
+elapsed=51636 uptime=51636 wall=1796929195025 pid=2607 created=50535 importance=100 cpu_ms=218 armed mode=backup token=4ab8ccba-c3a9-4f78-807c-547b10539834 delay_ms=0 backup_ms=38000
+elapsed=51971 uptime=51971 wall=1796929195360 pid=2607 created=50535 importance=100 cpu_ms=260 evaluate source=initial_controlled token=4ab8ccba-c3a9-4f78-807c-547b10539834 interactive=true keyguard=false doze=false airplane=0 remaining_ms=899352
+elapsed=52021 uptime=52021 wall=1796929195410 pid=2607 created=50535 importance=100 cpu_ms=262 withheld source=initial_controlled reason=phone_state_or_radio
+elapsed=52070 uptime=52070 wall=1796929195459 pid=2607 created=50535 importance=100 cpu_ms=264 receiver_registered token=4ab8ccba-c3a9-4f78-807c-547b10539834 live=0
+elapsed=52181 uptime=52181 wall=1796929195570 pid=2607 created=50535 importance=100 cpu_ms=265 job_set id=71 requires_idle=true result=1 pending_reason=8
+elapsed=52457 uptime=52457 wall=1796929195846 pid=2607 created=50535 importance=100 cpu_ms=339 alarm_set source=backup due=90182 process_alarm_count=1
+elapsed=90948 uptime=90948 wall=1796929234337 pid=4028 created=90940 importance=300 cpu_ms=144 process_entry source=backup
+elapsed=90950 uptime=90950 wall=1796929234340 pid=4028 created=90940 importance=300 cpu_ms=145 exit_info old_pid=2607 timestamp=1796929201635 reason=10 status=0 importance=400 description=[KILL BACKGROUND] kill background
+elapsed=90965 uptime=90965 wall=1796929234354 pid=4028 created=90940 importance=300 cpu_ms=159 evaluate source=backup token=4ab8ccba-c3a9-4f78-807c-547b10539834 interactive=false keyguard=true doze=false airplane=0 remaining_ms=860237
+elapsed=90975 uptime=90975 wall=1796929234364 pid=4028 created=90940 importance=300 cpu_ms=165 would_evaluate_resume source=backup work_ms=23

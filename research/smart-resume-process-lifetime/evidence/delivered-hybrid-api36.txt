@@ -1,0 +1,46 @@
+API 36, 1.13.3 research build, GitHub Actions artifact 16439538953
+Host trace (UNIX wall clock and device elapsed time)
+1796928070.941 elapsed_s=79.35 seeded pid=- radio=0
+1796928372.400 elapsed_s=380.81 first-interactive-evaluation pid=5552 radio=0
+1796928373.267 elapsed_s=381.67 am_kill old_pid=5552 confirmed_no_pid=true
+1796928373.391 elapsed_s=381.80 before-first-lock pid=- radio=0
+1796928373.403 elapsed_s=381.81 lock_begin
+1796928373.456 elapsed_s=381.86 lock_end
+1796928418.576 elapsed_s=426.98 after-first-lock pid=- radio=0
+1796928418.768 elapsed_s=427.17 opening_app_after_missed_lock
+1796928424.620 elapsed_s=433.02 reopened pid=5773 radio=0
+1796928424.647 elapsed_s=433.05 lock_begin
+1796928424.745 elapsed_s=433.15 lock_end
+1796928425.958 elapsed_s=434.36 after-second-lock pid=5773 radio=0
+After first lock — Android job state IDs 710 and 711
+unknown(u0a216/jid710)
+Could not find job 710 in package com.airplane.scheduler / user 0
+waiting
+After first lock — first exit record
+        ApplicationExitInfo #0:
+          timestamp=2026-12-10 18:46:12.101 pid=5552 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=com.airplane.scheduler reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+Protected OFF value from each native preference snapshot
+seeded: 1796946060000
+first-interactive-evaluation: 1796946060000
+before-first-lock: 1796946060000
+after-first-lock: 1796946060000
+reopened: 1796946060000
+after-second-lock: 1796946060000
+Relevant scheduler trace through the second lock
+2026-12-10T18:41:08.624Z Auto-resume requested policy=smart earliestElapsed=377365 off=2026-12-10T23:41:00Z
+2026-12-10T18:41:08.866Z Auto-resume wakeup registered elapsed=377365 session=content-fixture
+2026-12-10T18:41:08.928Z Content observation result setting=false classification=ANDROID_OFF resumeCreated=true
+2026-12-10T18:46:11.333Z Auto-resume check source=alarm detail=automatic resume alarm minimumMinutes=5 earliestElapsed=377365 deliveredAt=2026-12-10T18:46:11.272Z deliveredElapsed=380013 delayMs=302648 interactive=true keyguard=false doze=false remainingMs=17688669
+2026-12-10T18:46:11.334Z Auto-resume evaluated session=content-fixture policy=smart count=1 source=alarm decision=phone interactive commandAuthorized=false next=null off=2026-12-10T23:41:00Z live=0/3 settling=0 idleEvaluated=false idleJobRetained=true liveRemaining=3
+2026-12-10T18:46:11.350Z Smart Resume deferred job registered session=content-fixture generation=9f0a2245-1be4-490a-81bd-b4629c8c3b59 idle=true network=none persisted=false
+2026-12-10T18:46:11.361Z Smart Resume screen-state listener registered=true liveUsed=0 settling=false
+2026-12-10T18:47:01.337Z Smart Resume screen-state listener registered=true liveUsed=0 settling=false
+2026-12-10T18:47:05.341Z Smart Resume screen-off opportunity=1/3 cycle=0 deliveredAt=2026-12-10T18:47:05.337Z elapsed=434078
+2026-12-10T18:47:05.352Z Auto-resume check source=opportunity detail=Smart Resume screen off minimumMinutes=5 earliestElapsed=377365 deliveredAt=2026-12-10T18:47:05.337Z deliveredElapsed=434078 delayMs=356713 interactive=false keyguard=true doze=false remainingMs=17634652
+2026-12-10T18:47:05.352Z Auto-resume evaluated session=content-fixture policy=smart count=1 source=opportunity decision=handed to scheduler commandAuthorized=true next=null off=2026-12-10T23:41:00Z live=1/3 settling=0 idleEvaluated=false idleJobRetained=false liveRemaining=0
+2026-12-10T18:47:05.364Z Smart Resume deferred job cancelled reason=request changed or ended
+2026-12-10T18:47:05.368Z Auto-resume command id=2e0108ea-3150-4aae-90b5-abb6097b3cf1 submitted=true
+2026-12-10T18:47:05.373Z Smart Resume screen-state listener registered=false liveUsed=null settling=false
+2026-12-10T18:47:05.433Z Command id=2e0108ea-3150-4aae-90b5-abb6097b3cf1 execution finished elapsedMs=66 late=false outcome=UNSUPPORTED
