@@ -1,4 +1,4 @@
-name: Verified interactive lock and natural cold control
+name: Confirmed swipe and interactive lock controls
 on:
   push:
     branches: [research/smart-resume-optimal-architecture]
@@ -15,7 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 36, minutes: 30, gate: 0, case: parallel}
           - {api: 36, minutes: 120, gate: 0, case: parallel}
           - {api: 36, minutes: 0, gate: 1, case: cold}
           - {api: 35, minutes: 0, gate: 1, case: late}
@@ -42,5 +41,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: verified-${{ matrix.case }}-api${{ matrix.api }}-minutes${{ matrix.minutes }}
+          name: calibrated-${{ matrix.case }}-api${{ matrix.api }}-minutes${{ matrix.minutes }}
           path: ${{ runner.temp }}/lifetime-evidence

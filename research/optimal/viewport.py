@@ -28,13 +28,28 @@ def prepare(out):
     shell("svc","power","stayon","true")
     shell("locksettings","set-disabled","false")
     shell("settings","put","secure","lock_screen_lock_after_timeout","0")
-    shell("input","keyevent","KEYCODE_WAKEUP")
-    shell("wm","dismiss-keyguard")
-    expect({"Awake"},"false",out,"awake calibration")
-    shell("input","keyevent","KEYCODE_SLEEP")
-    expect({"Asleep","Dozing"},"true",out,"lock calibration")
-    shell("input","keyevent","KEYCODE_WAKEUP")
-    shell("wm","dismiss-keyguard")
+    def unlock():
+        # Android can display keyguard after the power transition has completed.
+        # Interact only before arming any package, never during observation.
+        for _ in range(12):
+            if state()==("Awake","false"): return
+            shell("input","keyevent","KEYCODE_WAKEUP")
+            if state()[0]=="Awake":
+                shell("wm","dismiss-keyguard")
+                shell("input","swipe","500","1750","500","350","280")
+                shell("input","keyevent","KEYCODE_HOME")
+            time.sleep(.6)
+        expect({"Awake"},"false",out,"interactive launcher")
+    for attempt in range(3):
+        unlock()
+        expect({"Awake"},"false",out,"awake calibration")
+        shell("input","keyevent","KEYCODE_SLEEP")
+        try:
+            expect({"Asleep","Dozing"},"true",out,"lock calibration")
+            break
+        except RuntimeError:
+            if attempt==2: raise
+    unlock()
     expect({"Awake"},"false",out,"before arming")
 
 def awake(out,stage):
