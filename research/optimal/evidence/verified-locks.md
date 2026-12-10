@@ -1,0 +1,29 @@
+# Verified interactive cohorts
+
+Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard calibration **before** enrollment. The host checked that the phone was awake/unlocked after arming and just before its one measured lock, then confirmed asleep or dozing with keyguard showing. The data include the foreground and non-foreground controls on the same AVD. A dash means that no post-lock eligibility decision appeared before the observation ended. Times include Android input delivery.
+
+| API | Experiment | Time observed after lock | Candidate | Lock to read-only eligibility | Delivery source |
+| --- | --- | ---: | --- | ---: | --- |
+| 35 | lock after minimum | 133.0 s | control | — | — |
+| 35 | lock after minimum | 133.0 s | retained | 1.393 s | live |
+| 35 | lock after minimum | 133.0 s | gated | 1.424 s | live |
+| 35 | lock after minimum | 133.0 s | coldgate | 12.375 s | live |
+| 35 | lock after minimum | 133.0 s | idleonly | — | — |
+| 35 | lock after minimum | 133.0 s | standard | — | — |
+| 35 | lock after minimum | 133.0 s | hybrid | 12.351 s | live |
+
+## Device-side checks
+
+calibrated-late-api35-minutes0
+
+```text
+33.36	awake calibration	Awake	false
+55.82	awake calibration	Awake	false
+58.02	lock calibration	Asleep	true
+60.73	before arming	Awake	false
+80.87	launch completed	Awake	false
+505.49	before lock	Awake	false
+518.52	measured lock	Asleep	true
+```
+
+The valid reruns are distinct from the excluded original Android 16 intervals in which the emulator was already asleep. The idle-job horizon is intentionally much longer than the prompt-lock horizon. Read the [main report](../REPORT.md) and [raw event excerpts](conditional.txt) for interpretation.
