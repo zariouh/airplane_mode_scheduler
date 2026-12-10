@@ -64,7 +64,8 @@ class ContentObservationIntegrationTest {
     private fun trace() = prefs.getString("boundedDiagnosticTrace", "")!!
     private fun choose(mode: DetectionMode) = call("interruptionDetection", mapOf("mode" to mode.wire))
 
-    private fun seed(policy: ResumePolicy): SchedulePlan {
+    private fun seed(policy: ResumePolicy, delay: Int = 15,
+        followUp: SmartFollowUp = SmartFollowUp.STANDARD): SchedulePlan {
         shell("cmd connectivity airplane-mode enable")
         await("Android setting ON") { androidSetting() == 1 }
         val now = ZonedDateTime.now()
@@ -78,11 +79,33 @@ class ContentObservationIntegrationTest {
         SessionMonitor(context, prefs) {}.confirmed("content-fixture", plan, now.toInstant())
         check(prefs.edit().putBoolean("owned", true).putBoolean("observed", true)
             .putBoolean("rootAllowed", true).putBoolean("sessionControls", true)
-            .putString("interruptionPolicy", policy.wire).putInt("interruptionDelay", 15).commit())
+            .putString("interruptionPolicy", policy.wire).putInt("interruptionDelay", delay)
+            .putString("smartResumeFollowUp", followUp.wire).commit())
         // Use a native snapshot to register the required OFF, without launching Flutter.
         choose(DetectionMode.ANDROID_MANAGED)
         call("snapshot")
         return plan
+    }
+
+    // Research setup ends before either alarm fires. The host observes ordinary
+    // Android alarm delivery and process termination in an uninstrumented process.
+    @Test fun seedLifetimeResearch() {
+        val variant = InstrumentationRegistry.getArguments().getString("lifetimeResearch")
+        assumeTrue(variant in setOf("hybrid", "standard"))
+        require(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        requireFixturePermissions(context)
+        val followUp = if (variant == "standard") SmartFollowUp.STANDARD else SmartFollowUp.ANDROID_MANAGED
+        val end = requireNotNull(seed(ResumePolicy.SMART, 5, followUp).nextOff).toEpochMilli()
+        assertContentOnly(end)
+        shell("cmd connectivity airplane-mode disable")
+        await("real managed interruption") { prefs.getLong("manualUntil", 0) == end && ticket() == null }
+        val resume = ResumeRequest.read(window().getJSONObject("resumeRequest"))!!
+        assertEquals(resume.detectedElapsed + 5 * RESUME_MINUTE, resume.earliest)
+        assertEquals(0, resume.evaluations)
+        assertEquals(followUp, resume.followUp)
+        assertEquals(end, prefs.getLong("alarm.restore.at", 0))
+        assertTrue(trace().contains("classification=ANDROID_OFF resumeCreated=true"))
+        println("lifetime_research variant=$variant earliest=${resume.earliest} protected_off=$end")
     }
 
     private fun assertContentOnly(end: Long, firstObservation: Boolean = true) {
