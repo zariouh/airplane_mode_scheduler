@@ -222,8 +222,8 @@ class ContentObservationIntegrationTest {
 
     @Test fun seedOnDemandObserver() {
         fixture("onDemandFixture")
-        assertEquals("on_demand", call("smartResumeFollowUp", mapOf("mode" to "on_demand"))["smartResumeFollowUp"])
         val plan = seed(ResumePolicy.SMART)
+        assertEquals("on_demand", call("smartResumeFollowUp", mapOf("mode" to "on_demand"))["smartResumeFollowUp"])
         val end = requireNotNull(plan.nextOff)
         assertContentOnly(end.toEpochMilli())
         assertFalse(SmartResumeObserver.running(context))
