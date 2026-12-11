@@ -3,6 +3,17 @@ import csv
 from pathlib import Path
 import argparse
 
+def service_stop_delay(folder, mode, decision_ms):
+    """Find the service's own destruction record, including in a separate PID."""
+    stops = []
+    for log in folder.glob(f'locked-{mode}-events-*.txt'):
+        for line in log.read_text().splitlines():
+            if line.endswith(' service_stopped'):
+                timestamp = int(line.split()[0])
+                if timestamp >= decision_ms:
+                    stops.append(timestamp)
+    return min(stops) - decision_ms if stops else None
+
 def generate(raw,evidence):
     decisions=list(csv.DictReader((evidence/'decisions.csv').open()))
     text=['# Verified interactive cohorts','',
@@ -10,6 +21,7 @@ def generate(raw,evidence):
         '| API | Experiment | Time observed after lock | Candidate | Lock to read-only eligibility | Delivery source |',
         '| --- | --- | ---: | --- | ---: | --- |']
     groups={}
+    cleanup=[]
     for d in sorted(raw.iterdir()):
         if not d.name.startswith(('calibrated-','verified-')) or not (d/'viewport.tsv').exists():continue
         if 'measured lock' not in (d/'viewport.tsv').read_text():continue
@@ -25,8 +37,20 @@ def generate(raw,evidence):
             horizon=(int(row['observation_end_ms'])-int(row['lock_ms']))/1000
             if row['decision_before_host_lock']=='True': raise ValueError(f"pre-lock decision in verified group: {row}")
             text.append(f"| {api} | {name} | {horizon:.1f} s | {row['mode']} | "+(f'{int(lat)/1000:.3f} s' if lat else '—')+f" | {row['decision_source'] or '—'} |")
+            if study == 'verified-parallel-wait' and row['mode'] in ('retained', 'split') and lat:
+                decision_ms = int(row['lock_ms']) + int(lat)
+                delay = service_stop_delay(d, row['mode'], decision_ms)
+                cleanup.append((api, int(trial), row['mode'], delay))
         if data:groups[(api,trial)] = (d.name,(d/'viewport.tsv').read_text().strip())
     if not groups:return
+    if cleanup:
+        text.extend(['', '## Foreground observer cleanup', '',
+            'Elapsed time from the read-only eligibility decision to the service’s own destruction record. For the separate observer the two records come from different PIDs on the same boot. The Android process may remain cached after the service stops.', '',
+            '| API | Interactive wait | Observer | Decision to service stop |',
+            '| --- | --- | --- | ---: |'])
+        for api, minutes, mode, delay in sorted(cleanup):
+            observed = f'{delay} ms' if delay is not None else 'No stop recorded'
+            text.append(f'| {api} | {minutes} min | {mode} | {observed} |')
     text.extend(['','## Device-side checks',''])
     for folder,checks in groups.values():text.extend([folder,'','```text',checks,'```',''])
     text.append('The valid reruns are distinct from the excluded original Android 16 intervals in which the emulator was already asleep. The idle-job horizon is intentionally much longer than the prompt-lock horizon. Read the [main report](../REPORT.md) and [raw event excerpts](conditional.txt) for interpretation.')

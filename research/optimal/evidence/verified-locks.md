@@ -27,6 +27,15 @@ Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard c
 | 36 | 30 min interactive | 13.5 s | split | 1.077 s | live |
 | 36 | 30 min interactive | 13.5 s | display | 1.883 s | live |
 
+## Foreground observer cleanup
+
+Elapsed time from the read-only eligibility decision to the service’s own destruction record. For the separate observer the two records come from different PIDs on the same boot. The Android process may remain cached after the service stops.
+
+| API | Interactive wait | Observer | Decision to service stop |
+| --- | --- | --- | ---: |
+| 36 | 30 min | retained | 46 ms |
+| 36 | 30 min | split | 21 ms |
+
 ## Device-side checks
 
 calibrated-cold-api36-minutes0
