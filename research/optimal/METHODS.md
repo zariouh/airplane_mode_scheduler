@@ -17,6 +17,12 @@ Use a disposable KVM Android Virtual Device for these experiments. The workflows
 
 Use the source version recorded by each workflow for exact reproducibility. New probes, diagnostics and safety checks were added progressively. The original production Kotlin sources on the branch are identical to the delivered baseline. The scheduler experiment applies its patch only while preparing a disposable debug checkout.
 
+### Lifecycle controls carried forward
+
+The previous research already measured two distinctions particularly relevant to the missing first lock. On both Android versions the ordinary receiver remained registered in the same frozen PID, and no screen-off arrival was recorded during 18 seconds locked. Separately, verified removal of the task from Recents terminated the probe on both images. Exit history identified task removal, the idle job remained pending, and no live callback arrived within 12 seconds. Neither observation establishes how the user's own device treated Go Airplane. The split-service main-PID trials address a narrower question about losing one process. Task Manager Stop, package force-stop and signed replacement have their own controls in the privileged-helper series. [Prior frozen-process and task-removal controls](https://github.com/zariouh/airplane_mode_scheduler/blob/7c638c79ff879d72209136038720f67c4105f451/research/smart-resume-process-lifetime/REPORT.md#alive-and-frozen-is-a-separate-failure-mode) · [Package and explicit-stop evidence](evidence/root-invalidation.txt)
+
+The verified long-wait reruns use a device-side enrollment check. An eligible device must demonstrate both an awake, unlocked state and an actual screen-off transition into swipe lock, then return to awake and unlocked before arming. The host samples again before the measured lock. Original runs that started asleep remain available in the archive and are excluded from first-lock results. [Verified cohorts and viewport samples](evidence/verified-locks.md)
+
 ## Interpreting a time or a count
 
 - **Lock origin** is the device's elapsed clock sampled immediately before the host sends KEYCODE_SLEEP. It includes ADB/input dispatch, virtual display transition and keyguard establishment. It has about 10 ms sampling granularity. Receiver-entry-to-decision is a different, usually much shorter interval. Supplied handset times start at actual receiver entry or command completion and cannot be compared directly to host lock latency.
