@@ -1,6 +1,50 @@
 [
   {
     "conclusion": "success",
+    "databaseId": 48675354678,
+    "headSha": "e02a4ce6ebd183c736c95fba7458880e24db30a6",
+    "name": "Confirmed swipe and interactive lock controls",
+    "artifacts": [
+      [
+        "calibrated-parallel-api36-minutes120",
+        16478440502
+      ],
+      [
+        "calibrated-cold-api36-minutes0",
+        16472417631
+      ],
+      [
+        "calibrated-late-api35-minutes0",
+        16470890388
+      ]
+    ]
+  },
+  {
+    "conclusion": "failure",
+    "databaseId": 48674622722,
+    "headSha": "b7a54f62bdd64f1c08b2de0b9a6212c6861d56e5",
+    "name": "Verified interactive lock and natural cold control",
+    "artifacts": [
+      [
+        "verified-parallel-api36-minutes30",
+        16471376854
+      ],
+      [
+        "verified-parallel-api36-minutes120",
+        16468967256
+      ],
+      [
+        "verified-cold-api36-minutes0",
+        16468103363
+      ],
+      [
+        "verified-late-api35-minutes0",
+        16467469224
+      ]
+    ]
+  },
+  {
+    "conclusion": "success",
     "databaseId": 48647291255,
     "headSha": "364714ba16257b67d07fa0467792c7944b41cf26",
     "name": "Validated explicit cancellation, signed upgrade and task-manager stop controls",

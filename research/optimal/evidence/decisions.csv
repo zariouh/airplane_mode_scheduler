@@ -1,4 +1,12 @@
 api,study,trial,mode,open_window_at_lock,prelock_wakefulness,decision_before_host_lock,rest_seen_in_recipient_logs,minimum_ms,lock_ms,observation_end_ms,lock_to_first_received_ms,lock_to_decision_ms,due_and_locked_to_decision_ms,decision_source,wakeup_type_alarm_registrations,alarm_callbacks,live_callbacks,idle_callbacks,decision_count,pid_before,pid_after
+36,verified-parallel-wait,120,control,False,Awake,False,False,368410,7309830,7323790,,,,,0,0,0,0,0,3197,3197
+36,verified-parallel-wait,120,standard,True,Awake,False,False,372038,7309830,7323790,,,,,3,3,0,0,0,3347,3347
+36,verified-parallel-wait,120,hybrid,True,Awake,False,False,375990,7309830,7323790,,,,,1,1,0,0,0,3478,3478
+36,verified-parallel-wait,120,early,True,Awake,False,False,380076,7309830,7323790,,,,,1,1,0,0,0,3626,3626
+36,verified-parallel-wait,120,exempt,True,Awake,False,False,383888,7309830,7323790,,,,,1,1,0,0,0,3792,3792
+36,verified-parallel-wait,120,retained,True,Awake,False,True,387084,7309830,7323790,1057,1100,1100,live,1,1,1,0,1,3904,3904
+36,verified-parallel-wait,120,split,True,Awake,False,True,390181,7309830,7323790,1104,1153,1153,live,1,1,1,0,1,3988,3988
+36,verified-parallel-wait,120,display,True,Awake,False,True,393282,7309830,7323790,1024,1095,1095,live,1,1,1,0,1,4102,4102
 35,parallel-wait,0,control,False,Awake,False,False,49402,101420,116450,,,,,0,0,0,0,0,2266,2266
 35,parallel-wait,0,standard,True,Awake,False,False,54963,101420,116450,,,,,2,1,0,0,0,2483,2483
 35,parallel-wait,0,hybrid,True,Awake,False,False,59489,101420,116450,,,,,1,1,0,0,0,2683,2683

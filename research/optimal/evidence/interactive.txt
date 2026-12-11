@@ -1,3 +1,94 @@
+--- calibrated-parallel-api36-minutes120 ---
+82.84	Added: org.goairplane.exempt
+94.65	background
+7309.83	lock
+7323.79	end
+
+--- viewport ---
+50.84	awake calibration	Awake	false
+57.14	lock calibration	Asleep	true
+63.19	before arming	Awake	false
+105.91	launch completed	Awake	false
+7309.01	before lock	Awake	false
+7321.91	measured lock	Asleep	true
+
+--- start power ---
+mWakefulness=Awake
+
+--- quiet power ---
+mWakefulness=Awake
+
+--- locked power ---
+mWakefulness=Asleep
+
+--- locked-control-events-3197.txt ---
+68448 up=68448 cpu=120 start=68074 pid=3197 arm control due=368410 end=9068410
+
+--- locked-display-events-4102.txt ---
+93287 up=93287 cpu=117 start=93008 pid=4102 arm display due=393282 end=9093282
+93308 up=93308 cpu=125 start=93008 pid=4102 alarm_set initial due=393282
+93427 up=93427 cpu=213 start=93008 pid=4102 service_started
+396118 up=396118 cpu=1076 start=93008 pid=4102 check initial interactive=true locked=false enough=true
+7310854 up=7310854 cpu=1087 start=93008 pid=4102 event interactive=false locked=true
+7310916 up=7310916 cpu=1093 start=93008 pid=4102 check live interactive=false locked=true enough=true
+7310925 up=7310925 cpu=1095 start=93008 pid=4102 eligible live
+7310964 up=7310964 cpu=1099 start=93008 pid=4102 cleanup
+7310965 up=7310965 cpu=1099 start=93008 pid=4102 service_stopped
+
+--- locked-early-events-3626.txt ---
+80086 up=80086 cpu=121 start=79852 pid=3626 arm early due=380076 end=9080076
+80089 up=80089 cpu=122 start=79852 pid=3626 listening
+80103 up=80103 cpu=129 start=79852 pid=3626 alarm_set initial due=380076
+396135 up=396135 cpu=913 start=79852 pid=3626 check initial interactive=true locked=false enough=true
+
+--- locked-exempt-events-3792.txt ---
+83919 up=83919 cpu=104 start=83687 pid=3792 arm exempt due=383888 end=9083888
+83934 up=83934 cpu=110 start=83687 pid=3792 listening
+83944 up=83944 cpu=115 start=83687 pid=3792 alarm_set initial due=383888
+396107 up=396107 cpu=875 start=83687 pid=3792 check initial interactive=true locked=false enough=true
+
+--- locked-hybrid-events-3478.txt ---
+75997 up=75997 cpu=97 start=75906 pid=3478 arm hybrid due=375990 end=9075990
+76003 up=76003 cpu=101 start=75906 pid=3478 alarm_set initial due=375990
+396116 up=396116 cpu=882 start=75906 pid=3478 check initial interactive=true locked=false enough=true
+396119 up=396119 cpu=883 start=75906 pid=3478 listening
+396123 up=396123 cpu=884 start=75906 pid=3478 job_set result=1 minimum=0
+
+--- locked-retained-events-3904.txt ---
+87100 up=87100 cpu=160 start=87011 pid=3904 arm retained due=387084 end=9087084
+87108 up=87108 cpu=167 start=87011 pid=3904 alarm_set initial due=387084
+87577 up=87577 cpu=381 start=87011 pid=3904 listening
+87578 up=87578 cpu=381 start=87011 pid=3904 service_started
+396105 up=396105 cpu=940 start=87011 pid=3904 check initial interactive=true locked=false enough=true
+7310887 up=7310887 cpu=958 start=87011 pid=3904 event interactive=false locked=true
+7310906 up=7310906 cpu=960 start=87011 pid=3904 check live interactive=false locked=true enough=true
+7310930 up=7310930 cpu=962 start=87011 pid=3904 eligible live
+7310980 up=7310980 cpu=966 start=87011 pid=3904 cleanup
+7310981 up=7310981 cpu=966 start=87011 pid=3904 service_stopped
+
+--- locked-split-events-3988.txt ---
+90197 up=90197 cpu=155 start=89910 pid=3988 arm split due=390181 end=9090181
+90236 up=90236 cpu=170 start=89910 pid=3988 alarm_set initial due=390181
+396133 up=396133 cpu=962 start=89910 pid=3988 check initial interactive=true locked=false enough=true
+7310960 up=7310960 cpu=981 start=89910 pid=3988 check live interactive=false locked=true enough=true
+7310983 up=7310983 cpu=990 start=89910 pid=3988 eligible live
+7311002 up=7311002 cpu=1005 start=89910 pid=3988 cleanup
+
+--- locked-split-events-4017.txt ---
+91935 up=91935 cpu=212 start=90765 pid=4017 listening
+91935 up=91935 cpu=213 start=90765 pid=4017 service_started
+7310934 up=7310934 cpu=292 start=90765 pid=4017 event interactive=false locked=true
+7311004 up=7311004 cpu=303 start=90765 pid=4017 service_stopped
+
+--- locked-standard-events-3347.txt ---
+72050 up=72050 cpu=177 start=71746 pid=3347 arm standard due=372038 end=9072038
+72145 up=72145 cpu=210 start=71746 pid=3347 alarm_set initial due=372038
+396091 up=396091 cpu=991 start=71746 pid=3347 check initial interactive=true locked=false enough=true
+396096 up=396096 cpu=992 start=71746 pid=3347 alarm_set next due=1296092
+1305030 up=1305030 cpu=1025 start=71746 pid=3347 check next interactive=true locked=false enough=true
+1305049 up=1305049 cpu=1026 start=71746 pid=3347 alarm_set last due=3105030
+3216940 up=3216940 cpu=1028 start=71746 pid=3347 check last interactive=true locked=false enough=true
+
 --- optimal-api35-minutes0 ---
 62.03	Added: org.goairplane.exempt
 75.38	background

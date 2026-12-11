@@ -18,6 +18,14 @@ Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard c
 | 35 | lock after minimum | 133.0 s | idleonly | — | — |
 | 35 | lock after minimum | 133.0 s | standard | — | — |
 | 35 | lock after minimum | 133.0 s | hybrid | 12.351 s | live |
+| 36 | 120 min interactive | 14.0 s | control | — | — |
+| 36 | 120 min interactive | 14.0 s | standard | — | — |
+| 36 | 120 min interactive | 14.0 s | hybrid | — | — |
+| 36 | 120 min interactive | 14.0 s | early | — | — |
+| 36 | 120 min interactive | 14.0 s | exempt | — | — |
+| 36 | 120 min interactive | 14.0 s | retained | 1.100 s | live |
+| 36 | 120 min interactive | 14.0 s | split | 1.153 s | live |
+| 36 | 120 min interactive | 14.0 s | display | 1.095 s | live |
 | 36 | 30 min interactive | 13.5 s | control | — | — |
 | 36 | 30 min interactive | 13.5 s | standard | — | — |
 | 36 | 30 min interactive | 13.5 s | hybrid | — | — |
@@ -35,6 +43,8 @@ Elapsed time from the read-only eligibility decision to the service’s own dest
 | --- | --- | --- | ---: |
 | 36 | 30 min | retained | 46 ms |
 | 36 | 30 min | split | 21 ms |
+| 36 | 120 min | retained | 51 ms |
+| 36 | 120 min | split | 21 ms |
 
 ## Device-side checks
 
@@ -59,6 +69,17 @@ calibrated-late-api35-minutes0
 80.87	launch completed	Awake	false
 505.49	before lock	Awake	false
 518.52	measured lock	Asleep	true
+```
+
+calibrated-parallel-api36-minutes120
+
+```text
+50.84	awake calibration	Awake	false
+57.14	lock calibration	Asleep	true
+63.19	before arming	Awake	false
+105.91	launch completed	Awake	false
+7309.01	before lock	Awake	false
+7321.91	measured lock	Asleep	true
 ```
 
 verified-parallel-api36-minutes30
