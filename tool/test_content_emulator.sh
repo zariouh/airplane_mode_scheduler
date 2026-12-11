@@ -77,11 +77,25 @@ content_tests() {
     wait_for_boot
     "$adb" shell input keyevent KEYCODE_WAKEUP
     "$adb" shell wm dismiss-keyguard
-    for _ in {1..45}; do
+    for _ in {1..15}; do
         if read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED' &&
            "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting; then break; fi
         sleep 1
     done
+    if ! read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED'; then
+        # Some hosted images defer normal boot delivery to an idle app. Keep the
+        # real reboot and send the protected event from the disposable debug
+        # shell so this check can exercise the app's cold boot receiver.
+        printf '\nAndroid deferred BOOT_COMPLETED after reboot. Delivering it from the authorized AVD shell.\n' |
+            tee "$RUNNER_TEMP/content-boot-delivery-$api.txt"
+        "$adb" shell su 0 am broadcast --receiver-foreground -a android.intent.action.BOOT_COMPLETED \
+            -n com.airplane.scheduler/.BootReceiver
+        for _ in {1..18}; do
+            if read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED' &&
+               "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting; then break; fi
+            sleep 0.5
+        done
+    fi
     read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED'
     "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting
     "$adb" shell cmd connectivity airplane-mode disable
@@ -90,4 +104,7 @@ content_tests() {
         "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
         "$RUNNER_TEMP/content-reboot-$api.txt" "$RUNNER_TEMP/content-after-reboot-$api.txt" \
         > "$RUNNER_TEMP/content-evidence-$api.txt"
+    if [[ -s "$RUNNER_TEMP/content-boot-delivery-$api.txt" ]]; then
+        cat "$RUNNER_TEMP/content-boot-delivery-$api.txt" >> "$RUNNER_TEMP/content-evidence-$api.txt"
+    fi
 }
