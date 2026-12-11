@@ -109,6 +109,9 @@ class AutomaticResumeTest {
         assertEquals(observer.observerUntil, alarm.observerUntil)
         assertEquals(1, alarm.liveOpportunities)
         assertFalse(alarm.standard().canUseOpportunity(lock + 2001, separate = true))
+        val beforeBoot = window.copy(resumeRequest = alarm)
+        val afterBoot = beforeBoot.advance(200, now.plusSeconds(300).toEpochMilli(), alarm.boot + 1)
+        assertNull(afterBoot.resumeRequest)
     }
 
     @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndPreservesRemainingLiveOpportunities() {

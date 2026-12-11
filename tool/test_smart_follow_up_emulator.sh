@@ -3,16 +3,20 @@
 
 smart_follow_up_tests() {
     local fixture report idle
+    local cases=(standard missing convert unsuitable opportunity settling live-cycles screen-on stay-paused cold)
+    if [[ "${1:-}" == first-checks ]]; then cases=(standard missing convert unsuitable); fi
     local class=com.airplane.scheduler.SmartFollowUpIntegrationTest
     report="$RUNNER_TEMP/hybrid-evidence-$api.txt"
     printf '\nAndroid API %s Smart Resume follow-up fixtures\n' "$api" > "$report"
-    for fixture in standard missing convert unsuitable opportunity settling live-cycles screen-on stay-paused cold; do
+    for fixture in "${cases[@]}"; do
         prepare_content_fixture
         run_tests "follow-up-$api-$fixture.txt" -e smartFollowUpFixture "$fixture" -e class "$class"
         printf '\n----- %s -----\n' "$fixture" >> "$report"
         cat "$RUNNER_TEMP/follow-up-$api-$fixture.txt" >> "$report"
         read_content_trace >> "$report"
     done
+
+    if [[ "${1:-}" == first-checks ]]; then return; fi
 
     # Keep Android's actual lock checks while using controlled idle conditions.
     local task

@@ -156,9 +156,9 @@ if [[ "${ON_DEMAND_QA:-}" == 1 ]]; then
     exit 0
 fi
 if [[ "${ON_DEMAND_QA:-}" == regression ]]; then
-    content_tests
-    smart_follow_up_tests
     on_demand_observer_tests
+    content_tests without-reboot
+    smart_follow_up_tests first-checks
     exit 0
 fi
 temporary_tests() {

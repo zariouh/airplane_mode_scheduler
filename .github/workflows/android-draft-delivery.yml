@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [experimental/on-demand-smart-resume]
-    paths: [.github/workflows/android-draft-delivery.yml, .github/actions/experimental-android-tools/action.yml, tool/test_on_demand_emulator.sh]
+    paths: [.github/workflows/android-draft-delivery.yml, .github/actions/experimental-android-tools/action.yml, tool/test_on_demand_emulator.sh, tool/test_session_emulator.sh]
 
 permissions: {}
 
