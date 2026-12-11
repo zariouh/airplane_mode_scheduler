@@ -2,6 +2,7 @@ package com.airplane.scheduler
 
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
@@ -238,8 +239,8 @@ class ContentObservationIntegrationTest {
         val json = window()
         val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
         val request = ResumeRequest(ResumePolicy.SMART, "accelerated-observer-pause", json.getInt("boot"),
-            elapsed, elapsed + if (expires) 2_000 else 22_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
-            observerUntil = elapsed + if (expires) 8_000 else 70_000)
+            elapsed, elapsed + if (expires) 2_000 else 28_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
+            observerUntil = elapsed + if (expires) 20_000 else 70_000)
         check(prefs.edit().putString("observationWindow", json.put("pause", request.pause)
             .put("resumeRequest", request.encode()).toString()).putBoolean("observed", false)
             .putLong("manualUntil", end.toEpochMilli()).putString("overrideReason", "ANDROID_OFF").commit())
@@ -250,29 +251,18 @@ class ContentObservationIntegrationTest {
             overrideReason = OverrideReason.ANDROID_OFF)
         isolated.update(paused, plan, Instant.now(), "accelerated observer fixture", false)
         assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
-        assertTrue(isolated.configureOnDemand(startNew = true, settling = false, preserveCommandFence = false))
-        await("separate observer started") { SmartResumeObserver.running(context) }
-    }
-
-    @Test fun stayPausedRevokesObserverAndRejectsAStaleLock() {
-        fixture("onDemandFixture")
-        val opened = window()
-        val request = requireNotNull(ResumeRequest.read(opened.getJSONObject("resumeRequest")))
-        val ticket = request.liveTicket(opened.getString("id"))
-        val lease = ObserverLease(ticket, request.earliest, requireNotNull(request.observerUntil))
-        call("stayPaused", mapOf("session" to ticket.session, "pause" to ticket.pause))
-        await("observer service stopped after Stay paused") { !SmartResumeObserver.running(context) }
-        assertTrue(window().optBoolean("stayPaused"))
-        assertNull(window().optJSONObject("resumeRequest"))
-        assertNull(prefs.getString("resumeAlarmToken", null))
-        val originalOff = opened.getLong("end")
-        val stale = lease.intent(context, SmartResumeObserver.LOCK, request.earliest)
-            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        context.sendBroadcast(stale)
-        context.sendBroadcast(stale)
-        await("obsolete lock rejected") { trace().contains("observer rejected stale or ineligible lock") }
-        assertFalse(window().optBoolean("autoAttempted"))
-        assertEquals(originalOff, prefs.getLong("alarm.restore.at", 0))
+        fun fixtureAlarm(action: String, delay: Long) {
+            val intent = Intent(action).setClassName(context, "com.airplane.scheduler.OnDemandFixtureReceiver")
+            val ticket = PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed + delay, ticket)
+        }
+        // Ending instrumentation can stop the app's secondary components too.
+        // Establish the observer from a private debug alarm after the runner exits.
+        fixtureAlarm("fixture-start-observer", 7_000)
+        if (InstrumentationRegistry.getArguments().getString("observerCancel") == "true") {
+            fixtureAlarm("fixture-cancel-observer", 15_000)
+        }
     }
 
     @Test fun seedForColdDeliveryOrReboot() {

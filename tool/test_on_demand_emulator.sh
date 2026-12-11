@@ -26,10 +26,18 @@ on_demand_observer_tests() {
         "$adb" shell input swipe 500 1750 500 350 280
         "$adb" shell input keyevent KEYCODE_HOME
         if [[ "$enabled" == accelerated || "$enabled" == expiry || "$enabled" == cancel ]]; then
-            local expiry=false
+            local expiry=false cancel=false
             if [[ "$enabled" == expiry ]]; then expiry=true; fi
+            if [[ "$enabled" == cancel ]]; then cancel=true; fi
             run_tests "on-demand-seed-$api-$enabled.txt" -e onDemandFixture true -e acceleratedObserver true \
-                -e observerExpiry "$expiry" -e class "$fixture"
+                -e observerExpiry "$expiry" -e observerCancel "$cancel" -e class "$fixture"
+            for _ in {1..60}; do
+                read_content_trace > "$trace"
+                if grep -Fq 'listener registered' "$trace"; then break; fi
+                sleep 0.25
+            done
+            grep -F 'Smart Resume observer pid=' "$trace" | grep -F 'listener registered'
+            observer_running
         else
             run_tests "on-demand-seed-$api-$enabled.txt" -e onDemandFixture true -e class "$fixture"
             if observer_running; then return 1; fi
@@ -43,8 +51,22 @@ on_demand_observer_tests() {
         if "$adb" shell pidof "$package"; then return 1; fi
         if [[ "$enabled" == denied ]]; then sleep 12; fi
         if [[ "$enabled" == cancel ]]; then
-            run_tests "on-demand-cancel-$api.txt" -e onDemandFixture true \
-                -e class com.airplane.scheduler.ContentObservationIntegrationTest#stayPausedRevokesObserverAndRejectsAStaleLock
+            for _ in {1..60}; do
+                read_content_trace > "$trace"
+                if grep -Fq 'observer rejected stale or ineligible lock' "$trace"; then break; fi
+                sleep 0.25
+            done
+            if observer_running; then return 1; fi
+            grep -F 'observer rejected stale or ineligible lock' "$trace"
+            "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+import json, sys, xml.etree.ElementTree as ET
+prefs = {element.attrib["name"]: element.get("value", element.text) for element in ET.parse(sys.stdin).getroot()}
+window = json.loads(prefs["observationWindow"])
+assert window["stayPaused"] and not window.get("autoAttempted", False)
+assert "resumeRequest" not in window and not prefs.get("resumeAlarmToken")
+assert prefs["alarm.restore.at"] == str(window["end"])
+print("Stay paused revoked the observer and preserved the originally protected OFF.")
+'
         elif [[ "$enabled" == expiry ]]; then
             for _ in {1..45}; do
                 read_content_trace > "$trace"
