@@ -132,7 +132,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val window = window ?: return null
         val request = liveRequest(lease.ticket, separate = true) ?: return null
         return request.takeIf {
-            !usesStandard() && it.acceptsObserverEvent(event, SystemClock.elapsedRealtime()) &&
+            !usesStandard() && SmartResumeObserver.running(context) &&
+                it.acceptsObserverEvent(event, SystemClock.elapsedRealtime()) &&
                 it.observerState in setOf("requested", "active") && this.lease(window, it) == lease &&
                 observerGrant.matches(lease.ticket, lease.until)
         }
@@ -153,7 +154,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             w.end - System.currentTimeMillis() >= MINIMUM_REMAINING && prefs.getBoolean("rootAllowed", false) &&
             (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) &&
             (request.liveOpportunities < MAX_LIVE_OPPORTUNITIES || settling) && !usesStandard()
-        if (!canObserve || w == null || request == null || lease == null) {
+        if (!canObserve) {
             val wasActive = request?.observerState in setOf("requested", "active")
             if (observerOwned || wasActive) stopOnDemand("request ended, changed, or no longer eligible")
             if (request != null && lease != null && request.observerState == null && startNew) {
@@ -372,8 +373,11 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         "smartResumeFollowUpEffective" to effectiveFollowUp(),
         "smartResumeFollowUpFallback" to (followUp() != SmartFollowUp.STANDARD && window?.resumeRequest?.fallback != null),
         "observerBatteryAccess" to (followUp() == SmartFollowUp.ON_DEMAND && context.observerBatteryAccess),
-        "observerFallback" to window?.resumeRequest?.observerState?.let { it !in setOf("requested", "active") },
-        "observerStarting" to (window?.resumeRequest?.observerState == "requested"),
+        "observerFallback" to window?.resumeRequest?.takeIf { it.followUp == SmartFollowUp.ON_DEMAND }
+            ?.observerState?.let { it !in setOf("requested", "active") },
+        "observerStarting" to (window?.resumeRequest?.let {
+            it.followUp == SmartFollowUp.ON_DEMAND && it.observerState == "requested"
+        } == true),
         "pauseSession" to window?.takeIf { it.interruption != null }?.id,
         "pauseToken" to window?.interruption,
         "autoResumePolicy" to window?.resumeRequest?.policy?.wire,

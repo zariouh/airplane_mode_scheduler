@@ -11,7 +11,7 @@ on_demand_observer_tests() {
     }
     "$adb" shell svc power stayon true
     "$adb" shell locksettings set-disabled false
-    for enabled in denied admitted accelerated; do
+    for enabled in denied admitted expiry cancel accelerated; do
         prepare_content_fixture
         "$adb" shell cmd deviceidle whitelist "-$package"
         if [[ "$enabled" != denied ]]; then
@@ -21,8 +21,11 @@ on_demand_observer_tests() {
         "$adb" shell wm dismiss-keyguard
         "$adb" shell input swipe 500 1750 500 350 280
         "$adb" shell input keyevent KEYCODE_HOME
-        if [[ "$enabled" == accelerated ]]; then
-            run_tests "on-demand-seed-$api-$enabled.txt" -e onDemandFixture true -e acceleratedObserver true -e class "$fixture"
+        if [[ "$enabled" == accelerated || "$enabled" == expiry || "$enabled" == cancel ]]; then
+            local expiry=false
+            if [[ "$enabled" == expiry ]]; then expiry=true; fi
+            run_tests "on-demand-seed-$api-$enabled.txt" -e onDemandFixture true -e acceleratedObserver true \
+                -e observerExpiry "$expiry" -e class "$fixture"
         else
             run_tests "on-demand-seed-$api-$enabled.txt" -e onDemandFixture true -e class "$fixture"
             if observer_running; then return 1; fi
@@ -35,7 +38,27 @@ on_demand_observer_tests() {
         done
         if "$adb" shell pidof "$package"; then return 1; fi
         if [[ "$enabled" == denied ]]; then sleep 12; fi
-        if [[ "$enabled" != accelerated ]]; then
+        if [[ "$enabled" == cancel ]]; then
+            run_tests "on-demand-cancel-$api.txt" -e onDemandFixture true \
+                -e class com.airplane.scheduler.ContentObservationIntegrationTest#stayPausedRevokesObserverAndRejectsAStaleLock
+        elif [[ "$enabled" == expiry ]]; then
+            for _ in {1..45}; do
+                read_content_trace > "$trace"
+                if grep -Fq 'observer fallback to Android-managed: lease expired' "$trace"; then break; fi
+                sleep 0.25
+            done
+            if observer_running; then return 1; fi
+            grep -F 'observer fallback to Android-managed: lease expired' "$trace"
+            "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+import json, sys, xml.etree.ElementTree as ET
+prefs = ET.parse(sys.stdin)
+window = json.loads(prefs.findtext(".//string[@name="observationWindow"]"))
+assert window["resumeRequest"]["observerState"] == "lease expired"
+assert prefs.find(".//string[@name="resumeAlarmToken"]") is not None
+assert not window.get("autoAttempted", False)
+print("The service expired and the original minimum alarm remained registered.")
+'
+        elif [[ "$enabled" != accelerated ]]; then
             "$adb" shell cmd connectivity airplane-mode disable
             verify_content_delivery "on-demand-content-$api-$enabled.txt"
             if [[ "$enabled" == denied ]]; then

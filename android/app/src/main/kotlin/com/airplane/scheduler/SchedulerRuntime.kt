@@ -312,7 +312,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("interruption preferences", observationOnly = true)
                 }
                 "interruptionDetection" -> {
-                    monitor.changeDetectionMode(DetectionMode.read(args["mode"] as? String))
+                    val next = DetectionMode.read(args["mode"] as? String)
+                    if (observerCommand != null && next != monitor.detectionMode()) automaticFence.incrementAndGet()
+                    monitor.changeDetectionMode(next)
                     reconcile("detection preference")
                 }
                 "smartResumeFollowUp" -> {
@@ -774,7 +776,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             readOnly = true
             val rest = readPhoneRest()
             val reason = monitor.evaluationBlock(auto, state, plan, checkAt) ?: when {
-                live != null && !currentOpportunity(live, SystemClock.elapsedRealtime()) -> "screen-off opportunity expired or changed"
+                live != null && (!currentOpportunity(live, SystemClock.elapsedRealtime()) ||
+                    live.separate && !auto.canCheckLive(SystemClock.elapsedRealtime(), separate = true)) ->
+                    "screen-off opportunity expired or changed"
                 deferred?.stopped == true -> "deferred job interrupted"
                 !authorized -> "missing root authorization"
                 !exact -> "missing exact-alarm permission"
@@ -825,7 +829,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 else -> {
                     val epoch = automaticFence.get()
                     val end = requireNotNull(plan.nextOff)
-                    if (live?.separate == true) observerCommand = live to epoch
+                    if (live?.separate == true) {
+                        observerCommand = live to epoch
+                        runCatching {
+                            ObserverLease.handoff(context,
+                                ObserverLease(live.ticket, auto.earliest, requireNotNull(auto.observerUntil)))
+                        }.onFailure { diagnostics.add("Smart Resume observer handoff watchdog unavailable: ${it.javaClass.simpleName}") }
+                    }
                     beforeWrite = {
                         try {
                             val observed = mode.observe()

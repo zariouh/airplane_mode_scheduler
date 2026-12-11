@@ -6,6 +6,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -235,9 +236,10 @@ class ContentObservationIntegrationTest {
         shell("cmd connectivity airplane-mode disable")
         val elapsed = SystemClock.elapsedRealtime()
         val json = window()
+        val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
         val request = ResumeRequest(ResumePolicy.SMART, "accelerated-observer-pause", json.getInt("boot"),
-            elapsed, elapsed + 22_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
-            observerUntil = elapsed + 70_000)
+            elapsed, elapsed + if (expires) 2_000 else 22_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
+            observerUntil = elapsed + if (expires) 8_000 else 70_000)
         check(prefs.edit().putString("observationWindow", json.put("pause", request.pause)
             .put("resumeRequest", request.encode()).toString()).putBoolean("observed", false)
             .putLong("manualUntil", end.toEpochMilli()).putString("overrideReason", "ANDROID_OFF").commit())
@@ -250,6 +252,27 @@ class ContentObservationIntegrationTest {
         assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
         assertTrue(isolated.configureOnDemand(startNew = true, settling = false, preserveCommandFence = false))
         await("separate observer started") { SmartResumeObserver.running(context) }
+    }
+
+    @Test fun stayPausedRevokesObserverAndRejectsAStaleLock() {
+        fixture("onDemandFixture")
+        val opened = window()
+        val request = requireNotNull(ResumeRequest.read(opened.getJSONObject("resumeRequest")))
+        val ticket = request.liveTicket(opened.getString("id"))
+        val lease = ObserverLease(ticket, request.earliest, requireNotNull(request.observerUntil))
+        call("stayPaused", mapOf("session" to ticket.session, "pause" to ticket.pause))
+        await("observer service stopped after Stay paused") { !SmartResumeObserver.running(context) }
+        assertTrue(window().optBoolean("stayPaused"))
+        assertNull(window().optJSONObject("resumeRequest"))
+        assertNull(prefs.getString("resumeAlarmToken", null))
+        val originalOff = opened.getLong("end")
+        val stale = lease.intent(context, SmartResumeObserver.LOCK, request.earliest)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+        context.sendBroadcast(stale)
+        context.sendBroadcast(stale)
+        await("obsolete lock rejected") { trace().contains("observer rejected stale or ineligible lock") }
+        assertFalse(window().optBoolean("autoAttempted"))
+        assertEquals(originalOff, prefs.getLong("alarm.restore.at", 0))
     }
 
     @Test fun seedForColdDeliveryOrReboot() {

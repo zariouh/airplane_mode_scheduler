@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -19,6 +18,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.io.File
 
 internal val Context.observerBatteryAccess: Boolean
@@ -35,6 +35,12 @@ internal data class ObserverLease(val ticket: LiveResumeTicket, val earliest: Lo
     }
 
     companion object {
+        fun handoff(context: Context, lease: ObserverLease) {
+            val signal = lease.intent(context, SmartResumeObserver.HANDOFF)
+                .setComponent(null).setPackage(context.packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            context.sendBroadcast(signal)
+        }
+
         fun read(context: Context, intent: Intent?): ObserverLease? {
             val uri = intent?.data ?: return null
             val parts = uri.pathSegments
@@ -78,15 +84,23 @@ class SmartResumeObserver : Service() {
     private var event = -1L
     private var screenOff = false
     private var needsExemption = false
+    private var cleanupAt = Long.MAX_VALUE
     private val expiry = Runnable { finishLease("lease expired") }
     private val screens = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val current = lease ?: return
             val now = SystemClock.elapsedRealtime()
             when {
-                now >= current.until -> finishLease("lease expired")
+                now >= cleanupAt -> finishLease("lease or handoff expired")
                 !grant.matches(current.ticket, current.until) -> finishLease("lease revoked")
                 needsExemption && !observerBatteryAccess -> finishLease("battery access changed")
+                intent.action == HANDOFF -> {
+                    if (ObserverLease.read(context, intent) == current) {
+                        // Keep the screen fence alive briefly while the serialized native
+                        // command reaches its final suitability check. Never renew a lease.
+                        shortenLease(now + SchedulerEngine.COMMAND_LIMIT_SECONDS * 1000)
+                    }
+                }
                 intent.action == Intent.ACTION_SCREEN_ON -> {
                     screenOff = false
                     if (event >= 0 && !edge.record(current.ticket, -1)) finishLease("screen fence unavailable")
@@ -121,6 +135,7 @@ class SmartResumeObserver : Service() {
         event = -1
         screenOff = getSystemService(PowerManager::class.java)?.isInteractive == false
         needsExemption = intent?.getBooleanExtra("batteryExempt", false) == true
+        cleanupAt = Long.MAX_VALUE
         try {
             startForeground(NOTICE, notification())
             val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -134,13 +149,13 @@ class SmartResumeObserver : Service() {
                 return START_NOT_STICKY
             }
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
-            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screens, filter, RECEIVER_NOT_EXPORTED)
-            else {
-                @Suppress("DEPRECATION")
-                registerReceiver(screens, filter)
-            }
+            ContextCompat.registerReceiver(this, screens, filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED)
             registered = true
-            handler.postDelayed(expiry, (requested.until - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            val handoff = IntentFilter(HANDOFF).apply { addDataScheme("resume-observer") }
+            ContextCompat.registerReceiver(this, screens, handoff,
+                ContextCompat.RECEIVER_NOT_EXPORTED)
+            shortenLease(requested.until)
             report(READY, "listener registered")
         } catch (failure: RuntimeException) {
             finishLease("foreground promotion failed (${failure.javaClass.simpleName})")
@@ -155,7 +170,7 @@ class SmartResumeObserver : Service() {
             .setContentTitle("Go Airplane").setShowWhen(false).build()
         return NotificationCompat.Builder(this, channel.id).setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle("Waiting to resume")
-            .setContentText("Airplane mode can resume when your phone is locked.")
+            .setContentText("After the wait, airplane mode can resume when your phone is locked.")
             .setStyle(NotificationCompat.BigTextStyle()
                 .bigText("After the minimum wait, airplane mode can resume while your phone is locked and the screen is off."))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
@@ -170,6 +185,13 @@ class SmartResumeObserver : Service() {
                 .putExtra("pid", Process.myPid()).putExtra("started", started)
                 .putExtra("lifetime", SystemClock.elapsedRealtime() - started))
         }.onFailure { Log.w("SmartResumeObserver", "Observer status delivery failed", it) }
+    }
+
+    private fun shortenLease(deadline: Long) {
+        if (cleanupAt <= deadline) return
+        cleanupAt = deadline
+        handler.removeCallbacks(expiry)
+        handler.postDelayed(expiry, (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
     }
 
     private fun unregister() {
@@ -198,6 +220,7 @@ class SmartResumeObserver : Service() {
         const val READY = "com.airplane.scheduler.observer.READY"
         const val STOPPED = "com.airplane.scheduler.observer.STOPPED"
         const val LOCK = "com.airplane.scheduler.observer.LOCK"
+        const val HANDOFF = "com.airplane.scheduler.observer.HANDOFF"
         private const val NOTICE = 34
 
         @Suppress("DEPRECATION")
