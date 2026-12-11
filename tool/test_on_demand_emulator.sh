@@ -7,7 +7,11 @@ on_demand_observer_tests() {
     local trace="$RUNNER_TEMP/on-demand-current.txt"
     local enabled observer_pid main_pid until
     observer_running() {
-        "$adb" shell dumpsys activity services "$package" | grep 'ServiceRecord.*SmartResumeObserver'
+        "$adb" shell dumpsys activity services "$package" | awk '
+            /^[[:space:]]*\* ServiceRecord\{/ {observer = /SmartResumeObserver/}
+            observer && /isForeground=true/ {active = 1}
+            END {exit !active}
+        '
     }
     "$adb" shell svc power stayon true
     "$adb" shell locksettings set-disabled false
@@ -68,7 +72,10 @@ print("The service expired and the original minimum alarm remained registered.")
                     sleep 0.25
                 done
                 grep -F 'observer fallback to Android-managed: start denied' "$trace"
-                if observer_running; then return 1; fi
+                if "$adb" shell pidof "$package:smart_resume"; then
+                    echo 'A denied start created a separate observer process' >&2
+                    return 1
+                fi
             else
                 for _ in {1..40}; do
                     read_content_trace > "$trace"
