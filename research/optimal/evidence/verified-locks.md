@@ -4,6 +4,13 @@ Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard c
 
 | API | Experiment | Time observed after lock | Candidate | Lock to read-only eligibility | Delivery source |
 | --- | --- | ---: | --- | ---: | --- |
+| 36 | cold main and observer PIDs | 2592.8 s | control | — | — |
+| 36 | cold main and observer PIDs | 2592.8 s | retained | — | — |
+| 36 | cold main and observer PIDs | 2592.8 s | gated | 2345.917 s | idle |
+| 36 | cold main and observer PIDs | 2592.8 s | coldgate | 2346.091 s | idle |
+| 36 | cold main and observer PIDs | 2592.8 s | idleonly | 2346.191 s | idle |
+| 36 | cold main and observer PIDs | 2592.8 s | standard | 783.719 s | next |
+| 36 | cold main and observer PIDs | 2592.8 s | hybrid | 2346.201 s | idle |
 | 35 | lock after minimum | 133.0 s | control | — | — |
 | 35 | lock after minimum | 133.0 s | retained | 1.393 s | live |
 | 35 | lock after minimum | 133.0 s | gated | 1.424 s | live |
@@ -21,6 +28,17 @@ Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard c
 | 36 | 30 min interactive | 13.5 s | display | 1.883 s | live |
 
 ## Device-side checks
+
+calibrated-cold-api36-minutes0
+
+```text
+67.41	awake calibration	Awake	false
+73.91	lock calibration	Asleep	true
+79.93	before arming	Awake	false
+117.22	launch completed	Awake	false
+551.71	before lock	Awake	false
+564.56	measured lock	Asleep	true
+```
 
 calibrated-late-api35-minutes0
 

@@ -1,3 +1,114 @@
+--- calibrated-cold-api36-minutes0 ---
+117.24	start
+551.72	before
+552.46	lock
+564.57	locked
+3145.31	end
+
+--- viewport ---
+67.41	awake calibration	Awake	false
+73.91	lock calibration	Asleep	true
+79.93	before arming	Awake	false
+117.22	launch completed	Awake	false
+551.71	before lock	Awake	false
+564.56	measured lock	Asleep	true
+
+--- before ---
+mWakefulness=Awake
+control pid=- job=unknown(u0a216/jid71)
+Could not find job 71 in package org.goairplane.control / user 0
+retained pid=- job=unknown(u0a217/jid71)
+Could not find job 71 in package org.goairplane.retained / user 0
+gated pid=- job=waiting
+coldgate pid=- job=waiting
+idleonly pid=- job=waiting
+standard pid=- job=unknown(u0a221/jid71)
+Could not find job 71 in package org.goairplane.standard / user 0
+hybrid pid=- job=waiting
+
+--- locked ---
+mWakefulness=Asleep
+control pid=- job=unknown(u0a216/jid71)
+Could not find job 71 in package org.goairplane.control / user 0
+retained pid=- job=unknown(u0a217/jid71)
+Could not find job 71 in package org.goairplane.retained / user 0
+gated pid=- job=waiting
+coldgate pid=- job=waiting
+idleonly pid=- job=waiting
+standard pid=- job=unknown(u0a221/jid71)
+Could not find job 71 in package org.goairplane.standard / user 0
+hybrid pid=- job=waiting
+
+--- end ---
+mWakefulness=Asleep
+control pid=- job=unknown(u0a216/jid71)
+Could not find job 71 in package org.goairplane.control / user 0
+retained pid=- job=unknown(u0a217/jid71)
+Could not find job 71 in package org.goairplane.retained / user 0
+gated pid=6487 job=unknown(u0a218/jid71)
+Could not find job 71 in package org.goairplane.gated / user 0
+coldgate pid=6489 job=unknown(u0a219/jid71)
+Could not find job 71 in package org.goairplane.coldgate / user 0
+idleonly pid=6508 job=unknown(u0a220/jid71)
+Could not find job 71 in package org.goairplane.idleonly / user 0
+standard pid=6192 job=unknown(u0a221/jid71)
+Could not find job 71 in package org.goairplane.standard / user 0
+hybrid pid=6527 job=unknown(u0a222/jid71)
+Could not find job 71 in package org.goairplane.hybrid / user 0
+
+--- control ---
+97662 up=97662 cpu=314 start=97225 pid=3528 arm control due=397636 end=5697636
+
+--- retained ---
+100378 up=100378 cpu=216 start=99634 pid=3581 arm retained due=400364 end=5700364
+100546 up=100546 cpu=252 start=99634 pid=3581 alarm_set initial due=400364
+100815 up=100815 cpu=315 start=99634 pid=3581 listening
+100815 up=100815 cpu=315 start=99634 pid=3581 service_started
+427112 up=427112 cpu=1438 start=99634 pid=3581 check initial interactive=true locked=false enough=true
+
+--- gated ---
+103670 up=103670 cpu=177 start=103290 pid=3638 arm gated due=403616 end=5703616
+103675 up=103675 cpu=179 start=103290 pid=3638 job_set result=1 minimum=299944
+104293 up=104293 cpu=372 start=103290 pid=3638 listening
+104293 up=104293 cpu=372 start=103290 pid=3638 service_started
+2898353 up=2898353 cpu=154 start=2897867 pid=6487 check idle interactive=false locked=true enough=true
+2898377 up=2898377 cpu=156 start=2897867 pid=6487 eligible idle
+2898406 up=2898406 cpu=161 start=2897867 pid=6487 cleanup
+
+--- coldgate ---
+106958 up=106958 cpu=154 start=106128 pid=3727 arm coldgate due=406933 end=5706933
+107128 up=107128 cpu=182 start=106128 pid=3727 job_set result=1 minimum=299975
+107225 up=107225 cpu=210 start=106128 pid=3727 listening
+2898534 up=2898534 cpu=137 start=2897760 pid=6489 check idle interactive=false locked=true enough=true
+2898551 up=2898551 cpu=140 start=2897760 pid=6489 eligible idle
+2898628 up=2898628 cpu=149 start=2897760 pid=6489 cleanup
+
+--- idleonly ---
+109766 up=109766 cpu=155 start=109087 pid=3795 arm idleonly due=409623 end=5709623
+110003 up=110003 cpu=185 start=109087 pid=3795 job_set result=1 minimum=299857
+2898630 up=2898630 cpu=154 start=2898091 pid=6508 check idle interactive=false locked=true enough=true
+2898651 up=2898651 cpu=157 start=2898091 pid=6508 eligible idle
+2898674 up=2898674 cpu=161 start=2898091 pid=6508 cleanup
+
+--- standard ---
+112466 up=112466 cpu=179 start=111809 pid=3848 arm standard due=412428 end=5712428
+112515 up=112515 cpu=192 start=111809 pid=3848 alarm_set initial due=412428
+427138 up=427138 cpu=1334 start=111809 pid=3848 check initial interactive=true locked=false enough=true
+427141 up=427141 cpu=1336 start=111809 pid=3848 alarm_set next due=1327139
+1336177 up=1336177 cpu=115 start=1336144 pid=6192 check next interactive=false locked=true enough=true
+1336179 up=1336179 cpu=117 start=1336144 pid=6192 eligible next
+1336182 up=1336182 cpu=122 start=1336144 pid=6192 cleanup
+
+--- hybrid ---
+114987 up=114987 cpu=184 start=114772 pid=3894 arm hybrid due=414977 end=5714977
+114991 up=114991 cpu=187 start=114772 pid=3894 alarm_set initial due=414977
+427116 up=427116 cpu=1335 start=114772 pid=3894 check initial interactive=true locked=false enough=true
+427128 up=427128 cpu=1346 start=114772 pid=3894 listening
+427129 up=427129 cpu=1347 start=114772 pid=3894 job_set result=1 minimum=0
+2898636 up=2898636 cpu=129 start=2898166 pid=6527 check idle interactive=false locked=true enough=true
+2898661 up=2898661 cpu=132 start=2898166 pid=6527 eligible idle
+2898685 up=2898685 cpu=136 start=2898166 pid=6527 cleanup
+
 --- calibrated-late-api35-minutes0 ---
 80.95	start
 505.51	before
