@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [experimental/on-demand-smart-resume]
-    paths: [.github/workflows/android-draft-delivery.yml]
+    paths: [.github/workflows/android-draft-delivery.yml, tool/test_on_demand_emulator.sh, test/temporary_schedule_test.dart]
 
 permissions: {}
 
