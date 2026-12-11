@@ -1,0 +1,39 @@
+name: Short Smart Resume lifecycle comparison
+on:
+  push:
+    branches: [research/smart-resume-lifecycle-cost]
+    paths: [.github/workflows/lifecycle-cost.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  observer:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195afecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Boot a disposable AVD and exercise the split service
+        env:
+          ANDROID_API: ${{ matrix.api }}
+          START_EXPERIMENT: 1
+          SPLIT_LIFECYCLE: 1
+          VERIFY_VIEWPORT: 1
+          PROBE_VARIANTS: exactsplit exactcap contentsplit contentexempt
+        run: bash research/optimal/emulator.sh
+      - name: Retain the device evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lifecycle-cost-api${{ matrix.api }}
+          path: ${{ runner.temp }}/lifetime-evidence

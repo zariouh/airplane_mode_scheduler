@@ -44,7 +44,11 @@ elif [[ "${RESOURCE_EXPERIMENT:-0}" == 1 ]]; then
 elif [[ "${DIAGNOSTIC_EXPERIMENT:-0}" == 1 ]]; then
     python3 -u "$here/diagnostics.py" "$out" "$RUNNER_TEMP/lifetime-apk"
 elif [[ "${START_EXPERIMENT:-0}" == 1 ]]; then
-    python3 -u "$here/start.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+    if [[ "${SPLIT_LIFECYCLE:-0}" == 1 ]]; then
+        python3 -u "$here/../lifecycle-cost/split.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+    else
+        python3 -u "$here/start.py" "$out" "$RUNNER_TEMP/lifetime-apk"
+    fi
 elif [[ "${GATE_EXPERIMENT:-0}" == 1 ]]; then
     python3 -u "$here/gate.py" "$out" "$RUNNER_TEMP/lifetime-apk" "$GATE_CASE"
 elif [[ "${STATE_EXPERIMENT:-0}" == 1 ]]; then

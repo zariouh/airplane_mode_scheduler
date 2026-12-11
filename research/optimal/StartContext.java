@@ -16,7 +16,10 @@ public class StartContext extends Activity {
         String path=getIntent().getStringExtra("path");
         String token=UUID.randomUUID().toString();
         Probe.prefs(c).edit().clear().putString("token",token).putInt("boot",Probe.boot(c)).putLong("due",Probe.now())
-            .putLong("end",Probe.now()+720000).commit();
+            .putLong("end",Probe.now()+720000)
+            .putBoolean("split",getIntent().getBooleanExtra("split",false))
+            .putLong("observerMs",getIntent().getLongExtra("observerMs",360000))
+            .commit();
         AlarmManager a=c.getSystemService(AlarmManager.class);
         boolean exempt=c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
         Probe.log(c,"arm_start source="+path+" exactAccess="+a.canScheduleExactAlarms()+" exempt="+exempt);
@@ -39,8 +42,12 @@ public class StartContext extends Activity {
         if(token==null)return;
         Probe.log(c,"fgs_request source="+source);
         try{
-            c.startForegroundService(new Intent(c,Probe.Watch.class).putExtra("due",Probe.now())
-                .putExtra("end",Probe.now()+660000).putExtra("ticket",Probe.ticket(c,token,"live")));
+            boolean split=Probe.prefs(c).getBoolean("split",false);
+            long observerMs=Probe.prefs(c).getLong("observerMs",360000);
+            c.startForegroundService(new Intent(c,split ? Probe.Split.class : Probe.Watch.class)
+                .putExtra("due",Probe.now())
+                .putExtra("end",Probe.now()+300000+observerMs)
+                .putExtra("ticket",Probe.ticket(c,token,"live")));
             Probe.log(c,"fgs_api_accepted");
         }catch(RuntimeException e){Probe.log(c,"fgs_api_rejected "+e);}
     }
