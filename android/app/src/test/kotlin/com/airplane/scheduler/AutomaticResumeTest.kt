@@ -87,6 +87,33 @@ class AutomaticResumeTest {
         assertEquals(done, done.evaluated(minute(120), ResumeTrigger.IDLE_JOB))
     }
 
+    @Test fun separateObserverCanWinBeforeTheAlarmWithoutSpendingItsBudget() {
+        val observer = request.copy(followUp = SmartFollowUp.ON_DEMAND, observerUntil = minute(90))
+        val lock = observer.earliest + 500
+        assertFalse(observer.acceptsObserverEvent(observer.earliest - 1, observer.earliest))
+        assertFalse(observer.acceptsObserverEvent(lock, lock - 1))
+        assertFalse(observer.acceptsObserverEvent(lock, lock + LIVE_CHECK_VALID_MS + 1))
+        assertFalse(observer.canUseOpportunity(lock))
+        assertTrue(observer.acceptsObserverEvent(lock, lock))
+        val first = observer.evaluated(lock, ResumeTrigger.OPPORTUNITY, separateEvent = lock)
+        assertEquals(observer.alarmAt, first.alarmAt)
+        assertEquals(0, first.evaluations)
+        assertEquals(1, first.liveOpportunities)
+        assertFalse(first.acceptsObserverEvent(lock, lock + 1))
+        assertFalse(first.acceptsObserverEvent(lock + 1, observer.observerUntil!!))
+        val checking = first.evaluated(lock + KEYGUARD_SETTLE_MS, ResumeTrigger.SETTLING, separateEvent = lock)
+        assertEquals(1, checking.settlingChecks)
+        assertEquals(observer.alarmAt, checking.alarmAt)
+        val alarm = checking.evaluated(lock + 2000)
+        assertTrue(alarm.deferredGeneration != null)
+        assertEquals(observer.observerUntil, alarm.observerUntil)
+        assertEquals(1, alarm.liveOpportunities)
+        assertFalse(alarm.standard().canUseOpportunity(lock + 2001, separate = true))
+        val beforeBoot = window.copy(resumeRequest = alarm)
+        val afterBoot = beforeBoot.advance(200, now.plusSeconds(300).toEpochMilli(), alarm.boot + 1)
+        assertNull(afterBoot.resumeRequest)
+    }
+
     @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndPreservesRemainingLiveOpportunities() {
         val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(40))
         val finished = waiting.evaluated(minute(72), ResumeTrigger.IDLE_JOB)

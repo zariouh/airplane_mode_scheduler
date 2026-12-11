@@ -61,6 +61,14 @@
                 android:value="User-enabled interruption listener for the first 90 minutes of a confirmed airplane-mode schedule" />
         </service>
 
+        <service android:name=".SmartResumeObserver"
+            android:exported="false"
+            android:process=":smart_resume"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-selected Smart Resume waits for screen off during a bounded interrupted session" />
+        </service>
+
         <!-- AlarmReceiver: fires when a scheduled alarm triggers -->
         <receiver
             android:name=".AlarmReceiver"

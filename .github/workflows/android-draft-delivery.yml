@@ -1,11 +1,16 @@
-name: Android draft delivery
+name: Experimental Smart Resume draft delivery
 run-name: Build and verify the permanently signed ARM64 draft APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [pre-release/settings-refinement]
-    paths: [.github/workflows/android-draft-delivery.yml]
+    branches: [experimental/on-demand-smart-resume]
+    paths:
+      - .github/workflows/android-draft-delivery.yml
+      - .github/actions/experimental-android-tools/action.yml
+      - tool/test_on_demand_emulator.sh
+      - tool/test_session_emulator.sh
+      - android/app/src/androidTest/kotlin/com/airplane/scheduler/ContentObservationIntegrationTest.kt
 
 permissions: {}
 
@@ -14,22 +19,55 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 0d8943e4d1a65801c05e277d3733a973a818d7d6
+  SOURCE_COMMIT: ${{ github.sha }}
+  ON_DEMAND_QA: regression
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  NOTICE_QA: ''
-  API35_EVIDENCE_RUN: ''
-  API35_EVIDENCE_SOURCE: ''
-  API36_EVIDENCE_RUN: ''
-  VERSION_NAME: '1.13.4'
-  ARM64_VERSION_CODE: '2031'
+  VERSION_NAME: '1.13.5'
+  ARM64_VERSION_CODE: '2032'
   # Public certificate fingerprint verified from the delivered 1.13.3 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
+  android-integration:
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/on-demand-smart-resume'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/experimental-android-tools
+      - name: Exercise Resume and content observation
+        env:
+          DETECTION_EMULATOR_API: ${{ matrix.api }}
+        run: |
+          flutter precache --android
+          flutter pub get --enforce-lockfile
+          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+          sudo apt-get -o Acquire::Retries=3 update
+          bash tool/test_session_emulator.sh
+      - name: Retain Android integration results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: on-demand-android-api${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/on-demand-*.txt
+            ${{ runner.temp }}/hybrid-evidence-*.txt
+            ${{ runner.temp }}/content-evidence-*.txt
+          if-no-files-found: warn
+
   build-and-deliver:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/settings-refinement'
+    needs: android-integration
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/on-demand-smart-resume'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -45,63 +83,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check whether this exact APK has already been delivered
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > "$RUNNER_TEMP/session-release.json"
-          jq -e --arg target "$RELEASE_TARGET_COMMIT" '.draft and .target_commitish == $target' "$RUNNER_TEMP/session-release.json" >/dev/null
-          prefix="Airplane-Mode-Scheduler-$VERSION_NAME-${SOURCE_COMMIT:0:7}-arm64-v8a-"
-          if jq -e --arg commit "$SOURCE_COMMIT" --arg prefix "$prefix" '
-            (.body | contains($commit)) and
-            any(.assets[]; .state == "uploaded" and (.name | startswith($prefix) and endswith(".apk")))
-          ' "$RUNNER_TEMP/session-release.json" >/dev/null; then
-            echo 'EVIDENCE_ONLY=true' >> "$GITHUB_ENV"
-            # Keep all application sources and dependencies at the delivered commit.
-            git restore --source="$GITHUB_SHA" -- android/app/src/androidTest tool/test_session_emulator.sh tool/test_content_emulator.sh tool/test_smart_follow_up_emulator.sh
-          fi
-
       - name: Require permanent signing configuration
-        if: env.NOTICE_QA != 'preview' && env.NOTICE_QA != 'verify' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
           TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: python3 tool/android_delivery.py preflight
 
-      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
-        with:
-          distribution: temurin
-          java-version: '17.0.17+10'
-
-      - name: Install pinned Flutter and Android SDK packages
-        run: |
-          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-          test "$(cat .flutter-version)" = 3.41.9
-          archive="$RUNNER_TEMP/flutter.tar.xz"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.41.9-stable.tar.xz \
-            --output "$archive"
-          echo "cf2631dde02570733921a530f47a96abe896b5e334682d2743c29530ea88bb2e  $archive" | sha256sum --check
-          tar -xJf "$archive" -C "$RUNNER_TEMP"
-          rm -f "$archive"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          sdk="$RUNNER_TEMP/android-sdk"
-          tools="$RUNNER_TEMP/android-command-line-tools.zip"
-          curl --fail --silent --show-error --location --retry 3 \
-            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
-            --output "$tools"
-          echo "5fdcc763663eefb86a5b8879697aa6088b041e70  $tools" | sha1sum --check
-          unzip -q "$tools" -d "$RUNNER_TEMP/android-command-line-tools"
-          rm -f "$tools"
-          mkdir -p "$sdk/cmdline-tools"
-          mv "$RUNNER_TEMP/android-command-line-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
-          manager="$sdk/cmdline-tools/19.0/bin/sdkmanager"
-          yes 2>/dev/null | "$manager" --sdk_root="$sdk" --licenses ||
-            test "${PIPESTATUS[1]}" -eq 0
-          "$manager" --sdk_root="$sdk" --install 'platform-tools' 'platforms;android-36' \
-            'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
-          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/experimental-android-tools
 
       - name: Resolve and test Flutter and database
         run: |
@@ -109,136 +98,18 @@ jobs:
           flutter precache --android
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
-          if [[ -n "${NOTICE_QA:-}" ]]; then
-            flutter test --no-pub --reporter expanded test/appearance_test.dart test/onboarding_test.dart
-          else
-            flutter test --no-pub --reporter expanded
-          fi
+          flutter test --no-pub --reporter expanded
           python3 tool/test_migration.py
           python3 tool/test_android_delivery.py
 
-      - name: Configure the CI Maven Central mirror
-        run: |
-          # Hosted runner egress has hit Central's download rate limit during Android lint.
-          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          mkdir -p "$init_dir"
-          cat > "$init_dir/android-draft-central.gradle" <<'GRADLE'
-          import org.gradle.api.artifacts.repositories.MavenArtifactRepository
-
-          def centralMirror = URI.create('https://maven-central.storage-download.googleapis.com/maven2')
-          def useCentralMirror = { repositories ->
-              repositories.withType(MavenArtifactRepository).all { repository ->
-                  if (repository.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
-                      repository.url = centralMirror
-                  }
-              }
-          }
-          gradle.beforeSettings { settings ->
-              // Flutter's included build defaults to the Plugin Portal, which
-              // redirects Kotlin dependencies to rate-limited Maven Central.
-              if (settings.settingsDir.name == 'gradle' &&
-                  settings.settingsDir.parentFile.name == 'flutter_tools') {
-                  settings.pluginManagement.repositories.maven { url = centralMirror }
-                  settings.pluginManagement.repositories.gradlePluginPortal()
-              }
-              useCentralMirror(settings.pluginManagement.repositories)
-              useCentralMirror(settings.dependencyResolutionManagement.repositories)
-          }
-          gradle.beforeProject { project ->
-              useCentralMirror(project.buildscript.repositories)
-              useCentralMirror(project.repositories)
-          }
-          GRADLE
-
-      - name: Reuse passing API 35 evidence for the identical app
-        if: env.API35_EVIDENCE_RUN != ''
-        id: reused-api35
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git diff --quiet "$API35_EVIDENCE_SOURCE" "$SOURCE_COMMIT" -- . \
-            ':(exclude)android/app/src/androidTest/**' ':(exclude)tool/test_session_emulator.sh' ':(exclude).github/workflows/android-draft-delivery.yml'
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$API35_EVIDENCE_RUN/jobs" |
-            jq -e 'any(.jobs[].steps[]; .name == "Exercise notification appearance and lifecycle on the API 35 emulator" and .conclusion == "success")' >/dev/null
-          output="$RUNNER_TEMP/draft-assets"
-          gh run download "$API35_EVIDENCE_RUN" --name android-notification-shade-api35 --dir "$output"
-          compgen -G "$output/Go-Airplane-notification-$VERSION_NAME-${API35_EVIDENCE_SOURCE:0:7}-*-api35-report.txt"
-
-      - name: Exercise notification appearance and lifecycle on the API 35 emulator
-        if: env.API35_EVIDENCE_RUN == ''
-        id: api35
-        run: |
-          # The build uses the pinned SDK installed above. Free the unused base-image
-          # SDK on this ephemeral runner for the emulator's system and userdata images.
-          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
-          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
-          sudo apt-get -o Acquire::Retries=3 update
-          if ! bash tool/test_session_emulator.sh; then
-            echo '::warning::API 35 emulator run failed. Retrying once with fresh emulator data.'
-            bash tool/test_session_emulator.sh
-          fi
-
-      - name: Stage Android dialog recording for visual review
-        if: env.NOTICE_QA == ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - name: Download both passing Android integration reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: android-dialog-recording
-          path: |
-            ${{ runner.temp }}/draft-assets/${{ env.IME_EVIDENCE }}.mp4
-            ${{ runner.temp }}/draft-assets/${{ env.IME_EVIDENCE }}.png
-            ${{ runner.temp }}/custom-duration-ime.txt
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Stage API 35 notification shade evidence
-        if: ${{ !cancelled() && (steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: android-notification-shade-api35
-          path: ${{ runner.temp }}/draft-assets/Go-Airplane-notification-*-api35*
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Reuse passing API 36 evidence for the exact source
-        if: env.API36_EVIDENCE_RUN != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$API36_EVIDENCE_RUN/jobs" |
-            jq -e 'any(.jobs[].steps[]; .name == "Exercise notification appearance and lifecycle on the API 36 emulator" and .conclusion == "success")' >/dev/null
-          output="$RUNNER_TEMP/draft-assets"
-          gh run download "$API36_EVIDENCE_RUN" --name android-notification-shade-api36 --dir "$output"
-          report="$output/Go-Airplane-notification-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$API36_EVIDENCE_RUN-1-api36-instrumentation.txt"
-          test -s "$report"
-          test "$(grep -cE '^OK \([1-9][0-9]* tests?\)' "$report")" = 3
-
-      - name: Exercise notification appearance and lifecycle on the API 36 emulator
-        if: ${{ !cancelled() && env.API36_EVIDENCE_RUN == '' && (steps.reused-api35.outcome == 'success' || steps.api35.outcome == 'success' || steps.api35.outcome == 'failure') }}
-        id: api36
-        run: |
-          if [[ -n "${API35_EVIDENCE_RUN:-}" ]]; then
-            test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
-            if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
-            sudo apt-get -o Acquire::Retries=3 update
-          fi
-          DETECTION_EMULATOR_API=36 bash tool/test_session_emulator.sh
-          if [[ -z "${NOTICE_QA:-}" ]]; then
-            prefix="Session-observation-$VERSION_NAME-${SOURCE_COMMIT:0:7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            cat "$RUNNER_TEMP/content-evidence-36.txt" "$RUNNER_TEMP/hybrid-evidence-36.txt" \
-                "$RUNNER_TEMP/temporary-36.txt" >> "$RUNNER_TEMP/draft-assets/$prefix.txt"
-          fi
-
-      - name: Stage API 36 notification shade evidence
-        if: ${{ !cancelled() && (steps.api36.outcome == 'success' || steps.api36.outcome == 'failure') }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: android-notification-shade-api36
-          path: ${{ runner.temp }}/draft-assets/Go-Airplane-notification-*-api36*
-          if-no-files-found: warn
-          retention-days: 7
+          pattern: on-demand-android-api*
+          path: ${{ runner.temp }}/on-demand-integration
+          merge-multiple: true
 
       - name: Sign, build and test the ARM64 release variant
-        if: env.NOTICE_QA != 'preview' && env.NOTICE_QA != 'verify' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_KEYSTORE_BASE64: ${{ secrets.TEST_SIGNING_KEYSTORE_BASE64 }}
           TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
@@ -254,7 +125,6 @@ jobs:
           (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
 
       - name: Verify the signed APK
-        if: env.NOTICE_QA != 'preview' && env.NOTICE_QA != 'verify' && env.EVIDENCE_ONLY != 'true'
         env:
           TEST_SIGNING_CERT_SHA256: ${{ vars.TEST_SIGNING_CERT_SHA256 }}
         run: |
@@ -280,7 +150,6 @@ jobs:
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
 
       - name: Attach and verify draft release assets
-        if: env.NOTICE_QA != 'preview' && env.NOTICE_QA != 'verify'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -293,23 +162,13 @@ jobs:
           gh api "$endpoint" > release.json
           validate_draft < release.json
           files=()
-          if [[ -n "${SESSION_EVIDENCE:-}" ]]; then
-            files+=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
-          fi
-          for file in Go-Airplane-notification-*; do
-            if [[ -n "$API36_EVIDENCE_RUN" && "$file" != *.txt ]]; then continue; fi
-            if [[ -f "$file" ]]; then files+=("$file"); fi
+          for api in 35 36; do
+            evidence="Smart-Resume-on-demand-$VERSION_NAME-${SOURCE_COMMIT:0:7}-api$api.txt"
+            cp "$RUNNER_TEMP/on-demand-integration/on-demand-api$api.txt" "$evidence"
+            files+=("$evidence")
           done
-          if [[ -n "${IME_EVIDENCE:-}" ]]; then
-            files+=("$IME_EVIDENCE.png")
-            if [[ -s "$IME_EVIDENCE.mp4" ]]; then
-              files+=("$IME_EVIDENCE.mp4")
-            fi
-          fi
-          if [[ "${EVIDENCE_ONLY:-false}" != true ]]; then
-            python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
-            files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")
-          fi
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
+          files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")
           upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
           for file in "${files[@]}"; do
             type=text/plain
@@ -329,11 +188,6 @@ jobs:
               'any(.assets[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' release.json >/dev/null
             printf '%s: %s bytes, SHA-256 %s\n' "$file" "$size" "$hash"
           done
-
-          if [[ "${EVIDENCE_ONLY:-false}" == true ]]; then
-            jq -r '.html_url' release.json >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
 
           hash=$(cut -d ' ' -f 1 "$DELIVERY_NAME.sha256")
           certificate=$(cat certificate.sha256)

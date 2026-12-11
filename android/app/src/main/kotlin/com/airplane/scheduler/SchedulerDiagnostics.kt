@@ -1,8 +1,10 @@
 package com.airplane.scheduler
 
+import android.app.ActivityManager
 import android.content.SharedPreferences
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import java.time.Instant
 
 /** Bounded, local engine trace. Do not add user content or raw shell output. */
@@ -28,6 +30,19 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
         appendLine("Pause=${state.overrideReason} until ${state.manualUntil}; command=${state.command}")
         appendLine("Broadcast state is an event hint. Android does not identify user intent here.")
         append(prefs.getString(KEY, "").orEmpty().ifBlank { "No trace entries yet." })
+    }
+
+    fun processHistory(): String = buildString {
+        appendLine()
+        appendLine("Scheduler pid=${Process.myPid()} startedElapsed=${Process.getStartElapsedRealtime()}")
+        if (Build.VERSION.SDK_INT >= 30) {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            runCatching { manager?.getHistoricalProcessExitReasons(context.packageName, 0, 6) }
+                .getOrNull().orEmpty().forEach {
+                    appendLine("Process exit pid=${it.pid} process=${it.processName} " +
+                        "at=${Instant.ofEpochMilli(it.timestamp)} reason=${it.reason} status=${it.status}")
+                }
+        }
     }
 
     private companion object {
