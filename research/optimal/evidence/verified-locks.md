@@ -11,6 +11,14 @@ Each included cohort passed an actual awake/unlocked and asleep/swipe-keyguard c
 | 35 | lock after minimum | 133.0 s | idleonly | — | — |
 | 35 | lock after minimum | 133.0 s | standard | — | — |
 | 35 | lock after minimum | 133.0 s | hybrid | 12.351 s | live |
+| 36 | 30 min interactive | 13.5 s | control | — | — |
+| 36 | 30 min interactive | 13.5 s | standard | — | — |
+| 36 | 30 min interactive | 13.5 s | hybrid | — | — |
+| 36 | 30 min interactive | 13.5 s | early | — | — |
+| 36 | 30 min interactive | 13.5 s | exempt | — | — |
+| 36 | 30 min interactive | 13.5 s | retained | 0.990 s | live |
+| 36 | 30 min interactive | 13.5 s | split | 1.077 s | live |
+| 36 | 30 min interactive | 13.5 s | display | 1.883 s | live |
 
 ## Device-side checks
 
@@ -24,6 +32,17 @@ calibrated-late-api35-minutes0
 80.87	launch completed	Awake	false
 505.49	before lock	Awake	false
 518.52	measured lock	Asleep	true
+```
+
+verified-parallel-api36-minutes30
+
+```text
+41.81	awake calibration	Awake	false
+48.83	lock calibration	Asleep	true
+51.27	before arming	Awake	false
+91.73	launch completed	Awake	false
+1896.41	before lock	Awake	false
+1909.06	measured lock	Asleep	true
 ```
 
 The valid reruns are distinct from the excluded original Android 16 intervals in which the emulator was already asleep. The idle-job horizon is intentionally much longer than the prompt-lock horizon. Read the [main report](../REPORT.md) and [raw event excerpts](conditional.txt) for interpretation.

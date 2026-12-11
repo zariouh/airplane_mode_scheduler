@@ -47,6 +47,14 @@ api,study,trial,mode,open_window_at_lock,prelock_wakefulness,decision_before_hos
 36,parallel-wait,30,retained,False,Asleep,True,False,368529,1889060,1902980,,,,,1,1,0,0,1,3089,3089
 36,parallel-wait,30,split,False,Asleep,True,False,371052,1889060,1902980,,,,,1,1,0,0,1,3156,3156
 36,parallel-wait,30,display,False,Asleep,True,False,374463,1889060,1902980,,,,,1,1,0,0,1,3285,3285
+36,verified-parallel-wait,30,control,False,Awake,False,False,355363,1897000,1910530,,,,,0,0,0,0,0,2955,2955
+36,verified-parallel-wait,30,standard,True,Awake,False,False,358772,1897000,1910530,,,,,3,2,0,0,0,3116,3116
+36,verified-parallel-wait,30,hybrid,True,Awake,False,False,362049,1897000,1910530,,,,,1,1,0,0,0,3286,3286
+36,verified-parallel-wait,30,early,True,Awake,False,False,365058,1897000,1910530,,,,,1,1,0,0,0,3402,3402
+36,verified-parallel-wait,30,exempt,True,Awake,False,False,368690,1897000,1910530,,,,,1,1,0,0,0,3522,3522
+36,verified-parallel-wait,30,retained,True,Awake,False,True,371771,1897000,1910530,967,990,990,live,1,1,1,0,1,3676,3676
+36,verified-parallel-wait,30,split,True,Awake,False,True,375943,1897000,1910530,1014,1077,1077,live,1,1,1,0,1,3768,3768
+36,verified-parallel-wait,30,display,True,Awake,False,True,379429,1897000,1910530,878,1883,1883,live,1,1,1,0,1,3949,3949
 35,lifecycle-00,ordinary,early,True,Awake,False,False,62744,78280,90480,,,,,1,1,0,0,0,2757,2757
 35,lifecycle-00,ordinary,retained,True,Awake,False,True,65963,78280,90480,3007,3195,3195,live,1,1,1,0,1,2878,2878
 35,lifecycle-00,ordinary,exempt,True,Awake,False,False,69017,78280,90480,,,,,1,1,0,0,0,3030,3030
