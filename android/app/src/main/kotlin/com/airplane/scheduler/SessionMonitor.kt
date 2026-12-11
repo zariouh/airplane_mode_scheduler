@@ -511,7 +511,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                     val detected = SystemClock.elapsedRealtime()
                     ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())?.let {
                         if (it.followUp == SmartFollowUp.ON_DEMAND) it.copy(observerUntil = detected +
-                            minOf(CONTINUOUS_MS, next.end - now.toEpochMilli() - MINIMUM_REMAINING))
+                            minOf(ON_DEMAND_OBSERVER_LIMIT, next.end - now.toEpochMilli() - MINIMUM_REMAINING))
                         else it
                     }
                 } else null

@@ -51,10 +51,10 @@ on_demand_observer_tests() {
             grep -F 'observer fallback to Android-managed: lease expired' "$trace"
             "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
 import json, sys, xml.etree.ElementTree as ET
-prefs = ET.parse(sys.stdin)
-window = json.loads(prefs.findtext(".//string[@name="observationWindow"]"))
+prefs = {element.attrib["name"]: element.get("value", element.text) for element in ET.parse(sys.stdin).getroot()}
+window = json.loads(prefs["observationWindow"])
 assert window["resumeRequest"]["observerState"] == "lease expired"
-assert prefs.find(".//string[@name="resumeAlarmToken"]") is not None
+assert prefs.get("resumeAlarmToken")
 assert not window.get("autoAttempted", False)
 print("The service expired and the original minimum alarm remained registered.")
 '

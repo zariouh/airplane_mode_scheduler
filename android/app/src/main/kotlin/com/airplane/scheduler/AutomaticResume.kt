@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 internal const val RESUME_MINUTE = 60_000L
 internal const val MINIMUM_REMAINING = 5 * RESUME_MINUTE
+internal const val ON_DEMAND_OBSERVER_LIMIT = 90 * RESUME_MINUTE
 internal const val MAX_LIVE_OPPORTUNITIES = 3
 internal const val KEYGUARD_SETTLE_MS = 1_000L
 internal const val LIVE_CHECK_VALID_MS = 3_000L
