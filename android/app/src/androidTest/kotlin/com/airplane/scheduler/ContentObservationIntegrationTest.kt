@@ -255,7 +255,7 @@ class ContentObservationIntegrationTest {
             val intent = Intent(action).setClassName(context, "com.airplane.scheduler.OnDemandFixtureReceiver")
             val ticket = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
-            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed + delay, ticket)
+            alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed + delay, ticket)
         }
         // Ending instrumentation can stop the app's secondary components too.
         // Establish the observer from a private debug alarm after the runner exits.

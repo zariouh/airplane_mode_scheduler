@@ -58,7 +58,7 @@ on_demand_observer_tests() {
             done
             if observer_running; then return 1; fi
             grep -F 'observer rejected stale or ineligible lock' "$trace"
-            "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+            read_native_preferences | python3 -c '
 import json, sys, xml.etree.ElementTree as ET
 prefs = {element.attrib["name"]: element.get("value", element.text) for element in ET.parse(sys.stdin).getroot()}
 window = json.loads(prefs["observationWindow"])
@@ -75,7 +75,7 @@ print("Stay paused revoked the observer and preserved the originally protected O
             done
             if observer_running; then return 1; fi
             grep -F 'observer fallback to Android-managed: lease expired' "$trace"
-            "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+            read_native_preferences | python3 -c '
 import json, sys, xml.etree.ElementTree as ET
 prefs = {element.attrib["name"]: element.get("value", element.text) for element in ET.parse(sys.stdin).getroot()}
 window = json.loads(prefs["observationWindow"])
@@ -116,7 +116,7 @@ print("The service expired and the original minimum alarm remained registered.")
             test -n "$observer_pid"
             # Earliest is already fixed in storage. Wait for that time, with the
             # actual alarm intentionally due later in this accelerated fixture.
-            until=$("$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+            until=$(read_native_preferences | python3 -c '
 import json, sys, xml.etree.ElementTree as ET
 print(json.loads(ET.parse(sys.stdin).findtext(".//string[@name=\"observationWindow\"]"))["resumeRequest"]["earliest"])
 ')
@@ -138,7 +138,7 @@ print(json.loads(ET.parse(sys.stdin).findtext(".//string[@name=\"observationWind
             grep -F 'decision=handed to scheduler' "$trace" | grep -Eq 'count=0 source=(opportunity|settling)'
             test "$(grep -c 'Auto-resume command' "$trace")" = 1
             if grep -F 'Smart Resume screen-state listener registered=true' "$trace" || observer_running; then return 1; fi
-            "$adb" exec-out run-as "$package" cat shared_prefs/native_scheduler.xml | python3 -c '
+            read_native_preferences | python3 -c '
 import json, sys, xml.etree.ElementTree as ET
 prefs = ET.parse(sys.stdin)
 window = json.loads(prefs.findtext(".//string[@name=\"observationWindow\"]"))
