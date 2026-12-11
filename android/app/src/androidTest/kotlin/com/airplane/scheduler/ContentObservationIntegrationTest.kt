@@ -219,6 +219,39 @@ class ContentObservationIntegrationTest {
         }
     }
 
+    @Test fun seedOnDemandObserver() {
+        fixture("onDemandFixture")
+        assertEquals("on_demand", call("smartResumeFollowUp", mapOf("mode" to "on_demand"))["smartResumeFollowUp"])
+        val plan = seed(ResumePolicy.SMART)
+        val end = requireNotNull(plan.nextOff)
+        assertContentOnly(end.toEpochMilli())
+        assertFalse(SmartResumeObserver.running(context))
+        assertNull(window().optJSONObject("resumeRequest"))
+        if (InstrumentationRegistry.getArguments().getString("acceleratedObserver") != "true") return
+
+        // Keep the actual observer, Android screen events, immutable handoff, scheduler
+        // and restoration alarm. Give the existing minimum alarm a later delivery time.
+        jobs.cancel(SessionContentJob.ID)
+        shell("cmd connectivity airplane-mode disable")
+        val elapsed = SystemClock.elapsedRealtime()
+        val json = window()
+        val request = ResumeRequest(ResumePolicy.SMART, "accelerated-observer-pause", json.getInt("boot"),
+            elapsed, elapsed + 22_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
+            observerUntil = elapsed + 70_000)
+        check(prefs.edit().putString("observationWindow", json.put("pause", request.pause)
+            .put("resumeRequest", request.encode()).toString()).putBoolean("observed", false)
+            .putLong("manualUntil", end.toEpochMilli()).putString("overrideReason", "ANDROID_OFF").commit())
+        val isolated = SessionMonitor(context, prefs) { message ->
+            android.util.Log.i("OnDemandFixture", message)
+        }
+        val paused = SessionState(owned = true, observed = false, manualUntil = end,
+            overrideReason = OverrideReason.ANDROID_OFF)
+        isolated.update(paused, plan, Instant.now(), "accelerated observer fixture", false)
+        assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
+        assertTrue(isolated.configureOnDemand(startNew = true, settling = false, preserveCommandFence = false))
+        await("separate observer started") { SmartResumeObserver.running(context) }
+    }
+
     @Test fun seedForColdDeliveryOrReboot() {
         fixture("managedLifecycleFixture")
         val end = requireNotNull(seed(ResumePolicy.SMART).nextOff).toEpochMilli()

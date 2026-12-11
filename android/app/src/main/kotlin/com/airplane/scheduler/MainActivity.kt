@@ -79,6 +79,15 @@ class MainActivity : FlutterActivity() {
                     "notificationSessionSettings" -> openNotificationChannel(NoticeChannel.SESSION, result)
                     "notificationUpdateSettings" -> openNotificationChannel(NoticeChannel.UPDATES, result)
                     "notificationProblemSettings" -> openNotificationChannel(NoticeChannel.PROBLEMS, result)
+                    "observerBatterySettings" -> {
+                        val settings = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        try {
+                            startActivity(settings)
+                            result.success(null)
+                        } catch (_: RuntimeException) {
+                            open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"), result)
+                        }
+                    }
                     "requestNotifications" -> requestNotifications(result)
                     "requestSetupNotifications" -> requestNotifications(result, onceDuringSetup = true)
                     "syncAppearanceBrightness" -> {

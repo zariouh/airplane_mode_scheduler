@@ -1,10 +1,10 @@
-name: Android draft delivery
+name: Experimental Smart Resume draft delivery
 run-name: Build and verify the permanently signed ARM64 draft APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [pre-release/settings-refinement]
+    branches: [experimental/on-demand-smart-resume]
     paths: [.github/workflows/android-draft-delivery.yml]
 
 permissions: {}
@@ -14,22 +14,22 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Deliver the reviewed app revision even if a later commit only changes CI.
-  SOURCE_COMMIT: 0d8943e4d1a65801c05e277d3733a973a818d7d6
+  SOURCE_COMMIT: ${{ github.sha }}
+  ON_DEMAND_QA: regression
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
   NOTICE_QA: ''
   API35_EVIDENCE_RUN: ''
   API35_EVIDENCE_SOURCE: ''
   API36_EVIDENCE_RUN: ''
-  VERSION_NAME: '1.13.4'
-  ARM64_VERSION_CODE: '2031'
+  VERSION_NAME: '1.13.5'
+  ARM64_VERSION_CODE: '2032'
   # Public certificate fingerprint verified from the delivered 1.13.3 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   build-and-deliver:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/settings-refinement'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/on-demand-smart-resume'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -293,6 +293,11 @@ jobs:
           gh api "$endpoint" > release.json
           validate_draft < release.json
           files=()
+          for api in 35 36; do
+            evidence="Smart-Resume-on-demand-$VERSION_NAME-${SOURCE_COMMIT:0:7}-api$api.txt"
+            cp "$RUNNER_TEMP/on-demand-api$api.txt" "$evidence"
+            files+=("$evidence")
+          done
           if [[ -n "${SESSION_EVIDENCE:-}" ]]; then
             files+=("$SESSION_EVIDENCE.png" "$SESSION_EVIDENCE.txt")
           fi
