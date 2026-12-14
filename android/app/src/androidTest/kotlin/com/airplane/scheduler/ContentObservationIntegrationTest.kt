@@ -98,7 +98,10 @@ class ContentObservationIntegrationTest {
         assertNull(prefs.getString("monitorAlarmId", null))
         if (firstObservation) assertFalse(trace().contains("Observer service entry"))
         await("observer service stopped") {
-            call("diagnosticReport")["report"].toString().contains("observerServiceRunning=false")
+            val report = call("diagnosticReport")["report"].toString()
+            report.contains("standardInterruptionServiceRunning=false") &&
+                report.lineSequence().any { it.startsWith("Separate Smart Resume observer ") &&
+                    it.contains("foregroundAvailable=false") && it.contains("listenerRegistered=false") }
         }
     }
 
