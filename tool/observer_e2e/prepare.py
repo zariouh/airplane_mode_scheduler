@@ -22,6 +22,7 @@ replace('AirplaneModeManager', 'val shellStart = SystemClock.elapsedRealtime()',
             check(android.os.Build.HARDWARE in setOf("ranchu", "goldfish") && !run.expired)
             beforeWrite?.invoke()?.let { return it }
             trace("Research transport fixed connectivity command target=$enable")
+            run.dispatchStarted = true
             write(enable)
             val first = observe()
             Thread.sleep(150)

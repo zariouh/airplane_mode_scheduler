@@ -167,7 +167,7 @@ class AutomaticResumeTest {
         assertEquals("stale request", window.evaluationBlock(request.copy(pause = "previous"), ResumePolicy.SMART, 4, paused, plan, now))
         assertEquals("user suppressed automatic resumption", window.copy(stayPaused = true)
             .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
-        assertEquals("automatic attempt already consumed", window.copy(autoAttempted = true)
+        assertEquals("interruption already attempted", window.copy(automaticAttempts = 1, attemptedPause = "pause")
             .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
     }
 
@@ -195,18 +195,18 @@ class AutomaticResumeTest {
         assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
         val replaced = plan.copy(active = setOf("other"), nextOff = plan.nextOff.plusSeconds(900))
         assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, paused, replaced, now))
-        val resumed = window.copy(interruption = null, resumeRequest = null, autoAttempted = true)
+        val resumed = window.copy(interruption = null, resumeRequest = null, automaticAttempts = 1, attemptedPause = "pause")
         assertEquals(CONTINUOUS_MS, resumed.advance(minute(50), now.toEpochMilli(), 4).cutoff)
         val newerInterruption = resumed.copy(interruption = request.pause, resumeRequest = request)
         assertFalse(newerInterruption.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
     }
 
     @Test fun rebootDropsUncertainElapsedDeadlineAndKeepsAttemptAndSuppression() {
-        val previous = window.copy(autoAttempted = true, stayPaused = true)
+        val previous = window.copy(automaticAttempts = 1, attemptedPause = "pause", stayPaused = true)
         val booted = previous.advance(1000, now.plusSeconds(1).toEpochMilli(), 5)
         assertTrue(booted.periodic)
         assertNull(booted.resumeRequest)
-        assertTrue(booted.autoAttempted)
+        assertTrue(booted.automaticAttempts == 1)
         assertTrue(booted.stayPaused)
         assertEquals(previous.id, booted.id)
         assertFalse(window.canEvaluate(ResumePolicy.SMART, 5, paused, plan, now))

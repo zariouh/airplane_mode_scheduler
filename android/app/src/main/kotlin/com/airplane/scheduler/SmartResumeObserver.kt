@@ -81,8 +81,10 @@ class SmartResumeObserver : Service() {
     private var lease: ObserverLease? = null
     private var registered = false
     private var started = 0L
-    private var event = -1L
-    private var screenOff = false
+    private val listener by lazy { ObserverSignal(this, "listener") }
+    private val history by lazy { ObserverEvents(this) }
+    private val power by lazy { requireNotNull(getSystemService(PowerManager::class.java)) }
+    private var edges = LockEdges()
     private var needsExemption = false
     private var cleanupAt = Long.MAX_VALUE
     private val expiry = Runnable { finishLease("lease expired") }
@@ -90,10 +92,11 @@ class SmartResumeObserver : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             val current = lease ?: return
             val now = SystemClock.elapsedRealtime()
+            val action = intent.action?.substringAfterLast('.')
             when {
-                now >= cleanupAt -> finishLease("lease or handoff expired")
-                !grant.matches(current.ticket, current.until) -> finishLease("lease revoked")
-                needsExemption && !observerBatteryAccess -> finishLease("battery access changed")
+                now >= cleanupAt -> finishLease("$action: lease or handoff expired")
+                !grant.matches(current.ticket, current.until) -> finishLease("$action: lease revoked")
+                needsExemption && !observerBatteryAccess -> finishLease("$action: battery access changed")
                 intent.action == HANDOFF -> {
                     if (ObserverLease.read(context, intent) == current) {
                         // Keep the screen fence alive briefly while the serialized native
@@ -101,25 +104,30 @@ class SmartResumeObserver : Service() {
                         shortenLease(now + SchedulerEngine.COMMAND_LIMIT_SECONDS * 1000)
                     }
                 }
-                intent.action == Intent.ACTION_SCREEN_ON -> {
-                    screenOff = false
-                    if (event >= 0 && !edge.record(current.ticket, -1)) finishLease("screen fence unavailable")
-                    event = -1
-                }
-                intent.action == Intent.ACTION_SCREEN_OFF && !screenOff -> {
-                    screenOff = true
-                    if (now < current.earliest) return
-                    if (!edge.record(current.ticket, now)) {
-                        finishLease("screen fence unavailable")
+                else -> {
+                    val interactive = power.isInteractive
+                    val previous = edges.event
+                    val decision = edges.receive(intent.action == Intent.ACTION_SCREEN_OFF, interactive, now, current.earliest)
+                    val detail = "$action received=$now interactive=$interactive edge=$previous->${edges.event} $decision"
+                    if (previous != edges.event && !edge.record(current.ticket, edges.event)) {
+                        finishLease("$detail screen fence unavailable")
                         return
                     }
-                    event = now
-                    val signal = current.intent(context, LOCK, now).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                    if (decision != LockEdges.Decision.LOCK) {
+                        history.record(detail)
+                        return
+                    }
+                    var stage = "creation"
                     try {
-                        PendingIntent.getBroadcast(context, 0, signal,
-                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT).send()
+                        val signal = current.intent(context, LOCK, now).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                        val delivery = PendingIntent.getBroadcast(context, 0, signal,
+                            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+                        stage = "handoff"
+                        history.record("$detail ticket created, sending")
+                        delivery.send()
+                        history.record("Ticket sent event=$now (delivery unconfirmed)")
                     } catch (failure: Exception) {
-                        finishLease("lock delivery failed (${failure.javaClass.simpleName})")
+                        finishLease("$detail ticket $stage failed (${failure.javaClass.simpleName})")
                     }
                 }
             }
@@ -132,12 +140,13 @@ class SmartResumeObserver : Service() {
         unregister()
         lease = requested
         started = SystemClock.elapsedRealtime()
-        event = -1
-        screenOff = getSystemService(PowerManager::class.java)?.isInteractive == false
+        edges = LockEdges()
+        history.begin(requested, started, power.isInteractive)
         needsExemption = intent?.getBooleanExtra("batteryExempt", false) == true
         cleanupAt = Long.MAX_VALUE
         try {
             startForeground(NOTICE, notification())
+            history.record("Foreground promotion successful")
             val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
             if (requested == null || started >= requested.until || requested.ticket.boot != boot ||
                 !grant.matches(requested.ticket, requested.until)) {
@@ -148,17 +157,22 @@ class SmartResumeObserver : Service() {
                 finishLease("screen fence unavailable")
                 return START_NOT_STICKY
             }
-            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
             ContextCompat.registerReceiver(this, screens, filter,
                 ContextCompat.RECEIVER_NOT_EXPORTED)
             registered = true
             val handoff = IntentFilter(HANDOFF).apply { addDataScheme("resume-observer") }
             ContextCompat.registerReceiver(this, screens, handoff,
                 ContextCompat.RECEIVER_NOT_EXPORTED)
+            check(listener.record(requested.ticket, Process.myPid().toLong()))
+            history.record("Listener registered")
             shortenLease(requested.until)
             report(READY, "listener registered")
         } catch (failure: RuntimeException) {
-            finishLease("foreground promotion failed (${failure.javaClass.simpleName})")
+            finishLease("observer startup failed (${failure.javaClass.simpleName})")
         }
         return START_NOT_STICKY
     }
@@ -197,13 +211,16 @@ class SmartResumeObserver : Service() {
     private fun unregister() {
         handler.removeCallbacks(expiry)
         if (registered) {
+            listener.clear()
             unregisterReceiver(screens)
+            history.record("Listener removed lifetimeMs=${SystemClock.elapsedRealtime() - started}")
             registered = false
         }
         lease?.let { edge.record(it.ticket, -1) }
     }
 
     private fun finishLease(reason: String) {
+        history.record("Stopping reason=$reason")
         unregister()
         report(STOPPED, reason)
         stopSelf()
@@ -224,9 +241,14 @@ class SmartResumeObserver : Service() {
         private const val NOTICE = 34
 
         @Suppress("DEPRECATION")
-        fun running(context: Context): Boolean = runCatching {
+        fun foregroundPid(context: Context): Int? = runCatching {
             context.getSystemService(ActivityManager::class.java)?.getRunningServices(Int.MAX_VALUE)
-                ?.any { it.service.className == SmartResumeObserver::class.java.name } == true
-        }.getOrDefault(false)
+                ?.firstOrNull { it.service.className == SmartResumeObserver::class.java.name && it.foreground && it.pid > 0 }?.pid
+        }.getOrNull()
+
+        fun running(context: Context) = foregroundPid(context) != null
+
+        fun registered(context: Context, ticket: LiveResumeTicket, pid: Int? = foregroundPid(context)) =
+            pid != null && ObserverSignal(context, "listener").matches(ticket, pid.toLong())
     }
 }

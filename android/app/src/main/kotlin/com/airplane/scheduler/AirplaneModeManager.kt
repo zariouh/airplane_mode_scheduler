@@ -22,6 +22,7 @@ internal class AirplaneModeManager(private val context: Context) {
         @Volatile var shell: Shell? = null
         @Volatile var expired = false
         @Volatile var finished = false
+        @Volatile var dispatchStarted = false
     }
     private var active: CommandRun? = null
     private var controlRunning = false
@@ -35,6 +36,10 @@ internal class AirplaneModeManager(private val context: Context) {
     fun busy() = active != null || controlRunning
     fun awaiting(id: String) = active?.id == id
     fun checkingRoot() = controlRunning
+
+    fun definitelyUnwritten(id: String) = active?.let {
+        it.id == id && it.finished && !it.dispatchStarted
+    } == true
 
     fun consume(id: String): Boolean {
         if (!awaiting(id)) return false
@@ -256,6 +261,8 @@ internal class AirplaneModeManager(private val context: Context) {
                 }
             }
         }
+        // After this point even an exception may mean that Android received the write.
+        run.dispatchStarted = true
         val result = shell.newJob().add(
             "/system/bin/timeout -k 2 8 $command; scheduler_rc=\$?; " +
                 "printf '$EXIT_MARKER%s\\n' \"\$scheduler_rc\"; (exit \"\$scheduler_rc\")",

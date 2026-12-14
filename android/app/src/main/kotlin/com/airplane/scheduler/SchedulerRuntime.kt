@@ -796,6 +796,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "keyguard=${rest.keyguard} doze=${rest.doze} remainingMs=${plan.nextOff?.toEpochMilli()?.minus(checkAt.toEpochMilli())}")
             when {
                 reason == "deferred job interrupted" -> diagnostics.add("Auto-resume decision=$reason submitted=false")
+                live?.separate == true && reason == null && rest.interactive == true -> {
+                    diagnostics.add("Smart Resume stale observer edge: interactive, no opportunity spent")
+                }
                 reason == "screen-off opportunity expired or changed" -> {
                     diagnostics.add("Auto-resume decision=$reason submitted=false")
                     if (live != null) monitor.finishLiveOpportunity(live.ticket)
@@ -842,7 +845,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                             val blocked = when {
                                 deferred?.stopped == true -> "deferred job interrupted"
                                 live != null && !sameScreenCycle(live) -> "screen-off cycle changed"
-                                separateEvent != null && !SmartResumeObserver.running(context) -> "observer stopped"
+                                live?.separate == true && !SmartResumeObserver.registered(context, live.ticket) -> "observer stopped"
                                 separateEvent != null && auto.observerUntil?.let { SystemClock.elapsedRealtime() >= it } != false ->
                                     "observer lease expired"
                                 automaticFence.get() != epoch -> "request or schedule changed"
@@ -965,7 +968,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 current.command?.waiting == true),
             "commandPhase" to current.command?.phase?.name?.lowercase(),
             "autoResumePending" to (current.command?.purpose == CommandPurpose.SCHEDULE_START &&
-                current.pendingOn && mode.awaiting(current.command.id) && monitor.window?.autoAttempted == true &&
+                current.pendingOn && mode.awaiting(current.command.id) && monitor.window?.automaticCommand == current.command.id &&
                 monitor.window?.interruption != null),
             "commandTarget" to current.command?.target,
             "notifications" to notices.preferences.selected(NoticeChannel.UPDATES),
@@ -1062,14 +1065,17 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 }
             }
             val guard = beforeWrite.takeIf { command.target && command.purpose == CommandPurpose.SCHEDULE_START }
+            if (guard != null) monitor.reserveAutomatic(id)
             val operation = mode.submit(command, { diagnostics.add("Command id=$id $it") }, guard) { result ->
                 enqueue("root completion") {
                     main.removeCallbacks(soft)
                     main.removeCallbacks(hard)
+                    val unwritten = guard != null && mode.definitelyUnwritten(id)
                     if (!mode.consume(id)) {
                         diagnostics.add("Rejected root completion id=$id; executor slot changed")
                         return@enqueue emptyMap()
                     }
+                    if (unwritten) monitor.releaseUnwritten(id)
                     val now = Instant.now()
                     val plan = runCatching { temporaryPlan(db.schedules(), now).plan() }
                         .getOrElse { SchedulePlan(emptySet(), emptyList(), null, null) }
@@ -1083,6 +1089,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("root completion")
                 }
             }
+            if (guard != null && !operation.pending) monitor.releaseUnwritten(id)
             if (guard != null) diagnostics.add("Auto-resume command id=$id submitted=${operation.pending}")
             if (operation.pending) {
                 main.postDelayed(soft, 4000)

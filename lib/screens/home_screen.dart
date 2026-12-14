@@ -517,7 +517,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (resumesWindow && automatic == null) ...[
         const SizedBox(height: Space.xs),
         Text(
-          'Resuming now turns airplane mode back on.',
+          snapshot.autoResumeLimitReached
+              ? 'Auto-resume limit reached. You can still resume manually.'
+              : 'Resuming now turns airplane mode back on.',
           style: AppTypography.body.copyWith(color: muted),
         ),
       ],

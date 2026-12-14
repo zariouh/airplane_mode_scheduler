@@ -2,6 +2,11 @@ package com.airplane.scheduler
 
 import java.time.Instant
 
+internal const val MAX_AUTOMATIC_ATTEMPTS = 3
+
+internal fun migratedAttempts(count: Int?, legacy: Boolean): Int =
+    (count ?: if (legacy) 1 else 0).takeIf { it in 0..MAX_AUTOMATIC_ATTEMPTS } ?: MAX_AUTOMATIC_ATTEMPTS
+
 internal const val CONTINUOUS_MS = 90 * 60_000L
 internal const val PERIOD_MS = 2 * 60 * 60_000L
 
@@ -30,12 +35,29 @@ internal data class ObservationWindow(
     val sampledPeriodically: Boolean = false,
     val resumed: Boolean = false,
     val resumeRequest: ResumeRequest? = null,
-    val autoAttempted: Boolean = false,
+    val automaticAttempts: Int = 0,
     val stayPaused: Boolean = false,
     val eligible: Boolean = true,
     val contentArmed: Boolean = false,
     val contentFailure: String? = null,
+    val attemptedPause: String? = null,
+    val automaticCommand: String? = null,
 ) {
+    val remainingAttempts get() = MAX_AUTOMATIC_ATTEMPTS - automaticAttempts
+    val attemptAvailable get() = remainingAttempts > 0 && (interruption == null || attemptedPause != interruption)
+
+    // Persist before handing off to the executor. Loss of the process or an
+    // unconfirmed result must conservatively leave this slot spent.
+    fun reserveCommand(id: String): ObservationWindow {
+        check(interruption != null && attemptAvailable && !stayPaused && eligible)
+        return copy(automaticAttempts = automaticAttempts + 1, attemptedPause = interruption,
+            automaticCommand = id, resumeRequest = null)
+    }
+
+    fun releaseUnwritten(id: String): ObservationWindow =
+        if (automaticCommand != id || automaticAttempts <= 0) this else
+            copy(automaticAttempts = automaticAttempts - 1, automaticCommand = null, attemptedPause = null)
+
     fun advance(elapsed: Long, wall: Long, currentBoot: Int): ObservationWindow {
         if (boot != currentBoot || currentBoot < 0 && !periodic) {
             // Wall time can change across reboot. Never mint another continuous budget.
@@ -85,7 +107,8 @@ internal fun ObservationWindow.evaluationBlock(request: ResumeRequest?, policy: 
         bootCount < 0 || request.boot != bootCount -> "stale request"
     request.policy != policy -> "Resume policy changed"
     stayPaused -> "user suppressed automatic resumption"
-    autoAttempted -> "automatic attempt already consumed"
+    remainingAttempts == 0 -> "session automatic attempt limit reached"
+    !attemptAvailable -> "interruption already attempted"
     now.toEpochMilli() >= end || plan.nextOff?.isAfter(now) != true || plan.active.isEmpty() -> "session expired"
     !hasResumeTime(plan.nextOff, now) -> "insufficient remaining session time"
     !eligible || !continues(plan, now) || !state.interrupted() || state.manualUntil != plan.nextOff -> "session or pause changed"

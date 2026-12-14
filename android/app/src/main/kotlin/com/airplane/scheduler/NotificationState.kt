@@ -3,7 +3,7 @@ package com.airplane.scheduler
 import java.time.Instant
 
 internal enum class SessionNoticeKind {
-    ACTIVE, RESUMING, PAUSED, TIMED_EARLY, TIMED_WAITING, SMART_EARLY, SMART_WAITING, STAY_PAUSED, MANUAL_RESUME,
+    ACTIVE, RESUMING, PAUSED, TIMED_EARLY, TIMED_WAITING, SMART_EARLY, SMART_WAITING, STAY_PAUSED, LIMIT_REACHED, MANUAL_RESUME,
 }
 
 internal data class SessionNotice(
@@ -41,13 +41,14 @@ internal fun sessionNotice(
     if (!state.interrupted() || command != null) return null
     val request = w.resumeRequest?.takeIf {
         it.policy == policy && it.pause == pause && it.boot == w.boot && !w.stayPaused &&
-            !w.autoAttempted && access && hasResumeTime(end, now)
+            w.attemptAvailable && access && hasResumeTime(end, now)
     }
     val earliest = request?.earliest?.takeIf { it > elapsed }?.let { now.plusMillis(it - elapsed) }
     val kind = when {
         w.stayPaused -> SessionNoticeKind.STAY_PAUSED
         request?.policy == ResumePolicy.SMART -> if (earliest != null) SessionNoticeKind.SMART_EARLY else SessionNoticeKind.SMART_WAITING
         request?.policy == ResumePolicy.TIMED -> if (earliest != null) SessionNoticeKind.TIMED_EARLY else SessionNoticeKind.TIMED_WAITING
+        policy != ResumePolicy.MANUAL && w.remainingAttempts == 0 -> SessionNoticeKind.LIMIT_REACHED
         policy != ResumePolicy.MANUAL || !access -> SessionNoticeKind.MANUAL_RESUME
         else -> SessionNoticeKind.PAUSED
     }

@@ -280,7 +280,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
             title: 'How automatic resume works',
             children: [
               _SettingNote(
-                'Go Airplane makes at most one automatic resume attempt per session. '
+                'Go Airplane can attempt to resume once per interruption, up to three times per session. '
                 'At least five minutes must remain, and the ending time stays the same.\n\n'
                 'Android may check later or may skip resuming if the conditions aren’t met. '
                 'You can resume manually at any time. Stay paused turns off automatic resume for that session.',

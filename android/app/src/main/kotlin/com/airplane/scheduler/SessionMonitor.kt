@@ -37,7 +37,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private var liveEvaluations = 0
     private var settlingEvaluations = 0
     private var idleEvaluations = 0
-    private var automaticAttempts = 0
+    private var processAttempts = 0
     private var deferredRegistrations = 0
     private var hadDeferredJob = prefs.getBoolean("smartResumeHadJob", false)
     private var activeDeferred: DeferredResumeTicket? = null
@@ -121,7 +121,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val available = if (ticket == null) request.canUseOpportunity(elapsed, separate)
             else request.liveTicket(w.id) == ticket && request.canCheckLive(elapsed, separate)
         return request.takeIf { available && request.boot == boot && request.pause == w.interruption &&
-            request.policy == policy() && w.eligible && !w.stayPaused && !w.autoAttempted &&
+            request.policy == policy() && w.eligible && !w.stayPaused && w.attemptAvailable &&
             w.end - System.currentTimeMillis() >= MINIMUM_REMAINING }
     }
 
@@ -132,7 +132,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val window = window ?: return null
         val request = liveRequest(lease.ticket, separate = true) ?: return null
         return request.takeIf {
-            !usesStandard() && SmartResumeObserver.running(context) &&
+            !usesStandard() && SmartResumeObserver.registered(context, lease.ticket) &&
                 it.acceptsObserverEvent(event, SystemClock.elapsedRealtime()) &&
                 it.observerState in setOf("requested", "active") && this.lease(window, it) == lease &&
                 observerGrant.matches(lease.ticket, lease.until)
@@ -150,7 +150,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val canObserve = w != null && lease != null && request != null && request.managed &&
             request.followUp == SmartFollowUp.ON_DEMAND && request.pause == w.interruption &&
             request.boot == boot && request.policy == policy() && followUp() == SmartFollowUp.ON_DEMAND &&
-            w.eligible && !w.stayPaused && !w.autoAttempted && now < lease.until &&
+            w.eligible && !w.stayPaused && w.attemptAvailable && now < lease.until &&
             w.end - System.currentTimeMillis() >= MINIMUM_REMAINING && prefs.getBoolean("rootAllowed", false) &&
             (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) &&
             (request.liveOpportunities < MAX_LIVE_OPPORTUNITIES || settling) && !usesStandard()
@@ -186,9 +186,19 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             }
         }
         if (request.observerState !in setOf("requested", "active")) return false
-        if (SmartResumeObserver.running(context) || observerStart?.let { now - it < 5_000 } == true) return true
-        stopOnDemand("service unavailable")
-        observerStatus(request, "service unavailable")
+        val pid = SmartResumeObserver.foregroundPid(context)
+        val reason = when {
+            !observerGrant.matches(lease.ticket, lease.until) -> "grant unavailable"
+            SmartResumeObserver.registered(context, lease.ticket, pid) -> {
+                if (request.observerState == "requested") observerStatus(request, "active")
+                return true
+            }
+            request.observerState == "requested" && observerStart?.let { now - it < 5_000 } == true -> return true
+            pid == null -> "foreground service unavailable"
+            else -> "listener registration missing"
+        }
+        stopOnDemand(reason)
+        observerStatus(request, reason)
         return false
     }
 
@@ -345,7 +355,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             ResumeTrigger.IDLE_JOB -> idleEvaluations++
             else -> Unit
         }
-        if (launched) automaticAttempts++
         val elapsed = SystemClock.elapsedRealtime()
         val evaluated = request.evaluated(elapsed, trigger, separateEvent)
         val next = if (launched || finished || request.policy == ResumePolicy.TIMED) null else
@@ -361,8 +370,24 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "liveRemaining=${if (next == null) 0 else MAX_LIVE_OPPORTUNITIES - next.liveOpportunities}" else ""
         log("Auto-resume evaluated session=${w.id} policy=${request.policy.wire} count=${evaluated.evaluations} " +
             "source=${trigger.name.lowercase()} decision=$reason commandAuthorized=$launched next=${next?.alarmAt} off=${Instant.ofEpochMilli(w.end)}$live")
-        save(w.copy(resumeRequest = next, autoAttempted = w.autoAttempted || launched))
+        save(w.copy(resumeRequest = next))
         scheduleResume()
+    }
+
+    fun reserveAutomatic(command: String) {
+        val next = requireNotNull(window).reserveCommand(command)
+        save(next)
+        processAttempts++
+        log("Automatic ON reserved command=$command pause=${next.interruption} attempts=${next.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS")
+    }
+
+    fun releaseUnwritten(command: String) {
+        val current = window ?: return
+        val next = current.releaseUnwritten(command)
+        if (next == current) return
+        save(next)
+        processAttempts--
+        log("Automatic ON reservation released before dispatch command=$command remaining=${next.remainingAttempts}")
     }
 
     fun resumeSnapshot(): Map<String, Any?> = mapOf(
@@ -380,6 +405,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         } == true),
         "pauseSession" to window?.takeIf { it.interruption != null }?.id,
         "pauseToken" to window?.interruption,
+        "autoResumeLimitReached" to (window?.let { it.remainingAttempts == 0 && !it.stayPaused &&
+            it.interruption != null && policy() != ResumePolicy.MANUAL } == true),
         "autoResumePolicy" to window?.resumeRequest?.policy?.wire,
         "autoResumeWait" to resumeWait(),
         "autoResumeAt" to resumeTime(),
@@ -418,7 +445,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             .put("next", w.nextCheck).put("end", w.end).put("members", JSONArray(w.members.toList()))
             .put("pause", w.interruption).put("dismissed", w.dismissed).put("detected", w.detectedAt)
             .put("sampled", w.sampledPeriodically).put("resumed", w.resumed)
-            .put("resumeRequest", w.resumeRequest?.encode()).put("autoAttempted", w.autoAttempted)
+            .put("resumeRequest", w.resumeRequest?.encode()).put("autoAttempted", w.automaticAttempts > 0)
+            .put("automaticAttempts", w.automaticAttempts).put("attemptedPause", w.attemptedPause)
+            .put("automaticCommand", w.automaticCommand)
             .put("stayPaused", w.stayPaused).put("eligible", w.eligible)
             .put("contentArmed", w.contentArmed).put("contentFailure", w.contentFailure) }
         check((edit ?: prefs.edit()).putString(KEY, json?.toString()).commit())
@@ -432,8 +461,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             (0 until ids.length()).map { ids.getString(it) }.toSet(), j.optString("pause").ifEmpty { null },
             j.optBoolean("dismissed"), j.optLong("detected"), j.optBoolean("sampled"), j.optBoolean("resumed"),
             j.optJSONObject("resumeRequest")?.let { runCatching { ResumeRequest.read(it) }.getOrNull() },
-            j.optBoolean("autoAttempted"), j.optBoolean("stayPaused"), j.optBoolean("eligible", true),
-            j.optBoolean("contentArmed"), j.optString("contentFailure").ifEmpty { null })
+            migratedAttempts(if (j.has("automaticAttempts")) j.optInt("automaticAttempts", -1) else null,
+                j.optBoolean("autoAttempted")), j.optBoolean("stayPaused"), j.optBoolean("eligible", true),
+            j.optBoolean("contentArmed"), j.optString("contentFailure").ifEmpty { null },
+            j.optString("attemptedPause").ifEmpty { null }, j.optString("automaticCommand").ifEmpty { null })
     }
 
     fun confirmed(id: String, plan: SchedulePlan, now: Instant) {
@@ -506,8 +537,16 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 state.command?.purpose != CommandPurpose.RESTORE &&
                 !state.pendingOn && (state.command == null || state.command.phase == CommandPhase.SETTLING)) {
                 val token = UUID.randomUUID().toString()
-                val request = if (source != "interruption preferences" && !next.stayPaused && !next.autoAttempted && hasResumeTime(plan.nextOff,
-                        now.plusSeconds(delay().toLong() * 60))) {
+                val blocked = when {
+                    next.stayPaused -> "Stay paused"
+                    policy() == ResumePolicy.MANUAL -> "manual policy"
+                    next.remainingAttempts <= 0 -> "session automatic attempt limit reached"
+                    source == "interruption preferences" -> "preferences changed"
+                    boot < 0 -> "unknown boot"
+                    !hasResumeTime(plan.nextOff, now.plusSeconds(delay().toLong() * 60)) -> "insufficient time after wait"
+                    else -> null
+                }
+                val request = if (blocked == null) {
                     val detected = SystemClock.elapsedRealtime()
                     ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())?.let {
                         if (it.followUp == SmartFollowUp.ON_DEMAND) it.copy(observerUntil = detected +
@@ -518,7 +557,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
                     sampledPeriodically = !usesStandard() || next.periodic, dismissed = false, resumed = false, resumeRequest = request)
                 if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff}")
-                log("Interruption detected at=$now source=$source periodic=${next.periodic}")
+                else log("Auto-resume not created reason=$blocked pause=$token remaining=${next.remainingAttempts}")
+                log("Interruption detected at=$now source=$source periodic=${next.periodic} pause=$token")
             } else if (!state.interrupted() && !state.pendingOn && state.command?.phase != CommandPhase.SETTLING &&
                 state.overrideReason != OverrideReason.RECOVERY) {
                 val resumed = next.resumed || next.interruption != null && setting == true
@@ -652,16 +692,28 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             w.contentArmed && registration !in setOf("unavailable", "none") -> "android-managed"
             else -> "inactive"
         }
+        val request = w?.resumeRequest
+        val pid = SmartResumeObserver.foregroundPid(context)
+        val ticket = request?.liveTicket(w.id)
+        val registered = ticket != null && SmartResumeObserver.registered(context, ticket, pid)
+        val grant = ticket != null && request.observerUntil?.let { observerGrant.matches(ticket, it) } == true
+        val now = SystemClock.elapsedRealtime()
+        val lifetime = prefs.getLong("resumeObserverEntered", -1).takeIf { it in 0..now }?.let { now - it }
         return "Detection selected=${detectionMode().wire} effective=$mechanism contentRegistration=$registration " +
-            "fallback=${w?.contentFailure} observerServiceRunning=$serviceRunning\n" +
+            "fallback=${w?.contentFailure} standardInterruptionServiceRunning=$serviceRunning\n" +
+            "Separate Smart Resume observer saved=${request?.observerState} requested=$observerOwned " +
+            "foregroundAvailable=${pid != null} pid=$pid listenerRegistered=$registered grant=$grant " +
+            "batteryAccess=${context.observerBatteryAccess} lease=$ticket untilElapsed=${request?.observerUntil} " +
+            "elapsed=$now lifetimeMs=$lifetime lastEvaluatedEvent=${request?.lastObserverEvent}\n" +
             "Observation session=${w?.id} confirmedWall=${w?.confirmedAt} cutoffElapsed=${w?.cutoff} " +
             "periodic=${w?.periodic} nextCheckElapsed=${w?.nextCheck} detectedWall=${w?.detectedAt} " +
             "processSamples=$samples\n" +
-            "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempted=${w?.autoAttempted} " +
+            "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +
+            "remainingAttempts=${w?.remainingAttempts} interruption=${w?.interruption} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
             "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms " +
             "processLiveEvaluations=$liveEvaluations processSettlingChecks=$settlingEvaluations " +
-            "processIdleEvaluations=$idleEvaluations processAutomaticAttempts=$automaticAttempts\n" +
+            "processIdleEvaluations=$idleEvaluations processAutomaticAttempts=$processAttempts\n" +
             "Smart Resume follow-up selected=${followUp().wire} effective=${effectiveFollowUp()} " +
             "generation=${w?.resumeRequest?.deferredGeneration} pendingReason=${pendingDeferredReason()} " +
             "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations " +

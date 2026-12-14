@@ -15,7 +15,15 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
         val previous = prefs.getString(KEY, "").orEmpty()
         val report = (previous.lineSequence().filter(String::isNotBlank).toList() + line)
             .takeLast(160).joinToString("\n")
-        prefs.edit().putString(KEY, report).apply()
+        val edit = prefs.edit().putString(KEY, report)
+        // Keep decisions and outcomes independent of verbose transport sampling.
+        if (listOf("Smart Resume observer", "Auto-resume evaluated", "Auto-resume not created",
+                "Automatic ON ", "Consumed completion", "Interruption detected", "Auto-resume cancelled",
+                "Auto-resume suppressed").any(message::startsWith)) {
+            val history = prefs.getString(LIFECYCLE, "").orEmpty().lineSequence().filter(String::isNotBlank)
+            edit.putString(LIFECYCLE, (history.toList() + line).takeLast(64).joinToString("\n"))
+        }
+        edit.apply()
     }
 
     fun report(state: SessionState, observed: Boolean?): String = buildString {
@@ -34,6 +42,9 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
 
     fun processHistory(): String = buildString {
         appendLine()
+        appendLine("Resume lifecycle (UTC)")
+        appendLine(prefs.getString(LIFECYCLE, "").orEmpty())
+        append(ObserverEvents(context).report())
         appendLine("Scheduler pid=${Process.myPid()} startedElapsed=${Process.getStartElapsedRealtime()}")
         if (Build.VERSION.SDK_INT >= 30) {
             val manager = context.getSystemService(ActivityManager::class.java)
@@ -46,6 +57,7 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
     }
 
     private companion object {
+        const val LIFECYCLE = "boundedResumeLifecycle"
         const val KEY = "boundedDiagnosticTrace"
     }
 }

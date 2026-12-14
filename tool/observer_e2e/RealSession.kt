@@ -79,29 +79,76 @@ class RealSession {
             check(!SmartResumeObserver.running(ctx))
             waitFor("ordinary content observation registered", 10) { window().optBoolean("contentArmed") }
             check(p.getLong("alarm.restore.at",0)==deadline)
-            shell("cmd connectivity airplane-mode disable")
-            waitFor("interruption detected",40) { window().optJSONObject("resumeRequest") != null && read()==0 }
-            val req = window().getJSONObject("resumeRequest")
-            check(req.getLong("earliest") - req.getLong("detected") == 12_000L)
-            waitFor("separate observer entered foreground", 12) { SmartResumeObserver.running(ctx) && trace().contains("listener registered") }
-            SystemClock.sleep((req.getLong("earliest") - SystemClock.elapsedRealtime()).coerceAtLeast(0) + 700)
-            check(read()==0 && p.getLong("alarm.restore.at",0)==deadline && PhoneRest.read(ctx).interactive==true)
-            android.util.Log.i("REAL_SESSION","lock elapsed=${SystemClock.elapsedRealtime()} deadline=$deadline")
-            shell("input keyevent KEYCODE_SLEEP")
-            waitFor("automatic ON confirmed",15) { read()==1 && window().optBoolean("autoAttempted") && p.getBoolean("owned",false) }
-            check(p.getLong("alarm.restore.at",0)==deadline)
-            waitFor("separate service stopped and content observation rearmed", 12) {
-                !SmartResumeObserver.running(ctx) && window().optBoolean("contentArmed")
+            val session = window().getString("id")
+            val tokens = mutableSetOf<String>()
+            for (attempt in 1..3) {
+                shell("cmd connectivity airplane-mode disable")
+                waitFor("interruption $attempt detected",40) { window().optJSONObject("resumeRequest") != null && read()==0 }
+                val req = window().getJSONObject("resumeRequest")
+                check(tokens.add(req.getString("pause")))
+                check(req.getLong("earliest") - req.getLong("detected") == 12_000L)
+                waitFor("observer $attempt active", 12) {
+                    SmartResumeObserver.running(ctx) && window().optJSONObject("resumeRequest")?.optString("observerState") == "active"
+                }
+                if (attempt == 1) {
+                    shell("input keyevent KEYCODE_SLEEP")
+                    waitFor("early lock observed",5) { "EARLY" in ObserverEvents(ctx).report() }
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    shell("wm dismiss-keyguard")
+                }
+                SystemClock.sleep((req.getLong("earliest") - SystemClock.elapsedRealtime()).coerceAtLeast(0) + 700)
+                check(read()==0 && p.getLong("alarm.restore.at",0)==deadline && PhoneRest.read(ctx).interactive==true)
+                check(window().getInt("automaticAttempts")==attempt-1)
+                if (attempt >= 2) {
+                    // Deliver the real alarm ticket if Android hasn't fired it yet.
+                    if (window().getJSONObject("resumeRequest").getInt("evaluations")==0) {
+                        val uri = android.net.Uri.Builder().scheme("scheduler-session").authority(ctx.packageName)
+                            .appendPath(session).appendPath(req.getString("pause")+":"+req.getLong("earliest")).build()
+                        android.app.PendingIntent.getBroadcast(ctx, 0, android.content.Intent(ctx, SessionActionReceiver::class.java)
+                            .setAction(SessionMonitor.AUTO_RESUME).setData(uri),
+                            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_NO_CREATE)?.send()
+                    }
+                    waitFor("interactive check $attempt retained idle job",8) {
+                        window().getJSONObject("resumeRequest").optBoolean("jobRegistered")
+                    }
+                    check(window().getJSONObject("resumeRequest").getInt("liveOpportunities")==0)
+                }
+                if (attempt == 3) {
+                    ctx.stopService(android.content.Intent(ctx, SmartResumeObserver::class.java))
+                    waitFor("observer loss", 5) { !SmartResumeObserver.running(ctx) }
+                    check(call("snapshot")["smartResumeFollowUpEffective"]=="android_managed")
+                }
+                android.util.Log.i("REAL_SESSION","lock $attempt elapsed=${SystemClock.elapsedRealtime()} deadline=$deadline")
+                shell("input keyevent KEYCODE_SLEEP")
+                waitFor("automatic ON $attempt confirmed",15) {
+                    read()==1 && window().optInt("automaticAttempts")==attempt && p.getBoolean("owned",false)
+                }
+                check(p.getLong("alarm.restore.at",0)==deadline)
+                waitFor("observer stopped and content observation rearmed", 12) {
+                    !SmartResumeObserver.running(ctx) && window().optBoolean("contentArmed")
+                }
+                check(session == window().getString("id"))
+                check(SessionMonitor(ctx,p) {}.window?.automaticAttempts == attempt)
+                shell("input keyevent KEYCODE_WAKEUP")
+                shell("wm dismiss-keyguard")
+                shell("input swipe 500 1750 500 350 280")
             }
-            check("observer lock accepted" in trace())
+            shell("cmd connectivity airplane-mode disable")
+            waitFor("fourth interruption manual only",40) { window().has("pause") && read()==0 }
+            check(!window().has("resumeRequest") && !SmartResumeObserver.running(ctx))
+            check(call("snapshot")["autoResumeLimitReached"] == true)
+            val report = call("diagnosticReport")["report"].toString()
+            check("observer lock accepted" in report && "Listener removed" in report && "Ticket sent" in report)
+            check("session automatic attempt limit reached" in report)
+            call("resumeAutomation")
+            waitFor("manual ON and detection restored",15) { read()==1 && window().optBoolean("contentArmed") }
+            check(window().getInt("automaticAttempts")==3 && p.getLong("alarm.restore.at",0)==deadline)
             // Advance the disposable device clock to just before the original
             // appointment. AlarmManager delivers the real registered OFF.
             shell("su 0 cmd alarm set-time ${deadline - 5_000}")
             check(deadline - System.currentTimeMillis() in 0..6_000)
             check(read()==1)
             waitFor("protected OFF confirmed and ownership released",45) { read()==0 && !p.getBoolean("owned",true) }
-            check("source=opportunity" in trace() || "source=settling" in trace())
-            check("Auto-resume command".toRegex().findAll(trace()).count()==1)
         } finally {
             android.util.Log.i("REAL_SESSION","final setting=${read()} restore=${p.getLong("alarm.restore.at",0)}")
             LabTransport.write = null
