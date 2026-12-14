@@ -130,7 +130,7 @@ print(json.loads(ET.parse(sys.stdin).findtext(".//string[@name=\"observationWind
             "$adb" shell input keyevent KEYCODE_SLEEP
             for _ in {1..65}; do
                 read_content_trace > "$trace"
-                if grep -Fq 'Auto-resume command' "$trace" &&
+                if grep -Fq 'reservation released before dispatch' "$trace" &&
                     ! observer_running; then break; fi
                 sleep 0.2
             done
@@ -142,14 +142,19 @@ print(json.loads(ET.parse(sys.stdin).findtext(".//string[@name=\"observationWind
 import json, sys, xml.etree.ElementTree as ET
 prefs = ET.parse(sys.stdin)
 window = json.loads(prefs.findtext(".//string[@name=\"observationWindow\"]"))
-assert window["autoAttempted"]
+assert window["automaticAttempts"] == 1, window
+trace = prefs.findtext(".//string[@name=\"boundedDiagnosticTrace\"]")
+assert "attempts=2/3" in trace and "reservation released before dispatch" in trace
 assert prefs.find(".//long[@name=\"alarm.restore.at\"]").get("value") == str(window["end"])
 assert prefs.find(".//string[@name=\"resumeAlarmToken\"]") is None
-print("Automatic attempt consumed once; original OFF is independently registered.")
+print("One legacy attempt retained and unwritten second reservation released; original OFF is independently registered.")
 '
         fi
         printf '\n--- %s ---\n' "$enabled" >> "$output"
         read_content_trace >> "$output"
+        if [[ "$enabled" != denied ]]; then
+            "$adb" exec-out run-as "$package" cat no_backup/observer-events >> "$output"
+        fi
         "$adb" shell input keyevent KEYCODE_WAKEUP
         "$adb" shell wm dismiss-keyguard
     done

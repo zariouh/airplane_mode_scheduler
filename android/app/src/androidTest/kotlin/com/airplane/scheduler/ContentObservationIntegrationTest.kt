@@ -238,6 +238,12 @@ class ContentObservationIntegrationTest {
         val elapsed = SystemClock.elapsedRealtime()
         val json = window()
         val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
+        // Simulate a 1.13.5 upgrade after a successful first interruption. A new
+        // process must retain one charge and still be able to use the next slot.
+        if (!expires && InstrumentationRegistry.getArguments().getString("observerCancel") != "true") {
+            json.remove("automaticAttempts")
+            json.put("autoAttempted", true)
+        }
         val request = ResumeRequest(ResumePolicy.SMART, "accelerated-observer-pause", json.getInt("boot"),
             elapsed, elapsed + if (expires) 2_000 else 28_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
             observerUntil = elapsed + if (expires) 20_000 else 70_000)

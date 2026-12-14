@@ -784,6 +784,27 @@ void main() {
     expect(find.textContaining('root revoked'), findsOneWidget);
   });
 
+  testWidgets('exhausted automatic limit keeps manual resume available', (
+    tester,
+  ) async {
+    final until = DateTime.now().add(const Duration(hours: 1));
+    final service = FakeService({
+      ...readyWindow,
+      'manualUntil': until.millisecondsSinceEpoch,
+      'nextOff': until.millisecondsSinceEpoch,
+      'overrideReason': 'android_off',
+      'restorationOwned': true,
+      'autoResumeLimitReached': true,
+    });
+    await openApp(tester, service);
+    expect(find.textContaining('Auto-resume limit reached'), findsOneWidget);
+    expect(find.text('Stay paused'), findsNothing);
+    await reveal(tester, find.text('Resume now'));
+    await tester.tap(find.text('Resume now'));
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('resumeAutomation'));
+  });
+
   testWidgets('pause explains resuming can turn on and exposes resume', (
     tester,
   ) async {

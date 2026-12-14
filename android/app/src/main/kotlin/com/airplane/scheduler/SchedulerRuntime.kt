@@ -179,7 +179,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val opportunity = ScreenOffOpportunity(lease.ticket, elapsed, elapsed, separate = true)
         val request = monitor.separateRequest(lease, elapsed)
         if (request == null || !currentOpportunity(opportunity, SystemClock.elapsedRealtime())) {
-            diagnostics.add("Smart Resume observer rejected stale or ineligible lock elapsed=$elapsed")
+            diagnostics.add("Smart Resume observer rejected stale or ineligible lock elapsed=$elapsed " +
+                "ageMs=${SystemClock.elapsedRealtime() - elapsed} sameEdge=${sameScreenCycle(opportunity)}")
             configureObserver()
             return
         }
@@ -275,7 +276,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             control(method, result)
             return
         }
-        enqueue(method, result, safetyRecovery = method !in setOf("interruptionDetection", "smartResumeFollowUp", "temporaryPreview")) {
+        enqueue(method, result, safetyRecovery = method !in setOf("interruptionDetection", "smartResumeFollowUp", "temporaryPreview", "diagnosticReport")) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
                 "saveSchedule" -> edit {
@@ -558,6 +559,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     }
                 }
             } catch (error: Exception) {
+                if (intent.action == SmartResumeObserver.LOCK) {
+                    diagnostics.add("Smart Resume observer ticket failed receiver=$receiverId type=${error.javaClass.simpleName}")
+                }
                 Log.e(TAG, "Scheduler broadcast failed", error)
                 if (intent.component?.className != SessionActionReceiver::class.java.name &&
                     liveCycle == null) recoverFromStorageError()
@@ -813,7 +817,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         currentOpportunity(live, SystemClock.elapsedRealtime() + KEYGUARD_SETTLE_MS)
                     monitor.evaluated(auto, launched = false, reason = suitability, trigger = trigger,
                         settlingPending = settle || pendingResumeSettling != null, separateEvent = separateEvent)
-                    if (settle && live != null && monitor.liveRequest(live.ticket, live.separate) != null) scheduleResumeSettling(live)
+                    if (settle && monitor.liveRequest(live.ticket, live.separate) != null) scheduleResumeSettling(live)
                 }
                 sample == true -> {
                     monitor.evaluated(auto, launched = false, reason = "already ON", trigger = trigger, finished = true)

@@ -103,7 +103,8 @@ class AutomaticResumeIntegrationTest {
             assertTrue("Automatic entry must leave swipe keyguard engaged", keyguard.isKeyguardLocked)
             assertTrue(trace(), waitFor { trace().contains("requested=true") && trace().contains("Consumed completion") })
             assertTrue(trace(), trace().contains("outcome=UNSUPPORTED"))
-            assertTrue(JSONObject(requireNotNull(prefs.getString("observationWindow", null))).optBoolean("autoAttempted"))
+            assertTrue(trace().contains("reservation released before dispatch"))
+            assertEquals(0, JSONObject(requireNotNull(prefs.getString("observationWindow", null))).getInt("automaticAttempts"))
             assertFalse(prefs.contains("resumeAlarmToken"))
             assertEquals(off.toEpochMilli(), prefs.getLong("alarm.restore.at", 0))
             val report = call("diagnosticReport")["report"] as String
