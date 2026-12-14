@@ -95,6 +95,7 @@ class RealSession {
                     waitFor("early lock observed",5) { "EARLY" in ObserverEvents(ctx).report() }
                     shell("input keyevent KEYCODE_WAKEUP")
                     shell("wm dismiss-keyguard")
+                    waitFor("wake omitted from edge reducer", 5) { "Fixture omitted SCREEN_ON" in ObserverEvents(ctx).report() }
                 }
                 SystemClock.sleep((req.getLong("earliest") - SystemClock.elapsedRealtime()).coerceAtLeast(0) + 700)
                 check(read()==0 && p.getLong("alarm.restore.at",0)==deadline && PhoneRest.read(ctx).interactive==true)
@@ -113,6 +114,15 @@ class RealSession {
                     }
                     check(window().getJSONObject("resumeRequest").getInt("liveOpportunities")==0)
                 }
+                if (attempt == 2) {
+                    // Model delayed keyguard on one sample. The actual command
+                    // must still pass the unmodified fresh phone-state guard.
+                    val delayed = java.util.concurrent.atomic.AtomicBoolean(true)
+                    runtime.readPhoneRest = {
+                        val rest = PhoneRest.read(ctx)
+                        if (rest.interactive == false && delayed.getAndSet(false)) rest.copy(keyguard = false) else rest
+                    }
+                }
                 if (attempt == 3) {
                     ctx.stopService(android.content.Intent(ctx, SmartResumeObserver::class.java))
                     waitFor("observer loss", 5) { !SmartResumeObserver.running(ctx) }
@@ -126,6 +136,10 @@ class RealSession {
                 check(p.getLong("alarm.restore.at",0)==deadline)
                 waitFor("observer stopped and content observation rearmed", 12) {
                     !SmartResumeObserver.running(ctx) && window().optBoolean("contentArmed")
+                }
+                if (attempt == 2) {
+                    check("source=settling decision=handed to scheduler" in trace())
+                    android.util.Log.i("REAL_SESSION", "conditional settling confirmed after interactive first alarm")
                 }
                 check(session == window().getString("id"))
                 check(SessionMonitor(ctx,p) {}.window?.automaticAttempts == attempt)

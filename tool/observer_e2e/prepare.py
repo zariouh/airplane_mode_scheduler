@@ -31,4 +31,12 @@ replace('AirplaneModeManager', 'val shellStart = SystemClock.elapsedRealtime()',
                 else Operation(Outcome.PARTIAL, "Lab readback did not settle", second)
         }
         val shellStart = SystemClock.elapsedRealtime()''')
+# Fault injection in this disposable debug checkout only. Drop both wake hints
+# between an early lock and the eligible lock. Do not alter actual phone reads,
+# the eligibility rule, the edge reducer or the pre-write guard.
+replace('SmartResumeObserver', 'val interactive = power.isInteractive', '''if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) {
+                        history.record("Fixture omitted $action")
+                        return
+                    }
+                    val interactive = power.isInteractive''')
 shutil.copy(Path(__file__).with_name('RealSession.kt'), Path('android/app/src/androidTest/kotlin/com/airplane/scheduler/RealSession.kt'))
