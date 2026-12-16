@@ -17,9 +17,7 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
             .takeLast(160).joinToString("\n")
         val edit = prefs.edit().putString(KEY, report)
         // Keep decisions and outcomes independent of verbose transport sampling.
-        if (listOf("Smart Resume observer", "Auto-resume evaluated", "Auto-resume not created",
-                "Automatic ON ", "Consumed completion", "Interruption detected", "Auto-resume cancelled",
-                "Auto-resume suppressed").any(message::startsWith)) {
+        if (LIFECYCLE_EVENTS.any(message::startsWith)) {
             val history = prefs.getString(LIFECYCLE, "").orEmpty().lineSequence().filter(String::isNotBlank)
             edit.putString(LIFECYCLE, (history.toList() + line).takeLast(64).joinToString("\n"))
         }
@@ -57,6 +55,13 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
     }
 
     private companion object {
+        val LIFECYCLE_EVENTS = listOf(
+            "Smart Resume observer", "Smart Resume deferred job fallback", "Smart Resume settling",
+            "Standard detection fallback", "Auto-resume requested", "Auto-resume evaluated",
+            "Auto-resume not created", "Auto-resume command", "Auto-resume decision",
+            "Automatic ON ", "Consumed completion", "Ownership released", "Interruption detected",
+            "Auto-resume cancelled", "Auto-resume suppressed",
+        )
         const val LIFECYCLE = "boundedResumeLifecycle"
         const val KEY = "boundedDiagnosticTrace"
     }

@@ -575,7 +575,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 } else null
                 next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
                     sampledPeriodically = !usesStandard() || next.periodic, dismissed = false, resumed = false, resumeRequest = request)
-                if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff}")
+                if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff} " +
+                    "detectedElapsed=${request.detectedElapsed} detection=${detectionMode().wire} standardActive=${usesStandard()} " +
+                    "selected=${followUp().wire} requested=${request.followUp.wire} remaining=${next.remainingAttempts}")
                 else log("Auto-resume not created reason=$blocked pause=$token remaining=${next.remainingAttempts}")
                 log("Interruption detected at=$now source=$source periodic=${next.periodic} pause=$token")
             } else if (!state.interrupted() && !state.pendingOn && state.command?.phase != CommandPhase.SETTLING &&
@@ -734,11 +736,13 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "processSamples=$samples\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +
             "remainingAttempts=${w?.remainingAttempts} interruption=${w?.interruption} " +
+            "detectedElapsed=${request?.detectedElapsed} earliestElapsed=${request?.earliest} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
             "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms " +
             "processLiveEvaluations=$liveEvaluations processSettlingChecks=$settlingEvaluations " +
             "processIdleEvaluations=$idleEvaluations processAutomaticAttempts=$processAttempts\n" +
             "Smart Resume follow-up selected=${followUp().wire} effective=$effective " +
+            "observerCompatible=${canSelect(SmartFollowUp.ON_DEMAND)} observerStatus=${request?.observerState} " +
             "generation=${w?.resumeRequest?.deferredGeneration} pendingReason=${pendingDeferredReason()} " +
             "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations " +
             "liveOpportunities=${w?.resumeRequest?.liveOpportunities}/$MAX_LIVE_OPPORTUNITIES " +
