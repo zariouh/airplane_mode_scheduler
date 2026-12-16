@@ -21,7 +21,7 @@ void main() {
   final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
   final version =
       Platform.environment['VISUAL_QA_VERSION'] ??
-      (baseline ? '1.13.3' : '1.13.7');
+      (baseline ? '1.13.3' : '1.14.0');
   for (final palette in baseline ? [Palette.violet] : Palette.values) {
     for (final brightness in Brightness.values) {
       for (final width in [
@@ -91,7 +91,10 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          Future<void> mount({bool problem = false}) async {
+          Future<void> mount({
+            bool problem = false,
+            Map<String, Object?> values = const {},
+          }) async {
             await tester.pumpWidget(
               RepaintBoundary(
                 key: key,
@@ -123,6 +126,7 @@ void main() {
                         'smartResumeFollowUp': 'android_managed',
                         'detectionFallback': true,
                         'interruptionDetection': 'android_managed',
+                        ...values,
                       }, version),
                     ),
                   ],
@@ -133,6 +137,94 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(find.text('Settings').last);
             await tester.pumpAndSettle();
+          }
+
+          if (Platform.environment['AUTOMATION_QA'] == '1') {
+            Future<void> automation(
+              String scenario,
+              Map<String, Object?> values, {
+              bool advanced = true,
+              String? dialog,
+            }) async {
+              await mount(
+                values: {
+                  'detectionFallback': false,
+                  'smartResumeFollowUp': 'on_demand',
+                  ...values,
+                },
+              );
+              await open('Automatic resume');
+              if (advanced) {
+                await open('Advanced options');
+                await show(narrow ? 'Checking again' : 'Detecting changes');
+              }
+              if (dialog != null) await open(dialog);
+              await capture(scenario);
+              if (dialog != null && narrow) {
+                final dialogScroll = find
+                    .descendant(
+                      of: find.byType(SimpleDialog),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first;
+                final position = tester
+                    .state<ScrollableState>(dialogScroll)
+                    .position;
+                position.jumpTo(position.maxScrollExtent);
+                await tester.pumpAndSettle();
+                await capture('$scenario-end');
+              }
+              if (dialog != null) {
+                expect(find.byType(SimpleDialog), findsOneWidget);
+                Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+                await tester.pumpAndSettle();
+              }
+              await tester.pageBack();
+              await tester.pumpAndSettle();
+            }
+
+            await automation('smart', {}, advanced: false);
+            await automation('advanced', {});
+            await automation('saved', {'interruptionDetection': 'standard'});
+            await automation('fallback', {
+              'observerFallback': true,
+              'observerBatteryAccess': true,
+              'autoResumePolicy': 'smart',
+              'smartResumeFollowUpEffective': 'android_managed',
+            });
+            if (palette == Palette.violet && (width == 390 || narrow)) {
+              await automation('manual', {
+                'interruptionPolicy': 'manual',
+              }, advanced: false);
+              await automation('timed', {
+                'interruptionPolicy': 'timed',
+              }, advanced: false);
+              await automation('limit', {
+                'autoResumeLimitReached': true,
+              }, advanced: false);
+              await automation('pending', {
+                'autoResumePolicy': 'smart',
+                'smartResumeFollowUpEffective': 'on_demand',
+              }, advanced: false);
+              await automation(
+                'delay',
+                {},
+                advanced: false,
+                dialog: 'Wait at least',
+              );
+              await automation('detection', {}, dialog: 'Detecting changes');
+              await automation('follow', {}, dialog: 'Checking again');
+              await automation('restricted', {
+                'interruptionDetection': 'standard',
+              }, dialog: 'Checking again');
+              await automation('session', {'detectionFallback': true});
+              await automation('job', {
+                'autoResumePolicy': 'smart',
+                'smartResumeFollowUpEffective': 'standard',
+                'smartResumeFollowUpFallback': true,
+              });
+            }
+            return;
           }
 
           await mount();

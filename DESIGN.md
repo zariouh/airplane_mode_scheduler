@@ -98,7 +98,9 @@ A palette preference applies on the next genuine notification update. Changing a
 
 ### Experimental on-demand Smart Resume
 
-**Checking again** offers **On-demand observer · Experimental** beside Standard and Android-managed. It is opt-in and applies to new Smart Resume interruptions. Android-managed **Detecting changes** continues to use the existing setting-content job while airplane mode is on. With Standard detection, Go Airplane uses the existing Android-managed follow-up for this option so the Standard foreground observer keeps its original lifecycle.
+**Checking again** offers **On-demand observer · Experimental** only with effective Android-managed detection. A saved observer choice stays saved when Standard detection is selected or temporarily in use. The summary names the current checks and the saved choice separately. The picker explains how to enable the observer and hides irrelevant battery actions. The scheduler also rejects incompatible changes before updating preferences or command fences. A return to Android-managed detection never restarts an existing pause’s observer. Show when a new choice will apply and preserve the pending minimum and fallback.
+
+Standard and Android-managed follow-up remain selectable. The observer is opt-in and applies to new Smart Resume interruptions. Android-managed **Detecting changes** continues to use the existing setting-content job while airplane mode is on. With Standard detection, Go Airplane uses the existing Android-managed follow-up for this option so the Standard foreground observer keeps its original lifecycle.
 
 A confirmed eligible interruption persists its original minimum delay and unconditional Resume alarm. The separate observer registers a screen listener as Android admits the service. The system may require background battery access to admit it from a cold content job. Settings links to Android's battery settings and never changes the device setting. Android-managed follow-up remains available when admission fails or the service becomes unavailable. The existing idle job stays independent of either live listener.
 

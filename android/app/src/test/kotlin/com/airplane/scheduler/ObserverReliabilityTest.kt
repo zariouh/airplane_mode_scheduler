@@ -125,4 +125,44 @@ class ObserverReliabilityTest {
         assertFalse(notice(exhausted).stayPaused)
         assertEquals(SessionNoticeKind.STAY_PAUSED, notice(exhausted.copy(stayPaused = true)).kind)
     }
+
+    @Test fun retiringObserverDropsItsGrantWithoutRenewingOrCancellingThePause() {
+        val before = ResumeRequest.create(ResumePolicy.SMART, "pause", 4, 0, 5, SmartFollowUp.ON_DEMAND)!!
+            .copy(observerUntil = ON_DEMAND_OBSERVER_LIMIT, observerState = "active")
+        for (active in listOf(before, before.evaluated(before.earliest).copy(deferredRegistered = true))) {
+            val managed = active.withoutObserver()
+            assertEquals(managed, managed.withoutObserver())
+            assertEquals(active.pause, managed.pause)
+            assertEquals(active.earliest, managed.earliest)
+            assertEquals(active.alarmAt, managed.alarmAt)
+            assertEquals(active.deferredGeneration, managed.deferredGeneration)
+            assertEquals(active.deferredRegistered, managed.deferredRegistered)
+            for (next in listOf(managed, active.standard(), active.standard("job missing"))) {
+                assertNull(next.observerUntil)
+                assertNull(next.observerState)
+                assertFalse(next.acceptsObserverEvent(before.earliest, before.earliest))
+            }
+        }
+    }
+
+    @Test fun leaseBoundaryDoesNotChangeAlarmsIdleCoverageOrTheDetectionAnchor() {
+        val detected = 30 * RESUME_MINUTE
+        for (minutes in ResumePolicy.delays) {
+            val req = ResumeRequest.create(ResumePolicy.SMART, "pause", 4, detected, minutes, SmartFollowUp.ON_DEMAND)!!
+                .copy(observerUntil = detected + ON_DEMAND_OBSERVER_LIMIT)
+            val waiting = req.evaluated(req.earliest)
+            for (delta in listOf(5, 15, 30, 60, 90, 120).map { it * RESUME_MINUTE } +
+                listOf(ON_DEMAND_OBSERVER_LIMIT - 1, ON_DEMAND_OBSERVER_LIMIT + 1)) {
+                val at = detected + delta
+                val due = at >= req.earliest
+                assertEquals(due, req.due(at, false))
+                assertEquals(due && delta < ON_DEMAND_OBSERVER_LIMIT, req.acceptsObserverEvent(at, at))
+                assertEquals(due, waiting.canUseOpportunity(at))
+                assertNotNull(waiting.deferredGeneration)
+                assertEquals(req.earliest, req.alarmAt)
+                assertEquals(CONTINUOUS_MS, session.advance(at, now.plusMillis(at).toEpochMilli(), 4).cutoff)
+            }
+            assertFalse(req.acceptsObserverEvent(req.earliest, req.earliest + LIVE_CHECK_VALID_MS + 1))
+        }
+    }
 }

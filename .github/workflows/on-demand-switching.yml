@@ -1,7 +1,7 @@
 name: On-demand Smart Resume setting and original OFF verification
 on:
   push:
-    branches: [experimental/on-demand-smart-resume]
+    branches: [pre-release/automation-consolidation]
     paths: [.github/workflows/on-demand-switching.yml]
   workflow_dispatch:
 
@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   baseline:
-    if: github.ref == 'refs/heads/experimental/on-demand-smart-resume'
+    if: github.ref == 'refs/heads/pre-release/automation-consolidation'
     strategy:
       fail-fast: false
       matrix:
-        api: [35]
+        api: [35, 36]
     name: Scheduler journey API ${{ matrix.api }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

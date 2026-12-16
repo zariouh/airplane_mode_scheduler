@@ -374,7 +374,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             startedAt = port.now() ?: now, phase = phase,
         ))
         port.save(after)
-        port.trace("Consumed completion id=${command.id} outcome=${result.outcome} after=${result.observed} ${result.evidence.orEmpty()}")
+        port.trace("Consumed completion id=${command.id} outcome=${result.outcome} after=${result.observed} purpose=${command.purpose} target=${command.target} ${result.evidence.orEmpty()}")
         port.record(command.target, result)
         return after
     }

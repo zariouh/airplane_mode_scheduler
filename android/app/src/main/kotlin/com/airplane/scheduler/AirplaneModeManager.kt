@@ -129,7 +129,7 @@ internal class AirplaneModeManager(private val context: Context) {
                     toggle(command.target, run, trace, beforeWrite)
                 } finally {
                     if (wake?.isHeld == true) wake.release()
-                    if (wake != null) trace("bounded automatic command wake lock finished")
+                    if (wake != null) trace("bounded automatic command wake lock finished elapsedSinceStartMs=${SystemClock.elapsedRealtime() - started}")
                 }
             }
             val elapsed = SystemClock.elapsedRealtime() - submitted

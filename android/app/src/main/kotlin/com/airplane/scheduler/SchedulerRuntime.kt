@@ -319,7 +319,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("detection preference")
                 }
                 "smartResumeFollowUp" -> {
-                    val next = SmartFollowUp.read(args["mode"] as? String)
+                    val next = SmartFollowUp.entries.firstOrNull { it.wire == args["mode"] }
+                    if (next == null || !monitor.canSelect(next)) {
+                        diagnostics.add("Smart Resume follow-up selection ignored: unknown or incompatible selection")
+                        return@enqueue reconcile("follow-up preference", observationOnly = true)
+                    }
                     if (monitor.policy() == ResumePolicy.SMART && next != monitor.followUp()) automaticFence.incrementAndGet()
                     monitor.changeFollowUp(next)
                     reconcile("follow-up preference", observationOnly = true)
@@ -800,7 +804,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "keyguard=${rest.keyguard} doze=${rest.doze} remainingMs=${plan.nextOff?.toEpochMilli()?.minus(checkAt.toEpochMilli())}")
             when {
                 reason == "deferred job interrupted" -> diagnostics.add("Auto-resume decision=$reason submitted=false")
-                live?.separate == true && reason == null && rest.interactive == true -> {
+                live != null && reason == null && rest.interactive == true -> {
                     diagnostics.add("Smart Resume stale observer edge: interactive, no opportunity spent")
                 }
                 reason == "screen-off opportunity expired or changed" -> {
@@ -848,7 +852,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                             val observed = mode.observe()
                             val blocked = when {
                                 deferred?.stopped == true -> "deferred job interrupted"
-                                live != null && !sameScreenCycle(live) -> "screen-off cycle changed"
+                                live != null && !currentOpportunity(live, SystemClock.elapsedRealtime()) ->
+                                    "screen-off opportunity expired or changed"
                                 live?.separate == true && !SmartResumeObserver.registered(context, live.ticket) -> "observer stopped"
                                 separateEvent != null && auto.observerUntil?.let { SystemClock.elapsedRealtime() >= it } != false ->
                                     "observer lease expired"

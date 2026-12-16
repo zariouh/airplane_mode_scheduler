@@ -61,6 +61,10 @@ verify_content_delivery() {
 
 content_tests() {
     local observer=com.airplane.scheduler.ContentObservationIntegrationTest
+    if [[ "${AUTOMATION_LAB:-}" == 1 ]]; then
+        source tool/test_automation_lifecycle.sh
+        automation_lifecycle
+    fi
     "$adb" shell settings put system screen_off_timeout 600000
     prepare_content_fixture
     run_tests "content-$api.txt" -e managedFixture true \
@@ -68,6 +72,10 @@ content_tests() {
     prepare_content_fixture
     run_tests "content-rejection-$api.txt" -e managedFixture true \
         -e class "$observer#registrationAndRearmRejectionLatchStandardWithoutResettingItsBudget"
+
+    prepare_content_fixture
+    run_tests "content-compatibility-$api.txt" -e managedFixture true \
+        -e class "$observer#savedObserverUpgradeAndCapabilityLossKeepRestorationSeparate"
 
     # The app must have no process before this genuine ConnectivityService change.
     prepare_content_fixture
@@ -82,7 +90,7 @@ content_tests() {
     verify_content_delivery "content-process-death-$api.txt"
 
     if [[ "${1:-}" == without-reboot ]]; then
-        cat "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+        cat "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
             "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
             > "$RUNNER_TEMP/content-evidence-$api.txt"
         return
@@ -120,7 +128,7 @@ content_tests() {
     "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting
     "$adb" shell cmd connectivity airplane-mode disable
     verify_content_delivery "content-after-reboot-$api.txt"
-    cat "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+    cat "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
         "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
         "$RUNNER_TEMP/content-reboot-$api.txt" "$RUNNER_TEMP/content-after-reboot-$api.txt" \
         > "$RUNNER_TEMP/content-evidence-$api.txt"

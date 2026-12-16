@@ -252,6 +252,70 @@ void main() {
     },
   );
 
+  for (final fallback in [false, true]) {
+    testWidgets(
+      'saved observer unavailable during Standard detection, fallback=$fallback',
+      (tester) async {
+        final service = FakeService({
+          ...snapshotData,
+          'interruptionPolicy': 'smart',
+          'interruptionDetection': fallback ? 'android_managed' : 'standard',
+          'detectionFallback': fallback,
+          'smartResumeFollowUp': 'on_demand',
+          'smartResumeFollowUpEffective': 'android_managed',
+          'autoResumePolicy': 'smart',
+        });
+        await openAutomaticResume(tester, service);
+        Future<void> open(String title) async {
+          await reveal(tester, find.text(title));
+          await tester.tap(find.text(title));
+          await tester.pumpAndSettle();
+        }
+
+        await open('Advanced options');
+        expect(
+          find.textContaining('On-demand observer saved.'),
+          findsOneWidget,
+        );
+        expect(find.text('Open Android battery settings'), findsNothing);
+        await open('Checking again');
+        expect(find.text('On-demand observer · Experimental'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.textContaining(
+              fallback ? 'unavailable while' : 'under Detecting changes',
+            ),
+          ),
+          findsOneWidget,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        if (!fallback) {
+          await open('Detecting changes');
+          await tester.tap(
+            find.descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.text('Android-managed · Experimental'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.textContaining('Using Android-managed now.'),
+            findsOneWidget,
+          );
+          await open('Checking again');
+          expect(
+            find.text('On-demand observer · Experimental'),
+            findsOneWidget,
+          );
+        }
+        expect(service.requests, isNot(contains('smartResumeFollowUp')));
+        expect(service.requests, isNot(contains('interruptionPreferences')));
+      },
+    );
+  }
+
   testWidgets('on-demand follow-up shows optional Android battery access', (
     tester,
   ) async {

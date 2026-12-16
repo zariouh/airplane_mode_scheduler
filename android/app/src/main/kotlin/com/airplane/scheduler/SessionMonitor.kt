@@ -57,8 +57,11 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun changeDetectionMode(next: DetectionMode) {
         if (next == detectionMode()) return
-        check(prefs.edit().putString("interruptionDetection", next.wire).commit())
-        if (next == DetectionMode.ANDROID_MANAGED) window?.let { save(it.copy(contentFailure = null)) }
+        val updated = window?.let {
+            if (next == DetectionMode.STANDARD) it.copy(resumeRequest = it.resumeRequest?.withoutObserver())
+            else it.copy(contentFailure = null)
+        }
+        save(updated, prefs.edit().putString("interruptionDetection", next.wire))
         log("Detection mode selected=${next.wire} session=${window?.id}")
     }
 
@@ -72,16 +75,18 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         scheduleResume()
     }
 
+    fun canSelect(next: SmartFollowUp) =
+        next != SmartFollowUp.ON_DEMAND || !usesStandard()
+
     fun changeFollowUp(next: SmartFollowUp) {
-        if (next == followUp()) return
+        if (next == followUp() || !canSelect(next)) return
         val w = window
         val request = w?.resumeRequest?.takeIf { it.policy == ResumePolicy.SMART }
         val updated = w?.let {
             val adjusted = when {
                 request == null -> w.resumeRequest
                 next == SmartFollowUp.STANDARD -> request.standard()
-                request.followUp == SmartFollowUp.ON_DEMAND -> request.copy(followUp = SmartFollowUp.ANDROID_MANAGED,
-                    observerUntil = null, observerState = null)
+                request.followUp == SmartFollowUp.ON_DEMAND -> request.withoutObserver()
                 next == SmartFollowUp.ON_DEMAND -> request
                 request.evaluations == 0 -> request.copy(followUp = next)
                 else -> request // Keep any Standard follow-up already underway.
@@ -118,6 +123,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val w = window ?: return null
         val request = w.resumeRequest ?: return null
         val elapsed = SystemClock.elapsedRealtime()
+        if (separate && (usesStandard() || request.observerState !in setOf("requested", "active"))) return null
         val available = if (ticket == null) request.canUseOpportunity(elapsed, separate)
             else request.liveTicket(w.id) == ticket && request.canCheckLive(elapsed, separate)
         return request.takeIf { available && request.boot == boot && request.pause == w.interruption &&
@@ -404,6 +410,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         "smartResumeFollowUp" to followUp().wire,
         "smartResumeFollowUpEffective" to effectiveFollowUp(),
         "smartResumeFollowUpFallback" to (followUp() != SmartFollowUp.STANDARD && window?.resumeRequest?.fallback != null),
+        "observerAvailable" to canSelect(SmartFollowUp.ON_DEMAND),
         "observerBatteryAccess" to (followUp() == SmartFollowUp.ON_DEMAND && context.observerBatteryAccess),
         "observerFallback" to window?.resumeRequest?.takeIf { it.followUp == SmartFollowUp.ON_DEMAND }
             ?.observerState?.let { it !in setOf("requested", "active") },
@@ -558,7 +565,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 }
                 val request = if (blocked == null) {
                     val detected = SystemClock.elapsedRealtime()
-                    ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())?.let {
+                    val selected = followUp()
+                    val method = if (canSelect(selected)) selected else SmartFollowUp.ANDROID_MANAGED
+                    ResumeRequest.create(policy(), token, boot, detected, delay(), method)?.let {
                         if (it.followUp == SmartFollowUp.ON_DEMAND) it.copy(observerUntil = detected +
                             minOf(ON_DEMAND_OBSERVER_LIMIT, next.end - now.toEpochMilli() - MINIMUM_REMAINING))
                         else it
@@ -566,7 +575,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 } else null
                 next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
                     sampledPeriodically = !usesStandard() || next.periodic, dismissed = false, resumed = false, resumeRequest = request)
-                if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff}")
+                if (request != null) log("Auto-resume requested policy=${request.policy.wire} earliestElapsed=${request.earliest} off=${plan.nextOff} " +
+                    "detectedElapsed=${request.detectedElapsed} detection=${detectionMode().wire} standardActive=${usesStandard()} " +
+                    "selected=${followUp().wire} requested=${request.followUp.wire} remaining=${next.remainingAttempts}")
                 else log("Auto-resume not created reason=$blocked pause=$token remaining=${next.remainingAttempts}")
                 log("Interruption detected at=$now source=$source periodic=${next.periodic} pause=$token")
             } else if (!state.interrupted() && !state.pendingOn && state.command?.phase != CommandPhase.SETTLING &&
@@ -574,8 +585,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 val resumed = next.resumed || next.interruption != null && setting == true
                 next = next.copy(interruption = null, dismissed = false, resumed = resumed, resumeRequest = null)
             }
-            if (next.resumeRequest?.managed == true && next.resumeRequest!!.evaluations > 0 &&
-                (setting == true && fresh || !prefs.getBoolean("rootAllowed", false) ||
+            // An optional alarm or job cannot repair revoked switching access.
+            // Reconcile this even during the first wait, independently of RESTORE.
+            if (next.resumeRequest != null && (setting == true && fresh ||
+                    !prefs.getBoolean("rootAllowed", false) ||
                     Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms())) {
                 log("Auto-resume cancelled reason=${if (setting == true && fresh) "airplane mode already ON" else "missing switching or exact-alarm permission"} session=${next.id}")
                 next = next.copy(resumeRequest = null)
@@ -723,11 +736,13 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "processSamples=$samples\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +
             "remainingAttempts=${w?.remainingAttempts} interruption=${w?.interruption} " +
+            "detectedElapsed=${request?.detectedElapsed} earliestElapsed=${request?.earliest} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +
             "processEvaluations=$resumeEvaluations processWakeupRegistrations=$resumeAlarms " +
             "processLiveEvaluations=$liveEvaluations processSettlingChecks=$settlingEvaluations " +
             "processIdleEvaluations=$idleEvaluations processAutomaticAttempts=$processAttempts\n" +
             "Smart Resume follow-up selected=${followUp().wire} effective=$effective " +
+            "observerCompatible=${canSelect(SmartFollowUp.ON_DEMAND)} observerStatus=${request?.observerState} " +
             "generation=${w?.resumeRequest?.deferredGeneration} pendingReason=${pendingDeferredReason()} " +
             "fallback=${w?.resumeRequest?.fallback} processDeferredRegistrations=$deferredRegistrations " +
             "liveOpportunities=${w?.resumeRequest?.liveOpportunities}/$MAX_LIVE_OPPORTUNITIES " +
@@ -839,7 +854,6 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         const val DISMISS = "com.airplane.scheduler.DISMISS"
         const val SERVICE_NOTICE = 31
         const val SESSION_NOTICE = ScheduleNotifications.SESSION_ID
-        const val PAUSE_CHANNEL = "session_controls"
         private const val KEY = "observationWindow"
     }
 }
