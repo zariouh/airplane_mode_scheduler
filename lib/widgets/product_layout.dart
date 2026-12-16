@@ -127,6 +127,7 @@ class AlignedRowLayout {
     this.subtitleSize,
     this.subtitleGap = Space.xs,
     this.iconSize = 20,
+    this.trailingGap = Space.sm,
     this.minimumHeight = 0,
   });
 
@@ -134,6 +135,7 @@ class AlignedRowLayout {
   final double? subtitleSize;
   final double subtitleGap;
   final double iconSize;
+  final double trailingGap;
   final double minimumHeight;
 }
 
@@ -257,7 +259,10 @@ class AlignedRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: Space.sm), trailing!],
+          if (trailing != null) ...[
+            SizedBox(width: layout.trailingGap),
+            trailing!,
+          ],
         ],
       ),
     );

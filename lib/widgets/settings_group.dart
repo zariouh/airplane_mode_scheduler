@@ -17,6 +17,7 @@ const settingsCardHeaderLayout = AlignedRowLayout(
   subtitleSize: 16,
   subtitleGap: 6,
   iconSize: 24,
+  trailingGap: Space.xs,
   minimumHeight: 76,
 );
 

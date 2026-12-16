@@ -145,6 +145,19 @@ void main() {
             await capture('help');
             return;
           }
+          if (narrow) {
+            await show('Permissions');
+            final title = tester.renderObject<RenderParagraph>(
+              find.text('Permissions'),
+            );
+            final painter = TextPainter(
+              text: title.text,
+              textDirection: TextDirection.ltr,
+              textScaler: title.textScaler,
+            )..layout();
+            expect(painter.width, lessThanOrEqualTo(title.size.width));
+            painter.dispose();
+          }
           await open('Automatic resume');
           final title = tester.renderObject<RenderParagraph>(
             find.text('Automatic resume'),
