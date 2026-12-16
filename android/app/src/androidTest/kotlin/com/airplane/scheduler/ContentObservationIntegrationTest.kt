@@ -224,6 +224,62 @@ class ContentObservationIntegrationTest {
         }
     }
 
+    @Test fun savedObserverUpgradeAndCapabilityLossKeepRestorationSeparate() {
+        fixture("managedFixture")
+        val end = requireNotNull(seed(ResumePolicy.SMART).nextOff).toEpochMilli()
+        fun select(value: String) = call("smartResumeFollowUp", mapOf("mode" to value))
+        choose(DetectionMode.STANDARD)
+        assertEquals("standard", select("on_demand")["smartResumeFollowUp"])
+        choose(DetectionMode.ANDROID_MANAGED)
+        assertEquals("on_demand", select("on_demand")["smartResumeFollowUp"])
+        assertEquals("on_demand", select("unknown")["smartResumeFollowUp"])
+        val snapshot = choose(DetectionMode.STANDARD)
+        assertEquals(false, snapshot["observerAvailable"])
+        assertEquals("on_demand", snapshot["smartResumeFollowUp"])
+        shell("cmd connectivity airplane-mode disable")
+        await("OFF") { androidSetting() == 0 }
+        call("snapshot")
+        val first = SessionMonitor(context, prefs) {}.window!!.resumeRequest!!
+        assertEquals(SmartFollowUp.ANDROID_MANAGED, first.followUp)
+        assertNull(first.observerUntil)
+        assertFalse(SmartResumeObserver.running(context))
+        assertNotNull(prefs.getString("resumeAlarmToken", null))
+        val compatible = choose(DetectionMode.ANDROID_MANAGED)
+        assertEquals(true, compatible["observerAvailable"])
+        assertEquals("on_demand", compatible["smartResumeFollowUp"])
+        assertEquals("android_managed", compatible["smartResumeFollowUpEffective"])
+        assertEquals(first, SessionMonitor(context, prefs) {}.window!!.resumeRequest)
+        assertEquals(end, prefs.getLong("alarm.restore.at", 0))
+
+        // Read an existing window twice including its legacy counter and suppression.
+        // Use isolated preferences so we never mutate a live scheduler's cached state.
+        val scratch = context.getSharedPreferences("upgrade-window", Context.MODE_PRIVATE)
+        val persisted = window().put("automaticAttempts", 2).put("autoAttempted", true)
+        check(scratch.edit().clear().putString("observationWindow", persisted.toString())
+            .putString("interruptionDetection", "android_managed").putString("smartResumeFollowUp", "on_demand")
+            .putString("interruptionPolicy", "smart").putInt("interruptionDelay", 15)
+            .putBoolean("rootAllowed", false).commit())
+        val imported = SessionMonitor(context, scratch) {}
+        assertEquals(2, imported.window!!.automaticAttempts)
+        assertEquals(first, imported.window!!.resumeRequest)
+        val plan = SchedulePlan(imported.window!!.members, emptyList(), null, Instant.ofEpochMilli(end))
+        val paused = SessionState(owned = true, observed = false, manualUntil = plan.nextOff,
+            overrideReason = OverrideReason.ANDROID_OFF)
+        imported.update(paused, plan, Instant.now(), "root access lost", false)
+        assertNull(imported.window!!.resumeRequest)
+        imported.suppress("Stay paused")
+        repeat(2) {
+            val reopened = SessionMonitor(context, scratch) {}
+            assertEquals(SmartFollowUp.ON_DEMAND, reopened.followUp())
+            assertEquals(2, reopened.window!!.automaticAttempts)
+            assertTrue(reopened.window!!.stayPaused)
+            assertNull(reopened.window!!.resumeRequest)
+        }
+        assertEquals(end, prefs.getLong("alarm.restore.at", 0))
+        assertEquals(end, alarms.nextAlarmClock.triggerTime)
+        assertEquals(first, SessionMonitor(context, prefs) {}.window!!.resumeRequest)
+    }
+
     @Test fun seedOnDemandObserver() {
         fixture("onDemandFixture")
         val plan = seed(ResumePolicy.SMART)
