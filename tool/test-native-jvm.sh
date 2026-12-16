@@ -22,10 +22,23 @@ trap 'rm -rf -- "$output"' EXIT
 native_src=$source_root/android/app/src/main/kotlin/com/airplane/scheduler
 native_tests=$source_root/android/app/src/test/kotlin/com/airplane/scheduler
 
+# Compile the real types referenced by the planner and observer. Android SDK
+# stubs supply signatures only. The tests below must not call Android APIs.
+sdk_jar="${ANDROID_HOME:?Set ANDROID_HOME to an Android SDK}/platforms/android-36/android.jar"
+# The edge reducer shares a file with the Android service trace. Compile the
+# reducer verbatim without importing the service and AndroidX dependency tree.
+sed -n '1p; /^internal class LockEdges {$/,/^}$/p' "$native_src/ObserverEvents.kt" > "$output/LockEdges.kt"
+test_classes=()
+test_sources=()
+for suite in SchedulePlanner SchedulerEngine SessionObservation AutomaticResume ObserverReliability NotificationState TemporarySchedules SchedulePreset; do
+    test_classes+=("com.airplane.scheduler.${suite}Test")
+    test_sources+=("$native_tests/${suite}Test.kt")
+done
+
 "$java_command" -cp "$gradle_lib/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
   -no-stdlib -no-reflect -jvm-target 17 \
-  -classpath "${stdlib[0]}:${junit[0]}" -d "$output/tests.jar" \
-  "$native_src/SchedulePlanner.kt" "$native_src/SchedulerEngine.kt" "$native_tests"/*.kt
+  -classpath "${stdlib[0]}:${junit[0]}:$sdk_jar" -d "$output/tests.jar" \
+  "$native_src"/{SchedulePlanner,SchedulerEngine,SessionObservation,AutomaticResume,SchedulePreset,NotificationState,TemporarySchedules,TemporaryChange}.kt \
+  "$output/LockEdges.kt" "${test_sources[@]}"
 
-"$java_command" -cp "$output/tests.jar:$gradle_lib/*" org.junit.runner.JUnitCore \
-  com.airplane.scheduler.SchedulePlannerTest com.airplane.scheduler.SchedulerEngineTest
+"$java_command" -cp "$output/tests.jar:$gradle_lib/*:$sdk_jar" org.junit.runner.JUnitCore "${test_classes[@]}"

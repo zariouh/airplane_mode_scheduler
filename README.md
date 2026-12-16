@@ -58,7 +58,7 @@ sha256sum "$apk"
 "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk"
 ```
 
-If Gradle cannot resolve Android dependencies, the same Kotlin planner and state-machine tests can run through JUnit with `tool/test-native-jvm.sh /path/to/gradle-8.14/lib`. These tests do not exercise Android firmware, resource packaging, or Gradle’s Android test task.
+If Gradle cannot resolve Android dependencies, the core Kotlin planner, observer, policy and state-machine tests can run through JUnit with Android SDK platform 36 installed, `ANDROID_HOME` set and `tool/test-native-jvm.sh /path/to/gradle-8.14/lib`. These tests do not exercise Android firmware, resource packaging, or Gradle’s Android test task.
 
 ### Deliver an update through the draft GitHub Release
 
