@@ -111,9 +111,15 @@ internal data class ResumeRequest(
         )
     }
 
+    // Keep the original pause, minimum, alarm and idle generation. A change of
+    // detection cannot mint a second observer grant for the same interruption.
+    fun withoutObserver() = if (followUp != SmartFollowUp.ON_DEMAND) this else
+        copy(followUp = SmartFollowUp.ANDROID_MANAGED, observerUntil = null, observerState = null)
+
     fun standard(reason: String? = null) = copy(
         followUp = if (reason == null) SmartFollowUp.STANDARD else followUp,
         deferredGeneration = null, deferredRegistered = false, fallback = reason,
+        observerUntil = null, observerState = null,
     )
 
     fun encode() = JSONObject().put("policy", policy.wire).put("pause", pause).put("boot", boot)

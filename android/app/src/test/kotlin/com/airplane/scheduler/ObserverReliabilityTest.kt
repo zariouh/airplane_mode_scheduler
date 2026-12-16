@@ -125,4 +125,23 @@ class ObserverReliabilityTest {
         assertFalse(notice(exhausted).stayPaused)
         assertEquals(SessionNoticeKind.STAY_PAUSED, notice(exhausted.copy(stayPaused = true)).kind)
     }
+
+    @Test fun retiringObserverDropsItsGrantWithoutRenewingOrCancellingThePause() {
+        val before = ResumeRequest.create(ResumePolicy.SMART, "pause", 4, 0, 5, SmartFollowUp.ON_DEMAND)!!
+            .copy(observerUntil = ON_DEMAND_OBSERVER_LIMIT, observerState = "active")
+        for (active in listOf(before, before.evaluated(before.earliest).copy(deferredRegistered = true))) {
+            val managed = active.withoutObserver()
+            assertEquals(managed, managed.withoutObserver())
+            assertEquals(active.pause, managed.pause)
+            assertEquals(active.earliest, managed.earliest)
+            assertEquals(active.alarmAt, managed.alarmAt)
+            assertEquals(active.deferredGeneration, managed.deferredGeneration)
+            assertEquals(active.deferredRegistered, managed.deferredRegistered)
+            for (next in listOf(managed, active.standard(), active.standard("job missing"))) {
+                assertNull(next.observerUntil)
+                assertNull(next.observerState)
+                assertFalse(next.acceptsObserverEvent(before.earliest, before.earliest))
+            }
+        }
+    }
 }
