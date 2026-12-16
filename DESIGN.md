@@ -41,11 +41,13 @@ Quick Sleep lives in Quick tools. Adding the preset or enabling an existing disa
 
 The Settings tab identifies the page. The first card shows **Airplane mode now** as a live phone control. Below it are **Automatic resume**, **Notifications**, **Appearance**, **Permissions**, and **Help & about**, in that order. Use expandable groups for details. Keep missing or unverified permissions visible and show **Satisfied** only when Android alarm access and switching capability are both verified. The version in **Help & about** comes from the installed Android package.
 
+The five section headers below the live phone control use 20 sp Manrope titles at weight 600, 16 sp summaries, 24 dp leading icons and 20 dp vertical padding. Leave 6 dp between a title and its summary and 16 dp between cards. Single-line headers have a 76 dp minimum. Headers can grow when text wraps, and expanded content uses the regular row styles.
+
 **Automatic resume** presents **Manually**, **After a delay**, and **When locked**, backed by the existing native policies. Show the minimum wait only for automatic choices. Request consent when enabling an automatic behavior. Warn when a changed policy or delay would cancel a current waiting request. A switching command already in progress is a separate scheduler state. The pause remains available for manual resume, and the original ending time stays in effect. **Advanced options** contains **Detecting changes** and, for **When locked**, **Checking again**. Keep the user's selection visible when Standard is temporarily in use. Switching to Standard can take effect on the current request. A Standard check already completed can defer Android-managed follow-up to the next pause.
 
 The shared notification copy uses **Session controls**, **Start and end updates**, and **Problem alerts**. A blocked selection links to the most specific Android settings available. Use **Settings → Help & about → Copy diagnostic report** for the full native report. **Check airplane mode status** reads the current setting and verifies access without switching it.
 
-Run `flutter test tool/settings_refinement_qa_test.dart` to render the real Flutter screens in all six appearances at normal size and at 320 dp with 165% text. The Android snapshots in these renders are fixtures.
+Run `flutter test tool/settings_refinement_qa_test.dart` to render the real Flutter screens in all six appearances at 390 dp and at 320 dp with 165% text. The Refined Violet cases also cover 360 and 430 dp. The Android snapshots in these renders are fixtures.
 
 ## Android notifications
 

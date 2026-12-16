@@ -256,7 +256,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: Space.row),
+            const SizedBox(height: Space.panel),
             Panel(
               padding: EdgeInsets.zero,
               child: AlignedRow(
@@ -269,7 +269,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     '${policy.label} · Wait at least ${snapshot!.interruptionDelay} minutes',
                 },
                 trailing: const Icon(Icons.chevron_right),
-                padding: settingsRowPadding,
+                layout: settingsCardHeaderLayout,
+                padding: settingsCardHeaderPadding,
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
                     builder: (_) => const AutomaticResumeScreen(),
@@ -277,8 +278,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: Space.row),
+            const SizedBox(height: Space.panel),
             SettingsGroup(
+              roomyHeader: true,
               title: 'Notifications',
               showSummaryWhenExpanded: false,
               icon: Icons.notifications_outlined,
@@ -303,8 +305,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: Space.row),
+            const SizedBox(height: Space.panel),
             SettingsGroup(
+              roomyHeader: true,
               title: 'Appearance',
               icon: Icons.palette_outlined,
               subtitle:
@@ -315,8 +318,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   }}',
               children: const [AppearancePanel()],
             ),
-            const SizedBox(height: Space.row),
+            const SizedBox(height: Space.panel),
             SettingsGroup(
+              roomyHeader: true,
               title: 'Permissions',
               icon: Icons.verified_user_outlined,
               subtitle: switch (snapshot?.essentialAccessReady) {
@@ -406,8 +410,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: Space.row),
+            const SizedBox(height: Space.panel),
             SettingsGroup(
+              roomyHeader: true,
               title: 'Help & about',
               icon: Icons.help_outline,
               opened: _loadVersion,

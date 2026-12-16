@@ -7,6 +7,19 @@ const settingsRowPadding = EdgeInsets.symmetric(
   vertical: Space.row,
 );
 
+const settingsCardHeaderPadding = EdgeInsets.symmetric(
+  horizontal: Space.panel,
+  vertical: 20,
+);
+
+const settingsCardHeaderLayout = AlignedRowLayout(
+  titleSize: 20,
+  subtitleSize: 16,
+  subtitleGap: 6,
+  iconSize: 24,
+  minimumHeight: 76,
+);
+
 const settingsDivider = Divider(
   height: 1,
   indent: Space.panel,
@@ -20,6 +33,7 @@ class SettingsGroup extends StatefulWidget {
     required this.title,
     required this.children,
     this.subtitle,
+    this.roomyHeader = false,
     this.showSummaryWhenExpanded = true,
     this.keepOpen = false,
     this.opened,
@@ -28,6 +42,7 @@ class SettingsGroup extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final bool roomyHeader;
   final bool showSummaryWhenExpanded;
   final bool keepOpen;
   final VoidCallback? opened;
@@ -62,7 +77,12 @@ class _SettingsGroupState extends State<SettingsGroup>
             trailing: widget.keepOpen
                 ? null
                 : Icon(expanded ? Icons.expand_less : Icons.expand_more),
-            padding: settingsRowPadding,
+            layout: widget.roomyHeader
+                ? settingsCardHeaderLayout
+                : const AlignedRowLayout(),
+            padding: widget.roomyHeader
+                ? settingsCardHeaderPadding
+                : settingsRowPadding,
             expanded: expanded,
             onTap: widget.keepOpen
                 ? null

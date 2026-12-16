@@ -19,16 +19,27 @@ void main() {
     Platform.environment['VISUAL_QA_DIR'] ?? 'build/settings-refinement-qa',
   )..createSync(recursive: true);
   final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
+  final version =
+      Platform.environment['VISUAL_QA_VERSION'] ??
+      (baseline ? '1.13.3' : '1.13.7');
   for (final palette in baseline ? [Palette.violet] : Palette.values) {
     for (final brightness in Brightness.values) {
-      for (final narrow in baseline ? [false] : [false, true]) {
+      for (final width in [
+        390.0,
+        if (!baseline) 320.0,
+        if (!baseline && palette == Palette.violet) ...[360.0, 430.0],
+      ]) {
+        final narrow = width == 320;
         final name =
-            '${palette.name}-${brightness.name}${narrow ? '-narrow' : ''}';
+            '${palette.name}-${brightness.name}${width == 390 ? '' : '-${width.toInt()}dp'}';
         testWidgets('render Settings layout in $name', (tester) async {
           tester.view.devicePixelRatio = 1;
-          tester.view.physicalSize = narrow
-              ? const Size(320, 700)
-              : const Size(390, 844);
+          tester.view.physicalSize = Size(width, switch (width) {
+            320 => 700,
+            360 => 800,
+            430 => 932,
+            _ => 844,
+          });
           tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
           tester.platformDispatcher.textScaleFactorTestValue = narrow
               ? 1.65
@@ -104,14 +115,15 @@ void main() {
                         'observed': true,
                         'restorationOwned': !problem,
                         'interruptionPolicy': 'smart',
-                        'interruptionDelay': 5,
+                        'interruptionDelay': narrow ? 60 : 5,
                         'sessionControls': true,
                         'notifications': false,
+                        'notificationsAllowed': !problem,
                         'problemNotifications': true,
                         'smartResumeFollowUp': 'android_managed',
                         'detectionFallback': true,
                         'interruptionDetection': 'android_managed',
-                      }, baseline ? '1.13.3' : '1.13.4'),
+                      }, version),
                     ),
                   ],
                   child: const AirplaneModeSchedulerApp(),
@@ -167,6 +179,10 @@ void main() {
           await capture('help-more');
           if (palette == Palette.violet) {
             await mount(problem: true);
+            await open('Notifications');
+            await show('Session controls');
+            await capture('notifications-blocked');
+            await open('Notifications');
             await show('Permissions');
             await capture('permissions-attention');
           }
