@@ -67,6 +67,11 @@ enum SmartResumeFollowUp {
     'android_managed',
     'Android-managed · Experimental',
     'Looks for another opportunity when your phone rests. It may take longer.',
+  ),
+  onDemand(
+    'on_demand',
+    'On-demand observer · Experimental',
+    'Listens for your phone to lock during an interruption, even if Go Airplane’s main process is closed.',
   );
 
   const SmartResumeFollowUp(this.wire, this.label, this.description);
@@ -152,6 +157,10 @@ class SchedulerSnapshot {
         data['smartResumeFollowUpEffective'],
       ),
       smartResumeFollowUpFallback = data['smartResumeFollowUpFallback'] == true,
+      observerBatteryAccess = data['observerBatteryAccess'] == true,
+      observerFallback = data['observerFallback'] == true,
+      observerStarting = data['observerStarting'] == true,
+      autoResumeLimitReached = data['autoResumeLimitReached'] == true,
       autoResumePolicy = InterruptionPolicy.read(data['autoResumePolicy']),
       autoResumeAt = _time(data['autoResumeAt']),
       autoResumeWait = data['autoResumeWait'] as String?,
@@ -202,6 +211,10 @@ class SchedulerSnapshot {
   final SmartResumeFollowUp smartResumeFollowUp;
   final SmartResumeFollowUp? smartResumeFollowUpEffective;
   final bool smartResumeFollowUpFallback;
+  final bool observerBatteryAccess;
+  final bool observerFallback;
+  final bool observerStarting;
+  final bool autoResumeLimitReached;
   final InterruptionPolicy? autoResumePolicy;
 
   // The request is separate from an automatic ON command already in progress.

@@ -252,6 +252,33 @@ void main() {
     },
   );
 
+  testWidgets('on-demand follow-up shows optional Android battery access', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+      'interruptionDetection': 'android_managed',
+    });
+    await openAutomaticResume(tester, service);
+    await reveal(tester, find.text('Advanced options'));
+    await tester.tap(find.text('Advanced options'));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Checking again'));
+    await tester.tap(find.text('Checking again'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('On-demand observer · Experimental'));
+    await tester.pumpAndSettle();
+    expect(service.requestArguments['smartResumeFollowUp'], {
+      'mode': 'on_demand',
+    });
+    final battery = find.text('Open Android battery settings');
+    await reveal(tester, battery);
+    await tester.tap(battery);
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('observerBatterySettings'));
+  });
+
   for (final palette in Palette.values) {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       testWidgets(
@@ -755,6 +782,27 @@ void main() {
     await tester.tap(find.text('Couldn’t confirm airplane mode off'));
     await tester.pumpAndSettle();
     expect(find.textContaining('root revoked'), findsOneWidget);
+  });
+
+  testWidgets('exhausted automatic limit keeps manual resume available', (
+    tester,
+  ) async {
+    final until = DateTime.now().add(const Duration(hours: 1));
+    final service = FakeService({
+      ...readyWindow,
+      'manualUntil': until.millisecondsSinceEpoch,
+      'nextOff': until.millisecondsSinceEpoch,
+      'overrideReason': 'android_off',
+      'restorationOwned': true,
+      'autoResumeLimitReached': true,
+    });
+    await openApp(tester, service);
+    expect(find.textContaining('Auto-resume limit reached'), findsOneWidget);
+    expect(find.text('Stay paused'), findsNothing);
+    await reveal(tester, find.text('Resume now'));
+    await tester.tap(find.text('Resume now'));
+    await tester.pumpAndSettle();
+    expect(service.requests, contains('resumeAutomation'));
   });
 
   testWidgets('pause explains resuming can turn on and exposes resume', (

@@ -209,7 +209,7 @@ class SmartFollowUpIntegrationTest {
                 } else shell("input keyevent KEYCODE_POWER")
                 waitFor("power-button screen-off opportunity $index") {
                     trace().contains("screen-off opportunity=$index/$MAX_LIVE_OPPORTUNITIES") &&
-                        (window().optBoolean("autoAttempted") || request()?.liveOpportunities == index)
+                        (trace().contains("Auto-resume command") || request()?.liveOpportunities == index)
                 }
                 when (fixture) {
                     "opportunity" -> {
@@ -222,7 +222,7 @@ class SmartFollowUpIntegrationTest {
                             "source=opportunity" in it && "interactive=false keyguard=true" in it
                         }
                         if (immediate) {
-                            waitFor("immediate authorization") { window().optBoolean("autoAttempted") }
+                            waitFor("immediate authorization") { trace().contains("Auto-resume command") }
                             assertFalse(trace().contains("settling scheduled"))
                             verifyUnprivilegedCommand()
                         }
@@ -256,7 +256,6 @@ class SmartFollowUpIntegrationTest {
                                 trace().contains("Auto-resume command")
                         }
                         assertTrue(trace().contains("source=opportunity decision=keyguard not engaged"))
-                        assertTrue(window().optBoolean("autoAttempted"))
                         verifyUnprivilegedCommand()
                         assertNull(job())
                     }
@@ -303,6 +302,8 @@ class SmartFollowUpIntegrationTest {
         waitFor("single command handled without app root") {
             trace().lineSequence().any { "Consumed completion" in it && "outcome=UNSUPPORTED after=false" in it }
         }
+        assertEquals(0, window().getInt("automaticAttempts"))
+        assertTrue(trace().contains("reservation released before dispatch"))
         assertEquals(1, "Auto-resume command".toRegex().findAll(trace()).count())
         assertFalse(PhoneRest.read(context).interactive ?: true)
         assertTrue(PhoneRest.read(context).keyguard ?: false)

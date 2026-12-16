@@ -1,0 +1,26 @@
+# On-demand observer emulator evidence
+
+The draft delivery workflow runs the production debug build on Android 15 and 16. It covers cold startup from a real setting-content job, denial under ordinary battery settings, admission with an app-specific exemption, an early lock, lease expiry, Stay paused, stale ticket rejection and a live eligible lock after explicit loss of the main PID. The cold-handoff case advances the minimum in a fixture and leaves the initial inexact alarm pending. An unprivileged stock AVD can validate command authorization, persistent attempt budget and protected OFF without a consumer root grant. The [passing Android 15 and 16 run](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/48829889065) recorded a new scheduler PID and authorization from the separate observer before the initial alarm on both images. The native regression covers invalidating a pre-reboot lease. The separate legacy probe for naturally delivered boot broadcasts was inconclusive on the hosted images.
+
+The separate [setting journey](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/48817159726) uses a disposable Linux runner and Android 15 AVD. Its temporary debug checkout injects two fixed setting writes at the command transport. It follows a real scheduled ON, a confirmed interruption, a real swipe lock, command authorization, a setting readback, service cleanup and ordinary content re-registration. The minimum is shortened to 12 seconds in this fixture. After confirmed automatic ON, the host advances the emulator clock to five seconds before the originally protected OFF. Android delivers the original scheduled transition and the test verifies OFF and cleared restoration ownership. The observer was absent before the interruption, automatic ON was confirmed 1.883 seconds after the measured lock, and the original OFF ran through the native engine. The debug transport never participates in APK delivery.
+
+The two runs answer different questions. The stock build tests whether the separate process can bring the native scheduler back after its PID is gone. The debug journey tests the real setting and restoration path with the scheduler PID available. Neither substitutes for a handset root grant or handset energy measurement.
+
+## 1.13.6 multiple-interruption checks
+
+The [first Android 15 run](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/49422714340) used the debug transport above, a 12-second fixture wait, a swipe-only keyguard and one effective session. It read the Android airplane-mode setting and the original protection timestamp. The three automatic ON operations had three distinct pause tokens in the same session.
+
+| Interruption | Controlled sequence | Result |
+| --- | --- | --- |
+| First | Early lock, wake, eligible lock before the inexact alarm | Separate ticket, setting ON, attempt 1 |
+| Second | Initial alarm while interactive, idle job pending, lock | Separate ticket, setting ON, attempt 2 |
+| Third | Interactive check, stop the service, request a snapshot, lock | Hybrid fallback, setting ON, attempt 3 |
+| Fourth | Confirm OFF, inspect the paused session, use Resume now | No automatic request or separate service, manual ON, count still 3 |
+
+All three resumptions rearmed ordinary content observation. The test then moved the AVD wall clock close to the original OFF and verified OFF and release of ownership. The third case checks reconciliation on a legitimate scheduler entry. It does not demonstrate instant recovery in the absence of such an entry. Android may keep the same observer PID cached between distinct service lifetimes.
+
+The [fault-injection run](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/49424281070) used the same application sources as the 1.13.6 delivery. The temporary checkout additionally withholds SCREEN_ON and USER_PRESENT from the edge handler. An early lock was recorded at elapsed 108781 ms, an omitted wake at 112828 ms, and automatic ON after the later lock at 120215 ms. On the second interruption, the first alarm saw an interactive phone. The fixture then supplied one unready keyguard sample on screen-off. The immediate evaluation at 00:04:38.972 UTC retained the idle job. The conditional check at 00:04:40.001 UTC authorized ON with live usage still at 1/3. The pre-write guard used actual device state. The remaining fallback, fourth pause, manual and OFF checks passed.
+
+These are injected delivery and keyguard conditions. The 1.13.5 physical trace did not record receiver-side events, so it cannot identify whether a broadcast was missing, ignored, or lost in handoff. The unit regression reconstructs the old latch and verifies that it loses the eligible lock under the same missing-wake input.
+
+The [stock API 35 and 36 runs](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/49424751687) also checked a legacy true attempt flag. Both observed a cold ticket accepted before the first alarm, a durable reservation at 2/3, and release of that second slot when root was unavailable before any write. The original charge remained and the original restoration deadline stayed registered. The observer trace and scheduler trace are separate in the artifacts.

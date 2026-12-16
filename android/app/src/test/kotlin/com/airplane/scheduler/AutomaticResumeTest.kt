@@ -87,6 +87,33 @@ class AutomaticResumeTest {
         assertEquals(done, done.evaluated(minute(120), ResumeTrigger.IDLE_JOB))
     }
 
+    @Test fun separateObserverCanWinBeforeTheAlarmWithoutSpendingItsBudget() {
+        val observer = request.copy(followUp = SmartFollowUp.ON_DEMAND, observerUntil = minute(90))
+        val lock = observer.earliest + 500
+        assertFalse(observer.acceptsObserverEvent(observer.earliest - 1, observer.earliest))
+        assertFalse(observer.acceptsObserverEvent(lock, lock - 1))
+        assertFalse(observer.acceptsObserverEvent(lock, lock + LIVE_CHECK_VALID_MS + 1))
+        assertFalse(observer.canUseOpportunity(lock))
+        assertTrue(observer.acceptsObserverEvent(lock, lock))
+        val first = observer.evaluated(lock, ResumeTrigger.OPPORTUNITY, separateEvent = lock)
+        assertEquals(observer.alarmAt, first.alarmAt)
+        assertEquals(0, first.evaluations)
+        assertEquals(1, first.liveOpportunities)
+        assertFalse(first.acceptsObserverEvent(lock, lock + 1))
+        assertFalse(first.acceptsObserverEvent(lock + 1, observer.observerUntil!!))
+        val checking = first.evaluated(lock + KEYGUARD_SETTLE_MS, ResumeTrigger.SETTLING, separateEvent = lock)
+        assertEquals(1, checking.settlingChecks)
+        assertEquals(observer.alarmAt, checking.alarmAt)
+        val alarm = checking.evaluated(lock + 2000)
+        assertTrue(alarm.deferredGeneration != null)
+        assertEquals(observer.observerUntil, alarm.observerUntil)
+        assertEquals(1, alarm.liveOpportunities)
+        assertFalse(alarm.standard().canUseOpportunity(lock + 2001, separate = true))
+        val beforeBoot = window.copy(resumeRequest = alarm)
+        val afterBoot = beforeBoot.advance(200, now.plusSeconds(300).toEpochMilli(), alarm.boot + 1)
+        assertNull(afterBoot.resumeRequest)
+    }
+
     @Test fun unsuitableIdleDeliveryFinishesItsGenerationAndPreservesRemainingLiveOpportunities() {
         val waiting = request.copy(followUp = SmartFollowUp.ANDROID_MANAGED).evaluated(minute(40))
         val finished = waiting.evaluated(minute(72), ResumeTrigger.IDLE_JOB)
@@ -140,7 +167,7 @@ class AutomaticResumeTest {
         assertEquals("stale request", window.evaluationBlock(request.copy(pause = "previous"), ResumePolicy.SMART, 4, paused, plan, now))
         assertEquals("user suppressed automatic resumption", window.copy(stayPaused = true)
             .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
-        assertEquals("automatic attempt already consumed", window.copy(autoAttempted = true)
+        assertEquals("interruption already attempted", window.copy(automaticAttempts = 1, attemptedPause = "pause")
             .evaluationBlock(request, ResumePolicy.SMART, 4, paused, plan, now))
     }
 
@@ -168,18 +195,18 @@ class AutomaticResumeTest {
         assertTrue(window.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
         val replaced = plan.copy(active = setOf("other"), nextOff = plan.nextOff.plusSeconds(900))
         assertFalse(window.canEvaluate(ResumePolicy.SMART, 4, paused, replaced, now))
-        val resumed = window.copy(interruption = null, resumeRequest = null, autoAttempted = true)
+        val resumed = window.copy(interruption = null, resumeRequest = null, automaticAttempts = 1, attemptedPause = "pause")
         assertEquals(CONTINUOUS_MS, resumed.advance(minute(50), now.toEpochMilli(), 4).cutoff)
         val newerInterruption = resumed.copy(interruption = request.pause, resumeRequest = request)
         assertFalse(newerInterruption.canEvaluate(ResumePolicy.SMART, 4, paused, overlap, now))
     }
 
     @Test fun rebootDropsUncertainElapsedDeadlineAndKeepsAttemptAndSuppression() {
-        val previous = window.copy(autoAttempted = true, stayPaused = true)
+        val previous = window.copy(automaticAttempts = 1, attemptedPause = "pause", stayPaused = true)
         val booted = previous.advance(1000, now.plusSeconds(1).toEpochMilli(), 5)
         assertTrue(booted.periodic)
         assertNull(booted.resumeRequest)
-        assertTrue(booted.autoAttempted)
+        assertTrue(booted.automaticAttempts == 1)
         assertTrue(booted.stayPaused)
         assertEquals(previous.id, booted.id)
         assertFalse(window.canEvaluate(ResumePolicy.SMART, 5, paused, plan, now))

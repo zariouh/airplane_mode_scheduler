@@ -184,7 +184,8 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
           'Standard waits 15 minutes after the first check and 30 minutes after the next one. '
           'Android may deliver either check later.\n\n'
           'Switching to Standard applies to the current pause. If a Standard check has already run, '
-          'switching to Android-managed applies to the next time a session pauses.',
+          'switching to Android-managed applies to the next time a session pauses. '
+          'The on-demand observer is available for new interruptions.',
     );
     if (!mounted || mode == null || mode == _current?.smartResumeFollowUp) {
       return;
@@ -194,6 +195,20 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         'mode': mode.wire,
       }),
     );
+  }
+
+  Future<void> _openObserverBatterySettings() async {
+    try {
+      await ref.read(schedulerServiceProvider).call('observerBatterySettings');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Android battery settings are unavailable.'),
+          ),
+        );
+      }
+    }
   }
 
   Widget _advancedRow({
@@ -265,7 +280,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
             title: 'How automatic resume works',
             children: [
               _SettingNote(
-                'Go Airplane makes at most one automatic resume attempt per session. '
+                'Go Airplane can attempt to resume once per interruption, up to three times per session. '
                 'At least five minutes must remain, and the ending time stays the same.\n\n'
                 'Android may check later or may skip resuming if the conditions aren’t met. '
                 'You can resume manually at any time. Stay paused turns off automatic resume for that session.',
@@ -297,12 +312,43 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                     value: switch (snapshot.smartResumeFollowUpEffective) {
                       _ when snapshot.smartResumeFollowUpFallback =>
                         '${snapshot.smartResumeFollowUp.label} · Using Standard for this pause',
+                      _ when snapshot.observerStarting =>
+                        '${snapshot.smartResumeFollowUp.label} · Starting observer',
+                      _ when snapshot.observerFallback =>
+                        '${snapshot.smartResumeFollowUp.label} · Using Android-managed for this pause',
                       final mode? when mode != snapshot.smartResumeFollowUp =>
                         '${snapshot.smartResumeFollowUp.label} · Next pause. Using ${mode.label} now.',
                       _ => snapshot.smartResumeFollowUp.label,
                     },
                     onTap: () => _chooseFollowUp(snapshot),
                   ),
+                  if (snapshot.smartResumeFollowUp ==
+                      SmartResumeFollowUp.onDemand)
+                    Padding(
+                      padding: settingsRowPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            snapshot.interruptionDetection ==
+                                    InterruptionDetection.standard
+                                ? 'The observer uses Android-managed detection. With Standard detection, Smart Resume uses Android-managed follow-up.'
+                                : snapshot.observerBatteryAccess
+                                ? 'Background battery access is allowed. If Android can’t start the observer, Smart Resume uses Android-managed follow-up.'
+                                : 'Android may need to allow Go Airplane to run in the background to start the observer while the app is closed.',
+                          ),
+                          if (snapshot.interruptionDetection !=
+                                  InterruptionDetection.standard &&
+                              !snapshot.observerBatteryAccess)
+                            TextButton(
+                              onPressed: _openObserverBatterySettings,
+                              child: const Text(
+                                'Open Android battery settings',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ],
             ),

@@ -118,6 +118,8 @@ internal class ScheduleNotifications(private val context: Context, private val p
             SessionNoticeKind.SMART_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Smart Resume after "), smartExpanded)
             SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Smart Resume waiting · Ends at "), smartExpanded)
             SessionNoticeKind.STAY_PAUSED -> Message("Session paused", NoticeText("Auto-resume is off for this session."), ending)
+            SessionNoticeKind.LIMIT_REACHED -> Message("Session paused",
+                NoticeText("Auto-resume limit reached."), end.inSentence("Auto-resume limit reached. Session ends at ", ".$manual"))
             SessionNoticeKind.MANUAL_RESUME -> Message("Session paused",
                 end.inSentence(if (model.resume) "Resume manually · Ends at " else "Ends at "), ending)
         }

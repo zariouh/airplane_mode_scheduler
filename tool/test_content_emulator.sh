@@ -16,9 +16,36 @@ prepare_content_fixture() {
     "$adb" shell input keyevent KEYCODE_HOME
 }
 
+read_native_preferences() {
+    local xml
+    # A running scheduler may be between renaming SharedPreferences to its
+    # backup and writing the new XML. Never treat an incomplete read as state.
+    for _ in {1..12}; do
+        if xml=$("$adb" exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml 2>/dev/null) &&
+           printf '%s' "$xml" | python3 -c '
+import sys
+import xml.etree.ElementTree as ET
+data = sys.stdin.read()
+try:
+    ET.fromstring(data)
+except ET.ParseError:
+    raise SystemExit(1)
+sys.stdout.write(data)
+'; then
+            return
+        fi
+        sleep 0.15
+    done
+    echo 'Could not read a complete native_scheduler.xml snapshot' >&2
+    return 1
+}
+
 read_content_trace() {
-    "$adb" exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml | \
-        python3 -c 'import sys, xml.etree.ElementTree as E; print(E.parse(sys.stdin).findtext(".//string[@name=\"boundedDiagnosticTrace\"]", ""))'
+    read_native_preferences | python3 -c '
+import sys
+import xml.etree.ElementTree as ET
+print(ET.parse(sys.stdin).findtext(".//string[@name=\"boundedDiagnosticTrace\"]", ""))
+'
 }
 
 verify_content_delivery() {
@@ -53,6 +80,13 @@ content_tests() {
     ! "$adb" shell pidof com.airplane.scheduler >/dev/null
     "$adb" shell cmd connectivity airplane-mode disable
     verify_content_delivery "content-process-death-$api.txt"
+
+    if [[ "${1:-}" == without-reboot ]]; then
+        cat "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+            "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
+            > "$RUNNER_TEMP/content-evidence-$api.txt"
+        return
+    fi
 
     # A non-persisted content job must be rebuilt by the real boot reconciliation.
     prepare_content_fixture

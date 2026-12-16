@@ -2,10 +2,12 @@ package com.airplane.scheduler
 
 import android.app.AlarmManager
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -96,7 +98,10 @@ class ContentObservationIntegrationTest {
         assertNull(prefs.getString("monitorAlarmId", null))
         if (firstObservation) assertFalse(trace().contains("Observer service entry"))
         await("observer service stopped") {
-            call("diagnosticReport")["report"].toString().contains("observerServiceRunning=false")
+            val report = call("diagnosticReport")["report"].toString()
+            report.contains("standardInterruptionServiceRunning=false") &&
+                report.lineSequence().any { it.startsWith("Separate Smart Resume observer ") &&
+                    it.contains("foregroundAvailable=false") && it.contains("listenerRegistered=false") }
         }
     }
 
@@ -216,6 +221,56 @@ class ContentObservationIntegrationTest {
             assertEquals(3, attempts)
         } finally {
             testMonitor.update(state, plan.copy(active = emptySet()), now, "fixture cleanup", true)
+        }
+    }
+
+    @Test fun seedOnDemandObserver() {
+        fixture("onDemandFixture")
+        val plan = seed(ResumePolicy.SMART)
+        assertEquals("on_demand", call("smartResumeFollowUp", mapOf("mode" to "on_demand"))["smartResumeFollowUp"])
+        val end = requireNotNull(plan.nextOff)
+        assertContentOnly(end.toEpochMilli())
+        assertFalse(SmartResumeObserver.running(context))
+        assertNull(window().optJSONObject("resumeRequest"))
+        if (InstrumentationRegistry.getArguments().getString("acceleratedObserver") != "true") return
+
+        // Keep the actual observer, Android screen events, immutable handoff, scheduler
+        // and restoration alarm. Give the existing minimum alarm a later delivery time.
+        jobs.cancel(SessionContentJob.ID)
+        shell("cmd connectivity airplane-mode disable")
+        val elapsed = SystemClock.elapsedRealtime()
+        val json = window()
+        val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
+        // Simulate a 1.13.5 upgrade after a successful first interruption. A new
+        // process must retain one charge and still be able to use the next slot.
+        if (!expires && InstrumentationRegistry.getArguments().getString("observerCancel") != "true") {
+            json.remove("automaticAttempts")
+            json.put("autoAttempted", true)
+        }
+        val request = ResumeRequest(ResumePolicy.SMART, "accelerated-observer-pause", json.getInt("boot"),
+            elapsed, elapsed + if (expires) 2_000 else 28_000, elapsed + 100_000, followUp = SmartFollowUp.ON_DEMAND,
+            observerUntil = elapsed + if (expires) 20_000 else 70_000)
+        check(prefs.edit().putString("observationWindow", json.put("pause", request.pause)
+            .put("resumeRequest", request.encode()).toString()).putBoolean("observed", false)
+            .putLong("manualUntil", end.toEpochMilli()).putString("overrideReason", "ANDROID_OFF").commit())
+        val isolated = SessionMonitor(context, prefs) { message ->
+            android.util.Log.i("OnDemandFixture", message)
+        }
+        val paused = SessionState(owned = true, observed = false, manualUntil = end,
+            overrideReason = OverrideReason.ANDROID_OFF)
+        isolated.update(paused, plan, Instant.now(), "accelerated observer fixture", false)
+        assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
+        fun fixtureAlarm(action: String, delay: Long) {
+            val intent = Intent(action).setClassName(context, "com.airplane.scheduler.OnDemandFixtureReceiver")
+            val ticket = PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+            alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed + delay, ticket)
+        }
+        // Ending instrumentation can stop the app's secondary components too.
+        // Establish the observer from a private debug alarm after the runner exits.
+        fixtureAlarm("fixture-start-observer", 7_000)
+        if (InstrumentationRegistry.getArguments().getString("observerCancel") == "true") {
+            fixtureAlarm("fixture-cancel-observer", 15_000)
         }
     }
 

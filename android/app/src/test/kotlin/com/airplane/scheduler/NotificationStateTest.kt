@@ -18,7 +18,7 @@ class NotificationStateTest {
 
     @Test fun successOutranksAnObsoletePauseThroughoutTheSettlementFence() {
         val request = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 1, 100, 5))
-        val old = window.copy(resumeRequest = request, autoAttempted = true)
+        val old = window.copy(resumeRequest = request, automaticAttempts = 1, attemptedPause = "pause")
         val command = ModeCommand("resume", true, now,
             CommandPhase.RUNNING, CommandPurpose.SCHEDULE_START)
         val running = active.copy(observed = false, pendingOn = true, command = command)

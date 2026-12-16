@@ -5,6 +5,7 @@ import 'package:airplane_mode_scheduler/design/appearance.dart';
 import 'package:airplane_mode_scheduler/design/theme.dart';
 import 'package:airplane_mode_scheduler/providers/schedule_provider.dart';
 import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
+import 'package:airplane_mode_scheduler/utils/format_transition.dart';
 import 'package:airplane_mode_scheduler/widgets/duration_choice.dart';
 import 'package:airplane_mode_scheduler/widgets/temporary_schedule_dialog.dart';
 import 'package:flutter/material.dart';
@@ -706,7 +707,7 @@ void main() {
         tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
         await tester.pumpAndSettle();
         final action = confirmation('Start session');
-        final date = find.text('Sat, Dec 12');
+        final date = find.text(formatDay(tester.element(action), fixtureDay));
         await tester.ensureVisible(action);
         await tester.pumpAndSettle();
         expect(action.hitTestable(), findsOneWidget);

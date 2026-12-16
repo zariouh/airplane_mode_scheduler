@@ -121,6 +121,24 @@ class Panel extends StatelessWidget {
   }
 }
 
+class AlignedRowLayout {
+  const AlignedRowLayout({
+    this.titleSize,
+    this.subtitleSize,
+    this.subtitleGap = Space.xs,
+    this.iconSize = 20,
+    this.trailingGap = Space.sm,
+    this.minimumHeight = 0,
+  });
+
+  final double? titleSize;
+  final double? subtitleSize;
+  final double subtitleGap;
+  final double iconSize;
+  final double trailingGap;
+  final double minimumHeight;
+}
+
 /// Keep the icon aligned to the first label line and all details in its text lane.
 class AlignedRow extends StatelessWidget {
   const AlignedRow({
@@ -139,6 +157,7 @@ class AlignedRow extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.feedbackRadius = Corners.control,
     this.expanded,
+    this.layout = const AlignedRowLayout(),
   });
 
   final IconData icon;
@@ -155,15 +174,18 @@ class AlignedRow extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double feedbackRadius;
   final bool? expanded;
+  final AlignedRowLayout layout;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = titleStyle ?? theme.textTheme.titleSmall!;
+    final style =
+        titleStyle ??
+        theme.textTheme.titleSmall!.copyWith(fontSize: layout.titleSize);
     final line =
         MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
         (style.height ?? 1.4);
-    const iconSize = 20.0;
+    final iconSize = layout.iconSize;
     final iconTrailing = trailing is Icon;
     final firstLine = math.max(line, iconTrailing ? Space.iconLane : iconSize);
     final labelStyle = style.copyWith(color: foreground);
@@ -205,10 +227,11 @@ class AlignedRow extends StatelessWidget {
           child: label,
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: Space.xs),
+          SizedBox(height: layout.subtitleGap),
           Text(
             subtitle!,
             style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: layout.subtitleSize,
               color: foreground ?? theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -236,19 +259,29 @@ class AlignedRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: Space.sm), trailing!],
+          if (trailing != null) ...[
+            SizedBox(width: layout.trailingGap),
+            trailing!,
+          ],
         ],
       ),
     );
-    if (onTap == null) return row;
+    if (onTap == null && layout.minimumHeight == 0) return row;
+    final content = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: math.max(
+          onTap == null ? 0 : Space.touch,
+          layout.minimumHeight,
+        ),
+      ),
+      child: Center(heightFactor: 1, child: row),
+    );
+    if (onTap == null) return content;
     final action = TonalInkWell(
       onTap: onTap,
       radius: feedbackRadius,
       showTouchFeedback: expanded == null,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: Space.touch),
-        child: Center(heightFactor: 1, child: row),
-      ),
+      child: content,
     );
     return expanded == null
         ? action

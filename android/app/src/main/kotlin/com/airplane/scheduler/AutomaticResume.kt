@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 internal const val RESUME_MINUTE = 60_000L
 internal const val MINIMUM_REMAINING = 5 * RESUME_MINUTE
+internal const val ON_DEMAND_OBSERVER_LIMIT = 90 * RESUME_MINUTE
 internal const val MAX_LIVE_OPPORTUNITIES = 3
 internal const val KEYGUARD_SETTLE_MS = 1_000L
 internal const val LIVE_CHECK_VALID_MS = 3_000L
@@ -25,7 +26,7 @@ internal enum class ResumePolicy {
 }
 
 internal enum class SmartFollowUp(val wire: String) {
-    STANDARD("standard"), ANDROID_MANAGED("android_managed");
+    STANDARD("standard"), ANDROID_MANAGED("android_managed"), ON_DEMAND("on_demand");
 
     companion object {
         fun read(value: String?) = entries.firstOrNull { it.wire == value } ?: STANDARD
@@ -36,7 +37,8 @@ internal enum class ResumeTrigger { ALARM, OBSERVATION, IDLE_JOB, OPPORTUNITY, S
 
 internal data class LiveResumeTicket(val session: String, val pause: String, val boot: Int, val generation: Long)
 
-internal data class ScreenOffOpportunity(val ticket: LiveResumeTicket, val cycle: Long, val delivered: Long) {
+internal data class ScreenOffOpportunity(val ticket: LiveResumeTicket, val cycle: Long, val delivered: Long,
+    val separate: Boolean = false) {
     fun isCurrent(currentCycle: Long, elapsed: Long) =
         cycle == currentCycle && elapsed - delivered in 0..LIVE_CHECK_VALID_MS
 }
@@ -56,23 +58,36 @@ internal data class ResumeRequest(
     val liveOpportunities: Int = 0,
     val settlingChecks: Int = 0,
     val fallback: String? = null,
+    val observerUntil: Long? = null,
+    val observerState: String? = null,
+    val lastObserverEvent: Long = -1,
 ) {
-    val managed get() = followUp == SmartFollowUp.ANDROID_MANAGED && fallback == null
+    val managed get() = followUp != SmartFollowUp.STANDARD && fallback == null
     private val waiting get() = managed && evaluations > 0
     val alarmAt get() = next.takeUnless { waiting }
     fun liveTicket(session: String) = LiveResumeTicket(session, pause, boot, detectedElapsed)
-    fun canCheckLive(elapsed: Long) = waiting && elapsed >= earliest
-    fun canUseOpportunity(elapsed: Long) =
-        canCheckLive(elapsed) && liveOpportunities < MAX_LIVE_OPPORTUNITIES
+    fun canCheckLive(elapsed: Long, separate: Boolean = false) = elapsed >= earliest &&
+        if (separate) managed && followUp == SmartFollowUp.ON_DEMAND &&
+            observerUntil?.let { elapsed < it } == true else waiting
+
+    fun canUseOpportunity(elapsed: Long, separate: Boolean = false) =
+        canCheckLive(elapsed, separate) && liveOpportunities < MAX_LIVE_OPPORTUNITIES
+
+    fun acceptsObserverEvent(event: Long, now: Long) =
+        canUseOpportunity(now, separate = true) && event >= earliest && event > lastObserverEvent &&
+            now - event in 0..LIVE_CHECK_VALID_MS
 
     fun due(elapsed: Long, periodicObservation: Boolean): Boolean =
         !waiting && (next?.let { elapsed >= it }
             ?: (periodicObservation && policy == ResumePolicy.SMART && evaluations == 3))
 
-    fun evaluated(elapsed: Long, trigger: ResumeTrigger = ResumeTrigger.ALARM): ResumeRequest {
-        if (trigger == ResumeTrigger.OPPORTUNITY) return if (canUseOpportunity(elapsed))
-            copy(liveOpportunities = liveOpportunities + 1) else this
-        if (trigger == ResumeTrigger.SETTLING) return if (canCheckLive(elapsed) && settlingChecks < liveOpportunities)
+    fun evaluated(elapsed: Long, trigger: ResumeTrigger = ResumeTrigger.ALARM,
+        separateEvent: Long? = null): ResumeRequest {
+        val separate = separateEvent != null
+
+        if (trigger == ResumeTrigger.OPPORTUNITY) return if (canUseOpportunity(elapsed, separate))
+            copy(liveOpportunities = liveOpportunities + 1, lastObserverEvent = separateEvent ?: lastObserverEvent) else this
+        if (trigger == ResumeTrigger.SETTLING) return if (canCheckLive(elapsed, separate) && settlingChecks < liveOpportunities)
             copy(settlingChecks = settlingChecks + 1) else this
         if (trigger == ResumeTrigger.IDLE_JOB && (deferredFinished || deferredGeneration == null)) return this
         // An upgraded request can already have three legacy evaluations. Its outstanding
@@ -107,6 +122,8 @@ internal data class ResumeRequest(
         .put("job", deferredGeneration).put("jobRegistered", deferredRegistered)
         .put("jobFinished", deferredFinished).put("liveOpportunities", liveOpportunities)
         .put("settlingChecks", settlingChecks).put("fallback", fallback)
+        .put("observerUntil", observerUntil).put("observerState", observerState)
+        .put("lastObserverEvent", lastObserverEvent)
 
     companion object {
         fun create(policy: ResumePolicy, pause: String, boot: Int, elapsed: Long, minutes: Int,
@@ -130,7 +147,9 @@ internal data class ResumeRequest(
                 SmartFollowUp.read(json.optString("followUp")), json.optString("job").ifEmpty { null },
                 json.optBoolean("jobRegistered"), json.optBoolean("jobFinished"), live,
                 json.optInt("settlingChecks").coerceIn(0, live),
-                json.optString("fallback").ifEmpty { null })
+                json.optString("fallback").ifEmpty { null },
+                json.optLong("observerUntil", -1).takeIf { it >= 0 },
+                json.optString("observerState").ifEmpty { null }, json.optLong("lastObserverEvent", -1))
         }
     }
 }
