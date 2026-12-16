@@ -21,7 +21,7 @@ void main() {
   final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
   final version =
       Platform.environment['VISUAL_QA_VERSION'] ??
-      (baseline ? '1.13.3' : '1.13.7');
+      (baseline ? '1.13.3' : '1.14.0');
   for (final palette in baseline ? [Palette.violet] : Palette.values) {
     for (final brightness in Brightness.values) {
       for (final width in [
@@ -176,7 +176,7 @@ void main() {
               }
               if (dialog != null) {
                 expect(find.byType(SimpleDialog), findsOneWidget);
-                await tester.binding.handlePopRoute();
+                Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
                 await tester.pumpAndSettle();
               }
               await tester.pageBack();
