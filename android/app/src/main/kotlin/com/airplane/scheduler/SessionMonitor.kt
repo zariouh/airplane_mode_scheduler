@@ -75,8 +75,11 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         scheduleResume()
     }
 
+    fun canSelect(next: SmartFollowUp) =
+        next != SmartFollowUp.ON_DEMAND || !usesStandard()
+
     fun changeFollowUp(next: SmartFollowUp) {
-        if (next == followUp()) return
+        if (next == followUp() || !canSelect(next)) return
         val w = window
         val request = w?.resumeRequest?.takeIf { it.policy == ResumePolicy.SMART }
         val updated = w?.let {
@@ -407,6 +410,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         "smartResumeFollowUp" to followUp().wire,
         "smartResumeFollowUpEffective" to effectiveFollowUp(),
         "smartResumeFollowUpFallback" to (followUp() != SmartFollowUp.STANDARD && window?.resumeRequest?.fallback != null),
+        "observerAvailable" to canSelect(SmartFollowUp.ON_DEMAND),
         "observerBatteryAccess" to (followUp() == SmartFollowUp.ON_DEMAND && context.observerBatteryAccess),
         "observerFallback" to window?.resumeRequest?.takeIf { it.followUp == SmartFollowUp.ON_DEMAND }
             ?.observerState?.let { it !in setOf("requested", "active") },
@@ -561,7 +565,9 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 }
                 val request = if (blocked == null) {
                     val detected = SystemClock.elapsedRealtime()
-                    ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())?.let {
+                    val selected = followUp()
+                    val method = if (canSelect(selected)) selected else SmartFollowUp.ANDROID_MANAGED
+                    ResumeRequest.create(policy(), token, boot, detected, delay(), method)?.let {
                         if (it.followUp == SmartFollowUp.ON_DEMAND) it.copy(observerUntil = detected +
                             minOf(ON_DEMAND_OBSERVER_LIMIT, next.end - now.toEpochMilli() - MINIMUM_REMAINING))
                         else it

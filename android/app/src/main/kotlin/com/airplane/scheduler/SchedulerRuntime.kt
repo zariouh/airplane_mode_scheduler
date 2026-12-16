@@ -319,7 +319,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     reconcile("detection preference")
                 }
                 "smartResumeFollowUp" -> {
-                    val next = SmartFollowUp.read(args["mode"] as? String)
+                    val next = SmartFollowUp.entries.firstOrNull { it.wire == args["mode"] }
+                    if (next == null || !monitor.canSelect(next)) {
+                        diagnostics.add("Smart Resume follow-up selection ignored: unknown or incompatible selection")
+                        return@enqueue reconcile("follow-up preference", observationOnly = true)
+                    }
                     if (monitor.policy() == ResumePolicy.SMART && next != monitor.followUp()) automaticFence.incrementAndGet()
                     monitor.changeFollowUp(next)
                     reconcile("follow-up preference", observationOnly = true)

@@ -61,17 +61,17 @@ enum SmartResumeFollowUp {
   standard(
     'standard',
     'Standard',
-    'Up to two more scheduled checks, after 15 and then 30 minutes.',
+    'Checks again after 15 minutes, then 30 minutes after that check. Android may deliver either check later.',
   ),
   androidManaged(
     'android_managed',
     'Android-managed · Experimental',
-    'Looks for another opportunity when your phone rests. It may take longer.',
+    'Checks when Android considers your phone idle. This can take longer.',
   ),
   onDemand(
     'on_demand',
     'On-demand observer · Experimental',
-    'Listens for your phone to lock during an interruption, even if Go Airplane’s main process is closed.',
+    'Can notice when you lock your phone for up to 90 minutes after a pause, even with the app closed.',
   );
 
   const SmartResumeFollowUp(this.wire, this.label, this.description);
@@ -157,6 +157,7 @@ class SchedulerSnapshot {
         data['smartResumeFollowUpEffective'],
       ),
       smartResumeFollowUpFallback = data['smartResumeFollowUpFallback'] == true,
+      _observerAvailable = data['observerAvailable'] as bool?,
       observerBatteryAccess = data['observerBatteryAccess'] == true,
       observerFallback = data['observerFallback'] == true,
       observerStarting = data['observerStarting'] == true,
@@ -211,6 +212,9 @@ class SchedulerSnapshot {
   final SmartResumeFollowUp smartResumeFollowUp;
   final SmartResumeFollowUp? smartResumeFollowUpEffective;
   final bool smartResumeFollowUpFallback;
+  final bool? _observerAvailable;
+  bool get observerAvailable =>
+      androidManagedDetection && (_observerAvailable ?? true);
   final bool observerBatteryAccess;
   final bool observerFallback;
   final bool observerStarting;

@@ -10,7 +10,9 @@ const _delays = [5, 10, 15, 30, 60];
 const _detectionHelp =
     'How Go Airplane notices that you turned airplane mode off.';
 const _followUpHelp =
-    'How Go Airplane finds another chance to resume when your phone isn’t ready.';
+    'How Go Airplane checks again if you’re still using your phone.';
+const _enableObserver =
+    'To use the on-demand observer, choose Android-managed under Detecting changes.';
 const _cancellation =
     'Changing this will cancel the current automatic resume. You can still resume manually.';
 const _consent =
@@ -158,9 +160,12 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
       options: InterruptionDetection.values,
       label: (value) => value.label,
       description: (value) => value.description,
-      note:
-          'Android restrictions can limit monitoring or delay checks. '
-          'With Manually selected, background detection depends on Session controls and Android allowing those notifications.',
+      note: snapshot.interruptionPolicy == InterruptionPolicy.manual
+          ? 'With Manually selected, allow Session controls notifications for background detection.'
+          : snapshot.smartResumeFollowUp == SmartResumeFollowUp.onDemand &&
+                snapshot.interruptionPolicy == InterruptionPolicy.smart
+          ? 'Standard keeps your observer choice saved but uses Android-managed checks instead.'
+          : 'Android may limit monitoring or delay checks.',
     );
     if (!mounted || mode == null || mode == _current?.interruptionDetection) {
       return;
@@ -177,17 +182,28 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     final mode = await _choose(
       title: 'Checking again',
       selected: snapshot.smartResumeFollowUp,
-      options: SmartResumeFollowUp.values,
+      options: SmartResumeFollowUp.values.where(
+        (option) =>
+            option != SmartResumeFollowUp.onDemand ||
+            snapshot.observerAvailable,
+      ),
       label: (value) => value.label,
       description: (value) => value.description,
-      note:
-          'Standard waits 15 minutes after the first check and 30 minutes after the next one. '
-          'Android may deliver either check later.\n\n'
-          'Switching to Standard applies to the current pause. If a Standard check has already run, '
-          'switching to Android-managed applies to the next time a session pauses. '
-          'The on-demand observer is available for new interruptions.',
+      note: [
+        if (!snapshot.observerAvailable)
+          snapshot.detectionFallback
+              ? 'The observer is unavailable while this session uses Standard detection.'
+              : _enableObserver,
+        if (snapshot.hasAutomaticResumeRequest)
+          'Standard applies now. After a Standard check, Android-managed starts with the next pause.',
+        if (snapshot.observerAvailable) 'The observer starts with a new pause.',
+      ].join(' '),
     );
-    if (!mounted || mode == null || mode == _current?.smartResumeFollowUp) {
+    if (!mounted ||
+        mode == null ||
+        mode == _current?.smartResumeFollowUp ||
+        mode == SmartResumeFollowUp.onDemand &&
+            _current?.observerAvailable != true) {
       return;
     }
     await _run(
@@ -209,6 +225,32 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         );
       }
     }
+  }
+
+  String _followUpSummary(SchedulerSnapshot snapshot) {
+    final saved = snapshot.smartResumeFollowUp;
+    final current = snapshot.smartResumeFollowUpEffective;
+    if (snapshot.observerStarting) return 'Starting observer…';
+    if (snapshot.smartResumeFollowUpFallback) {
+      return 'Using Standard for this pause. Saved choice · ${saved.label}';
+    }
+    if (saved == SmartResumeFollowUp.onDemand && !snapshot.observerAvailable) {
+      return current == SmartResumeFollowUp.standard
+          ? 'Using Standard now. On-demand observer saved.'
+          : 'Using Android-managed. On-demand observer saved.';
+    }
+    if (snapshot.observerFallback) {
+      return 'Using Android-managed for this pause. On-demand observer saved.';
+    }
+    if (current != null && current != saved) {
+      final name = switch (current) {
+        SmartResumeFollowUp.standard => 'Standard',
+        SmartResumeFollowUp.androidManaged => 'Android-managed',
+        SmartResumeFollowUp.onDemand => 'on-demand observer',
+      };
+      return 'Using $name now. Next pause · ${saved.label}';
+    }
+    return saved.label;
   }
 
   Widget _advancedRow({
@@ -240,6 +282,14 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
           const _SettingNote(
             'Choose what happens if you turn airplane mode off during a session.',
           ),
+          if (snapshot?.autoResumeLimitReached == true)
+            const _SettingNote(
+              'Automatic resume limit reached. Resume manually until this session ends.',
+            )
+          else if (snapshot?.hasAutomaticResumeRequest == true)
+            const _SettingNote(
+              'Automatic resume is pending. Choose Stay paused to prevent it for this session.',
+            ),
           Panel(
             padding: EdgeInsets.zero,
             child: Column(
@@ -280,10 +330,9 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
             title: 'How automatic resume works',
             children: [
               _SettingNote(
-                'Go Airplane can attempt to resume once per interruption, up to three times per session. '
-                'At least five minutes must remain, and the ending time stays the same.\n\n'
-                'Android may check later or may skip resuming if the conditions aren’t met. '
-                'You can resume manually at any time. Stay paused turns off automatic resume for that session.',
+                'Each pause starts a new wait. Go Airplane makes one automatic attempt per pause, up to three per session. After that, resume manually.\n\n'
+                'At least five minutes must remain. The session ends at the original time. Android may delay the check or the phone may stay paused.\n\n'
+                'Use Resume now to resume manually. Stay paused turns off automatic resume for this session.',
               ),
             ],
           ),
@@ -309,38 +358,36 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                     icon: Icons.bedtime_outlined,
                     title: 'Checking again',
                     description: _followUpHelp,
-                    value: switch (snapshot.smartResumeFollowUpEffective) {
-                      _ when snapshot.smartResumeFollowUpFallback =>
-                        '${snapshot.smartResumeFollowUp.label} · Using Standard for this pause',
-                      _ when snapshot.observerStarting =>
-                        '${snapshot.smartResumeFollowUp.label} · Starting observer',
-                      _ when snapshot.observerFallback =>
-                        '${snapshot.smartResumeFollowUp.label} · Using Android-managed for this pause',
-                      final mode? when mode != snapshot.smartResumeFollowUp =>
-                        '${snapshot.smartResumeFollowUp.label} · Next pause. Using ${mode.label} now.',
-                      _ => snapshot.smartResumeFollowUp.label,
-                    },
+                    value: _followUpSummary(snapshot),
                     onTap: () => _chooseFollowUp(snapshot),
                   ),
                   if (snapshot.smartResumeFollowUp ==
                       SmartResumeFollowUp.onDemand)
                     Padding(
-                      padding: settingsRowPadding,
+                      padding: settingsRowPadding.copyWith(
+                        top: 0,
+                        left:
+                            settingsRowPadding.left +
+                            Space.iconLane +
+                            Space.row,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            snapshot.interruptionDetection ==
-                                    InterruptionDetection.standard
-                                ? 'The observer uses Android-managed detection. With Standard detection, Smart Resume uses Android-managed follow-up.'
+                            !snapshot.observerAvailable
+                                ? snapshot.detectionFallback
+                                      ? 'The observer is unavailable for this session.'
+                                      : _enableObserver
                                 : snapshot.observerBatteryAccess
-                                ? 'Background battery access is allowed. If Android can’t start the observer, Smart Resume uses Android-managed follow-up.'
-                                : 'Android may need to allow Go Airplane to run in the background to start the observer while the app is closed.',
+                                ? 'Background access allowed. If Android stops the observer, Android-managed checks take over.'
+                                : 'Android may require unrestricted battery access to listen for locks with the app closed.',
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          if (snapshot.interruptionDetection !=
-                                  InterruptionDetection.standard &&
+                          if (snapshot.observerAvailable &&
                               !snapshot.observerBatteryAccess)
                             TextButton(
+                              style: inlineActionStyle,
                               onPressed: _openObserverBatterySettings,
                               child: const Text(
                                 'Open Android battery settings',
