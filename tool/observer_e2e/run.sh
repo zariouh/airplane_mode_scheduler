@@ -36,8 +36,16 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install -r -g build/app/outputs/apk/debug/app-debug.apk
 adb install -r -g build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e class com.airplane.scheduler.RealSession com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/journey.txt"
-adb logcat -d -s REAL_SESSION:I > "$out/events.txt"
-adb exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml > "$out/state.xml"
-adb shell settings get global airplane_mode_on > "$out/final-setting.txt"
-grep -q 'OK (1 test)' "$out/journey.txt"
+failed=0
+for variant in journey uninterrupted standard scheduled managed observer; do
+    adb shell pm clear com.airplane.scheduler
+    adb logcat -c
+    adb shell am instrument -w -e variant "$variant" -e class com.airplane.scheduler.RealSession \
+        com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/$variant.txt"
+    adb logcat -d -s REAL_SESSION:I > "$out/$variant-events.txt"
+    adb exec-out run-as com.airplane.scheduler cat shared_prefs/native_scheduler.xml > "$out/$variant-state.xml"
+    adb exec-out run-as com.airplane.scheduler cat no_backup/observer-events > "$out/$variant-observer.txt" || true
+    adb shell settings get global airplane_mode_on > "$out/$variant-final-setting.txt"
+    grep -q 'OK (1 test)' "$out/$variant.txt" || failed=1
+done
+exit "$failed"
