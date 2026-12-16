@@ -61,6 +61,10 @@ verify_content_delivery() {
 
 content_tests() {
     local observer=com.airplane.scheduler.ContentObservationIntegrationTest
+    if [[ "${AUTOMATION_LAB:-}" == 1 ]]; then
+        source tool/test_automation_lifecycle.sh
+        automation_lifecycle
+    fi
     "$adb" shell settings put system screen_off_timeout 600000
     prepare_content_fixture
     run_tests "content-$api.txt" -e managedFixture true \

@@ -1,0 +1,66 @@
+name: Automation lifecycle controls
+run-name: Exercise device restrictions and upgrade on disposable Android images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [pre-release/automation-consolidation]
+    paths: [.github/workflows/automation-validation.yml, tool/test_automation_lifecycle.sh]
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: ${{ github.sha }}
+  AUTOMATION_LAB: '1'
+  VERSION_NAME: '1.14.0'
+
+jobs:
+  android-integration:
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/automation-consolidation'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/experimental-android-tools
+      - name: Exercise Resume and content observation
+        env:
+          DETECTION_EMULATOR_API: ${{ matrix.api }}
+        run: |
+          flutter precache --android
+          flutter pub get --enforce-lockfile
+          test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
+          if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
+          sudo apt-get -o Acquire::Retries=3 update
+          mkdir "$RUNNER_TEMP/baseline"
+          git archive 24245940bf20c98b48cfc7267ab5a72a70d83233 | tar -xf - -C "$RUNNER_TEMP/baseline"
+          (
+            cd "$RUNNER_TEMP/baseline"
+            flutter pub get --enforce-lockfile
+            flutter build apk --debug --target-platform android-x64 --no-pub
+            cp build/app/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/previous.apk"
+            cd android && ./gradlew --stop
+          )
+          bash tool/test_session_emulator.sh
+      - name: Retain Android integration results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: automation-validation-api${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/automation-api*/
+            ${{ runner.temp }}/draft-assets/*.txt
+            ${{ runner.temp }}/android-tests.txt
+            ${{ runner.temp }}/smart-evidence.txt
+            ${{ runner.temp }}/hybrid-evidence-*.txt
+            ${{ runner.temp }}/content-evidence-*.txt
+          if-no-files-found: warn
