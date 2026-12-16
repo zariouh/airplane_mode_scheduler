@@ -1,0 +1,9 @@
+image,method,result,detection_ms,input_to_authorized_ms,input_to_submitted_ms,input_to_test_write_ms,input_to_success_ms,evaluations,resume_alarm_registrations,deferred_jobs,main_screen_registrations,observer_registrations,observer_off_events,observer_ms,observer_edge_to_cleanup_ms,observer_cpu_tick_delta,instrumented_span_ms,observer_fallbacks,command_wake_locks,wake_lock_trace_interval_ms,main_sample_interval_ms,main_cpu_delta_ms,rss_samples_kib,fixture_writes
+on-demand-setting-journey-api35,standard,ON and OFF,173,7109,7117,7122,7318,2,2,0,0,0,0,,,,90361,0,1,177,5018,2,141068 141068,3
+on-demand-setting-journey-api35,scheduled,ON and OFF,1026,7111,7121,7125,7324,2,2,0,0,0,0,,,,92055,0,1,170,5014,3,141188 141188,3
+on-demand-setting-journey-api35,managed,ON and OFF,1031,932,968,982,1176,2,1,1,1,0,0,,,,85529,0,1,186,5016,3,141052 141052,3
+on-demand-setting-journey-api35,observer,ON and OFF,1040,1002,1063,1077,1273,2,1,1,0,1,1,13906,145,0,85978,0,1,186,5036,4,141808 110908 141936 111164,3
+on-demand-setting-journey-api36,standard,ON and OFF,239,7107,7123,7129,7307,2,2,0,0,0,0,,,,90563,0,1,178,5015,9,145968 145800,3
+on-demand-setting-journey-api36,scheduled,ON and OFF,1020,7108,7118,7135,7324,2,2,0,0,0,0,,,,92056,0,1,189,5013,2,145928 145928,3
+on-demand-setting-journey-api36,managed,ON and OFF,1033,893,956,965,1164,2,1,1,1,0,0,,,,86101,0,1,196,5014,2,146116 146116,3
+on-demand-setting-journey-api36,observer,ON and OFF,1033,953,976,984,1170,2,1,1,0,1,1,13653,116,0,86001,0,1,176,5038,8,146744 116172 146400 116556,3
