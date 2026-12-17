@@ -57,7 +57,7 @@ internal class SchedulerDiagnostics(private val prefs: SharedPreferences, privat
     private companion object {
         val LIFECYCLE_EVENTS = listOf(
             "Smart Resume observer", "Smart Resume deferred job fallback", "Smart Resume settling",
-            "Standard detection fallback", "Auto-resume requested", "Auto-resume evaluated",
+            "Detection ", "Content job delivered", "Content observation", "Auto-resume requested", "Auto-resume evaluated",
             "Auto-resume not created", "Auto-resume command", "Auto-resume decision",
             "Automatic ON ", "Consumed completion", "Ownership released", "Interruption detected",
             "Auto-resume cancelled", "Auto-resume suppressed",

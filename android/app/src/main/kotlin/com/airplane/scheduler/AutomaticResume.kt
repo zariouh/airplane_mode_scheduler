@@ -77,9 +77,9 @@ internal data class ResumeRequest(
         canUseOpportunity(now, separate = true) && event >= earliest && event > lastObserverEvent &&
             now - event in 0..LIVE_CHECK_VALID_MS
 
-    fun due(elapsed: Long, periodicObservation: Boolean): Boolean =
+    fun due(elapsed: Long, opportunisticObservation: Boolean): Boolean =
         !waiting && (next?.let { elapsed >= it }
-            ?: (periodicObservation && policy == ResumePolicy.SMART && evaluations == 3))
+            ?: (opportunisticObservation && policy == ResumePolicy.SMART && evaluations == 3))
 
     fun evaluated(elapsed: Long, trigger: ResumeTrigger = ResumeTrigger.ALARM,
         separateEvent: Long? = null): ResumeRequest {

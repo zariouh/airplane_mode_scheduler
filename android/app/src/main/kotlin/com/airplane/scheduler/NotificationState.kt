@@ -59,7 +59,7 @@ internal fun sessionNotice(
         stayPaused = actionsAllowed && request != null, offConfirmed = state.observed == false)
 }
 
-internal enum class NotificationProblem { RESTORE_ON, RESTORE_UNKNOWN, RESTORE_CHECKING, START_FAILED, ROOT, ALARMS }
+internal enum class NotificationProblem { RESTORE_ON, RESTORE_UNKNOWN, RESTORE_CHECKING, START_FAILED, ROOT, ALARMS, DETECTION }
 
 internal fun notificationProblem(
     state: SessionState, relevant: Boolean, root: Boolean, exact: Boolean,
@@ -85,3 +85,7 @@ internal fun notificationProblem(
 }
 
 internal fun problemNotificationsEnabled(explicit: Boolean?): Boolean = explicit == true
+
+internal fun ObservationWindow.detectionProblem(policy: ResumePolicy): String? =
+    repair.episode?.takeIf { repair.due == null && !contentArmed && eligible && interruption == null &&
+        resumeRequest == null && policy != ResumePolicy.MANUAL && !stayPaused && remainingAttempts > 0 }
