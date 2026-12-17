@@ -79,7 +79,16 @@ The [initial Timed run](https://github.com/zariouh/airplane_mode_scheduler/actio
 | 35 inexact | still pending at +9 s, fixture resumed manually | 140 | 97 | 119 |
 | 36 inexact | still pending at +9 s, fixture resumed manually | 113 | 52 | 76 |
 
-All four confirmed OFF and ownership release. The short fixture establishes restoration when ON. It cannot establish permanent failure of a pending alarm. The separate [37-minute protected test](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/50152808483) allows deep idle earlier in the session.
+All four confirmed OFF and ownership release. The short fixture establishes restoration when ON. It cannot establish permanent failure of a pending alarm. The separate [37-minute protected test](https://github.com/zariouh/airplane_mode_scheduler/actions/runs/50152808483) tested a longer interval. All four devices reported quota=1, refused forced idle at entry and still reported INACTIVE at the later sample. The cause of refusal was not isolated. An upcoming alarm is only one possible explanation. These are valid Timed runs with independent restoration, **not verified deep-idle restoration**.
+
+| [37-minute evidence](evidence/50152808483/) | Target elapsed | Receipt elapsed | Late ms | Worker validation | Fixture dispatch | RESTORE late ms | OFF dispatch late ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 35 inexact | 402980 | 584753 | 181773 | 584755 | 584782 | 98 | 122 |
+| 35 exact | 406110 | 406113 | 3 | 406114 | 406132 | 100 | 123 |
+| 36 inexact | 459478 | 684458 | 224980 | 684461 | 684489 | 47 | 69 |
+| 36 exact | 429998 | 430001 | 3 | 430002 | 430023 | 100 | 116 |
+
+Each recorded one post-interruption ON dispatch and setting=1 at follow-up, one OFF dispatch, setting=0 and ownership release. No exact timestamp of the first confirmed automatic ON readback was recorded here. The unchanged minimum gives real precision benefits with exact delivery. Changing it would trade away isolation from the ordinary transition quota. Protected OFF did not fail in these app runs. Before reconsidering the change, verify both delivery paths with genuine idle at the minimum under quota pressure, including overlapping edits and recovery. Do not change the cutoff or add a parallel timer to mask that risk.
 
 ### Verification and limits
 

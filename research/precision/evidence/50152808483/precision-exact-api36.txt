@@ -1,0 +1,21 @@
+12-17 20:48:00.010  2547  2547 I REAL_SESSION: alarm [schedule, 1728c396-411e-48da-bff6-768e6692db33] wall=1797540480009
+12-17 20:48:00.043  2547  4751 I REAL_SESSION: journey dispatch target=true wall=1797540480043 elapsed=126768 pid=2547 cpuMs=892
+12-17 20:48:00.373  2547  2693 I REAL_SESSION: scheduled ON confirmed elapsed=127098 setting=1
+12-17 20:48:00.450  2547  2693 I REAL_SESSION: ordinary content observation registered elapsed=127175 setting=1
+12-17 20:48:03.278  2547  2693 I REAL_SESSION: pause detected elapsed=130003 setting=0
+12-17 20:48:03.278  2547  2693 I REAL_SESSION: journey due=429998 offWall=1797542700000 elapsed=130003 pid=2547 cpuMs=1168
+12-17 20:48:03.347  2547  2693 I REAL_SESSION: journey quota=1 elapsed=130071 pid=2547 cpuMs=1181
+12-17 20:48:03.404  2547  2693 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=130129 pid=2547 cpuMs=1183
+12-17 20:53:03.276  2547  2547 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=430001
+12-17 20:53:03.277  2547  2768 I REAL_SESSION: validate elapsed=430002
+12-17 20:53:03.297  2547  4751 I REAL_SESSION: journey dispatch target=true wall=1797540783297 elapsed=430023 pid=2547 cpuMs=1226
+12-17 20:57:22.281  2547  2693 I REAL_SESSION: journey after minimum setting=1 idle=INACTIVE elapsed=689007 pid=2547 cpuMs=1269
+12-17 20:57:22.282  2547  2693 I REAL_SESSION: journey after wait wall=1797541042282 elapsed=689007 pid=2547 cpuMs=1269
+12-17 20:57:22.282  2547  2693 I REAL_SESSION: journey waiting original OFF wall=1797541042282 elapsed=689007 pid=2547 cpuMs=1270
+12-17 21:25:00.100  2547  2547 I REAL_SESSION: alarm [recovery, restore] wall=1797542700100
+12-17 21:25:00.116  2547  4751 I REAL_SESSION: journey dispatch target=false wall=1797542700116 elapsed=2346841 pid=2547 cpuMs=1297
+12-17 21:25:00.133  2547  2547 I REAL_SESSION: alarm [schedule, 1728c396-411e-48da-bff6-768e6692db33] wall=1797542700133
+12-17 21:25:00.138  2547  2547 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=2346863
+12-17 21:25:03.508  2547  2693 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=2350234 setting=0
+12-17 21:25:03.509  2547  2693 I REAL_SESSION: final setting=0 restore=1798147500000
+OK (1 test)
