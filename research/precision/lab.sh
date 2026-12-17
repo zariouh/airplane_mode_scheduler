@@ -40,7 +40,14 @@ sleep 25
 count=1
 gap=5
 case "$PROFILE" in
-    restricted) adb shell device_config put alarm_manager allow_while_idle_quota 1 ;;
+    restricted)
+        adb shell device_config override alarm_manager allow_while_idle_quota 1 || true
+        adb shell device_config put alarm_manager allow_while_idle_quota 1
+        adb shell device_config get alarm_manager allow_while_idle_quota
+        sleep 3
+        adb shell dumpsys alarm | grep allow_while_idle_quota
+        ;;
+    gap*) gap=${PROFILE#gap} ;;
     repeat) count=3; gap=6 ;;
     saver) gap=9; adb shell cmd power set-mode 1 ;;
 esac
@@ -59,7 +66,7 @@ if [[ "$PROFILE" != saver ]];then adb shell cmd deviceidle force-idle;fi
 snapshot(){
     adb shell cat /proc/uptime
     adb shell cmd deviceidle get deep
-    adb shell dumpsys alarm | grep -E 'allow_while_idle_(compat_)?(quota|window)|org.goairplane.precision|^ *whenElapsed=' | grep -v 'whenElapsed=' |head -60 || true
+    adb shell dumpsys alarm | grep -A4 -E 'allow_while_idle_(compat_)?(quota|window)|org.goairplane.precision|^ *whenElapsed=' | grep -v 'whenElapsed=' |head -120 || true
 }
 snapshot
 sleep 250

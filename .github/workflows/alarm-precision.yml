@@ -8,16 +8,18 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 36
+    timeout-minutes: 44
     strategy:
       fail-fast: false
       matrix:
         api: [35, 36]
         mode: [exact, inexact]
-        profile: [normal, restricted, repeat, saver]
+        profile: [restricted]
         include:
-          - {api: 35, mode: plain, profile: normal}
-          - {api: 36, mode: plain, profile: normal}
+          - {api: 35, mode: exact, profile: gap10}
+          - {api: 36, mode: exact, profile: gap15}
+          - {api: 35, mode: exact, profile: gap30}
+          - {api: 36, mode: exact, profile: gap4}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
