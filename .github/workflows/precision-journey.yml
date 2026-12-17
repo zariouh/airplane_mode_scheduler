@@ -1,4 +1,4 @@
-name: Verify protected restoration under confirmed quota pressure
+name: Long protected idle window with one exact slot
 on:
   push:
     branches: [experimental/auto-resume-alarm-precision]
@@ -18,7 +18,7 @@ jobs:
         api: [35, 36]
     name: Scheduler journey ${{ matrix.mode }} API ${{ matrix.api }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

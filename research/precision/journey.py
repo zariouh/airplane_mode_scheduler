@@ -44,7 +44,7 @@ swap(native/'SchedulerRuntime.kt','if (monitor.validResumeAlarm(path[0], path[1]
 if os.environ['MODE']=='exact':
     swap(native/'SessionMonitor.kt','alarms.setAndAllowWhileIdle(', 'alarms.setExactAndAllowWhileIdle(')
 if os.environ.get("PROFILE")=="protected":
-    swap(p,'start.plusMinutes(30)','start.plusMinutes(11)')
+    swap(p,'start.plusMinutes(30)','start.plusMinutes(37)')
     swap(p,'ResumePolicy.SMART.wire','ResumePolicy.TIMED.wire')
     swap(p,'shell("cmd deviceidle whitelist +${ctx.packageName}")','shell("cmd deviceidle whitelist -${ctx.packageName}")')
     section(p,'                val tokens =','            } else if (variant != "uninterrupted")', '''                shell("cmd connectivity airplane-mode disable")
@@ -54,14 +54,14 @@ if os.environ.get("PROFILE")=="protected":
                 check(due-request.getLong("detected")==300000L)
                 stamp("due=$due offWall=$deadline")
                 shell("dumpsys battery unplug")
-                stamp("quota="+shell("dumpsys alarm | grep allow_while_idle_quota"))
+                stamp("quota="+shell("device_config get alarm_manager allow_while_idle_quota"))
                 shell("input keyevent KEYCODE_SLEEP")
                 stamp(shell("cmd deviceidle force-idle"))
                 SystemClock.sleep((due-SystemClock.elapsedRealtime()-1000L).coerceAtLeast(0))
                 check(read()==0 && window().getInt("automaticAttempts")==0)
-                SystemClock.sleep(10000)
+                SystemClock.sleep(260000)
                 stamp("after minimum setting="+read()+" idle="+shell("cmd deviceidle get deep"))
-                stamp(shell("dumpsys alarm | grep -A3 'RTC_WAKEUP .*com.airplane.scheduler' | head -20"))
+                stamp("after wait wall="+System.currentTimeMillis())
                 check(p.getLong("alarm.restore.at",0)==deadline)
                 // Ensure the restoration control actually has an ON setting if the
                 // minimum arrived with too little time left for automatic resume.
