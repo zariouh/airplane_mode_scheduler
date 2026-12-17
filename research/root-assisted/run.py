@@ -75,6 +75,14 @@ sh('appops set --uid', pkg, 'SCHEDULE_EXACT_ALARM allow')
 
 # Each run launches one non-daemon bootstrap at most. The lab host applies an
 # independent timeout and captures only this app's markers. No helper restarts.
+def bootstrap(limit):
+    cmd = ("su 0 /system/bin/timeout "+str(limit)+" /system/bin/env CLASSPATH="+jar+
+           " /system/bin/app_process64 -Xnoimage-dex2oat /system/bin --nice-name=phase9-probe "
+           "com.topjohnwu.superuser.internal.RootServerMain "
+           "'org.goairplane.rootlab/.RootLab$Watch' "+str(uid)+" start")
+    return subprocess.Popen(['adb','shell',cmd],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
+
 def trial(name):
     mode, case, *_ = name.split('-')
     radio = case in ['off','radio']
@@ -95,11 +103,7 @@ def trial(name):
     if mode == 'bound' and until('await_bootstrap', 65 if extended else 20):
         result['bootstrap'] = stamp()
         limit = 5850 if extended else 72
-        cmd = ("su 0 /system/bin/timeout "+str(limit)+" /system/bin/env CLASSPATH="+jar+
-               " /system/bin/app_process64 -Xnoimage-dex2oat /system/bin --nice-name=phase9-probe "
-               "com.topjohnwu.superuser.internal.RootServerMain "
-               "'org.goairplane.rootlab/.RootLab$Watch' "+str(uid)+" start")
-        proc = subprocess.Popen(['adb','shell',cmd],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        proc = bootstrap(limit)
     result['ready'] = until('alarm_registered' if early else 'ready radio=', 40 if extended else 14)
     main = pid(pkg)
     result['originalMain'] = main
@@ -202,7 +206,10 @@ wake()
 sh('am start -W -n',pkg+'/.RootLab --es mode none')
 time.sleep(6)
 sh('am force-stop',pkg)
-if os.getenv('LONG_WAIT') == 'compare':
+if os.getenv('LONG_WAIT') == 'cycles':
+    import cycles
+    cycles.run(sys.modules[__name__])
+elif os.getenv('LONG_WAIT') == 'compare':
     import floor_probe
     from cold import compare
     time.sleep(45)

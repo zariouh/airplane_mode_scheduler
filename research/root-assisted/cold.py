@@ -1,7 +1,6 @@
 """Cold setting job to lock eligibility. One-shot private tokens, no switching."""
 import json
 import re
-import subprocess
 import time
 
 
@@ -38,11 +37,7 @@ def compare(lab):
         proc = None
         if not control and lab.until('await_bootstrap',15):
             result['launch']=lab.stamp()
-            cmd = ("su 0 /system/bin/timeout 375 /system/bin/env CLASSPATH="+lab.jar+
-                   " /system/bin/app_process64 -Xnoimage-dex2oat /system/bin --nice-name=phase9-probe "
-                   "com.topjohnwu.superuser.internal.RootServerMain "
-                   "'org.goairplane.rootlab/.RootLab$Watch' "+str(lab.uid)+" start")
-            proc=subprocess.Popen(['adb','shell',cmd], stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            proc=lab.bootstrap(375)
         if case=='denied':
             lab.until('admission_error',5)
         else:
