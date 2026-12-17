@@ -49,8 +49,8 @@ void main() {
         mode == 'manual' ? findsNothing : findsOneWidget,
       );
       expect(
-        find.textContaining('Keep the phone locked'),
-        mode == 'smart' ? findsOneWidget : findsNothing,
+        find.textContaining('Android may take some time to report'),
+        mode == 'manual' ? findsNothing : findsOneWidget,
       );
       expect(
         find.textContaining('until you choose Resume now'),
@@ -194,55 +194,23 @@ void main() {
     );
   });
 
-  testWidgets('advanced detection offers both modes and reports fallback', (
-    tester,
-  ) async {
-    final service = FakeService({
-      ...snapshotData,
-      'interruptionDetection': 'android_managed',
-      'detectionFallback': true,
-    });
-    await openAutomaticResume(tester, service);
-    expect(find.text('Detecting changes'), findsNothing);
-    await reveal(tester, find.text('Advanced options'));
-    await tester.tap(find.text('Advanced options'));
-    await tester.pumpAndSettle();
-    final detection = find.text('Detecting changes');
-    await reveal(tester, detection);
-    expect(
-      find.text('How Go Airplane notices that you turned airplane mode off.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('Using Standard this session'), findsOneWidget);
-    expect(find.text('Checking again'), findsNothing);
-
-    Future<void> select(String label) async {
-      await reveal(tester, detection);
-      await tester.tap(detection);
-      await tester.pumpAndSettle();
-      final dialog = find.byType(Dialog);
-      expect(
-        find.descendant(
-          of: dialog,
-          matching: find.textContaining('about every 2 hours'),
-        ),
-        findsOneWidget,
+  for (final mode in ['manual', 'timed', 'smart']) {
+    testWidgets('only smart exposes a direct follow-up selector ($mode)', (
+      tester,
+    ) async {
+      await openAutomaticResume(
+        tester,
+        FakeService({...snapshotData, 'interruptionPolicy': mode}),
       );
-      await tester.tap(find.descendant(of: dialog, matching: find.text(label)));
-      await tester.pumpAndSettle();
-    }
-
-    await select('Standard');
-    expect(service.requestArguments['interruptionDetection'], {
-      'mode': 'standard',
+      expect(find.text('Advanced options'), findsNothing);
+      expect(find.text('Detecting changes'), findsNothing);
+      if (mode == 'smart') await reveal(tester, find.text('Checking again'));
+      expect(
+        find.text('Checking again'),
+        mode == 'smart' ? findsOneWidget : findsNothing,
+      );
     });
-    await select('Android-managed');
-    expect(service.requestArguments['interruptionDetection'], {
-      'mode': 'android_managed',
-    });
-    expect(service.requests, isNot(contains('interruptionPreferences')));
-  });
-
+  }
   testWidgets(
     'follow-up reports the effective choice and does not cancel the resume',
     (tester) async {
@@ -254,12 +222,13 @@ void main() {
         'autoResumePolicy': 'smart',
       });
       await openAutomaticResume(tester, service);
-      await reveal(tester, find.text('Advanced options'));
-      await tester.tap(find.text('Advanced options'));
       await tester.pumpAndSettle();
       final row = find.text('Checking again');
       await reveal(tester, row);
-      expect(find.textContaining('Using Standard now.'), findsOneWidget);
+      expect(
+        find.textContaining('Using scheduled checks now.'),
+        findsOneWidget,
+      );
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(
@@ -269,7 +238,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Dialog),
-          matching: find.text('Standard'),
+          matching: find.text('Scheduled checks'),
         ),
       );
       await tester.pumpAndSettle();
@@ -294,74 +263,33 @@ void main() {
     },
   );
 
-  for (final fallback in [false, true]) {
-    testWidgets(
-      'saved observer unavailable during Standard detection, fallback=$fallback',
-      (tester) async {
-        final service = FakeService({
+  for (final reason in ['expired', 'denied', 'lost']) {
+    testWidgets('observer keeps saved selection during $reason', (
+      tester,
+    ) async {
+      await openAutomaticResume(
+        tester,
+        FakeService({
           ...snapshotData,
           'interruptionPolicy': 'smart',
-          'interruptionDetection': fallback ? 'android_managed' : 'standard',
-          'detectionFallback': fallback,
           'smartResumeFollowUp': 'on_demand',
+          'observerFallback': true,
+          'observerReason': reason,
           'smartResumeFollowUpEffective': 'android_managed',
           'autoResumePolicy': 'smart',
-        });
-        await openAutomaticResume(tester, service);
-        Future<void> open(String title) async {
-          await reveal(tester, find.text(title));
-          await tester.tap(find.text(title));
-          await tester.pumpAndSettle();
-        }
-
-        await open('Advanced options');
-        expect(find.text('On-demand observer'), findsOneWidget);
-        expect(find.text('Open Android battery settings'), findsNothing);
-        await open('Checking again');
-        expect(
-          find.descendant(
-            of: find.byType(Dialog),
-            matching: find.text('On-demand observer'),
-          ),
-          findsNothing,
-        );
-        expect(
-          find.descendant(
-            of: find.byType(Dialog),
-            matching: find.textContaining(
-              fallback ? 'unavailable while' : 'under Detecting changes',
-            ),
-          ),
-          findsOneWidget,
-        );
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        if (!fallback) {
-          await open('Detecting changes');
-          await tester.tap(
-            find.descendant(
-              of: find.byType(Dialog),
-              matching: find.text('Android-managed'),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(
-            find.textContaining('Using Android-managed now.'),
-            findsOneWidget,
-          );
-          await open('Checking again');
-          expect(
-            find.descendant(
-              of: find.byType(Dialog),
-              matching: find.text('On-demand observer'),
-            ),
-            findsOneWidget,
-          );
-        }
-        expect(service.requests, isNot(contains('smartResumeFollowUp')));
-        expect(service.requests, isNot(contains('interruptionPreferences')));
-      },
-    );
+        }),
+      );
+      await reveal(tester, find.text('Checking again'));
+      expect(find.text('On-demand observer'), findsOneWidget);
+      expect(
+        find.textContaining(
+          reason == 'expired'
+              ? '90-minute observation period'
+              : 'Using Android-managed checks for this pause.',
+        ),
+        findsOneWidget,
+      );
+    });
   }
 
   testWidgets('on-demand follow-up shows optional Android battery access', (
@@ -370,11 +298,8 @@ void main() {
     final service = FakeService({
       ...snapshotData,
       'interruptionPolicy': 'smart',
-      'interruptionDetection': 'android_managed',
     });
     await openAutomaticResume(tester, service);
-    await reveal(tester, find.text('Advanced options'));
-    await tester.tap(find.text('Advanced options'));
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Checking again'));
     await tester.tap(find.text('Checking again'));
@@ -425,7 +350,10 @@ void main() {
             service,
             appearance: (palette: palette, mode: mode),
           );
-          expect(find.textContaining('locked and resting'), findsOneWidget);
+          expect(
+            find.textContaining('Smart Resume available after'),
+            findsOneWidget,
+          );
           await reveal(tester, find.text('Stay paused'));
           await tester.tap(find.text('Stay paused'));
           await tester.pumpAndSettle();
@@ -929,7 +857,7 @@ void main() {
       'restorationOwned': true,
     });
     await openApp(tester, service);
-    expect(find.text('Scheduling paused'), findsOneWidget);
+    expect(find.text('Session paused'), findsOneWidget);
     expect(find.text(resumeOnMessage), findsOneWidget);
     expect(find.textContaining('switch-off'), findsNothing);
     await reveal(tester, find.text('Paused'));
@@ -942,7 +870,7 @@ void main() {
     await tester.tap(find.text('Resume now'));
     await tester.pumpAndSettle();
     expect(service.requests, contains('resumeAutomation'));
-    expect(find.text('Scheduling paused'), findsNothing);
+    expect(find.text('Session paused'), findsNothing);
     expect(find.text('Automatic scheduling resumed.'), findsOneWidget);
   });
 
@@ -1284,7 +1212,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Turning airplane mode on…'), findsOneWidget);
-    expect(find.text('Scheduling paused'), findsNothing);
+    expect(find.text('Session paused'), findsNothing);
     expect(find.text('Airplane mode needs attention'), findsNothing);
     expect(find.text(systemAirplaneSettingsLabel), findsNothing);
   });
@@ -1586,13 +1514,6 @@ class FakeService extends SchedulerService {
       return recoveryResult!;
     }
     if (method == 'setEnabled') return initial;
-    if (method == 'interruptionDetection') {
-      return initial = {
-        ...initial,
-        'interruptionDetection': arguments?['mode'],
-        'detectionFallback': false,
-      };
-    }
     if (method == 'interruptionPreferences') {
       return initial = {
         ...initial,

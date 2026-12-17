@@ -1,7 +1,7 @@
 name: On-demand Smart Resume setting and original OFF verification
 on:
   push:
-    branches: [pre-release/automation-consolidation]
+    branches: [pre-release/retire-standard-detection]
     paths: [.github/workflows/on-demand-switching.yml]
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   baseline:
-    if: github.ref == 'refs/heads/pre-release/automation-consolidation'
+    if: github.ref == 'refs/heads/pre-release/retire-standard-detection'
     strategy:
       fail-fast: false
       matrix:

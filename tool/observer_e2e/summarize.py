@@ -84,7 +84,7 @@ def summarize(folder, method):
 
 if __name__ == "__main__":
     rows = [summarize(Path(folder), method) for folder in sys.argv[1:]
-            for method in ("standard", "scheduled", "managed", "observer")]
+            for method in ("scheduled", "managed", "observer")]
     writer = csv.DictWriter(sys.stdout, lineterminator="\n", fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
     writer.writeheader()
     writer.writerows(rows)

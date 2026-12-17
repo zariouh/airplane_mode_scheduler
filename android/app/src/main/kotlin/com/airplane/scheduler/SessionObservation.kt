@@ -7,39 +7,44 @@ internal const val MAX_AUTOMATIC_ATTEMPTS = 3
 internal fun migratedAttempts(count: Int?, legacy: Boolean): Int =
     (count ?: if (legacy) 1 else 0).takeIf { it in 0..MAX_AUTOMATIC_ATTEMPTS } ?: MAX_AUTOMATIC_ATTEMPTS
 
-internal const val CONTINUOUS_MS = 90 * 60_000L
-internal const val PERIOD_MS = 2 * 60 * 60_000L
+internal const val MAX_REPAIRS = 3
+internal const val REPAIR_DELAY = 60_000L
 
-internal enum class DetectionMode(val wire: String) {
-    STANDARD("standard"),
-    ANDROID_MANAGED("android_managed");
-
-    companion object {
-        fun read(value: String?) = entries.firstOrNull { it.wire == value } ?: STANDARD
+/** Reservations are spent before calling AlarmManager, even if admission fails. */
+internal data class DetectionRepair(
+    val used: Int = 0,
+    val episode: String? = null,
+    val reason: String? = null,
+    val due: Long? = null,
+    val retryAfter: Long = 0,
+) {
+    fun failed(id: String, why: String, elapsed: Long, canSchedule: Boolean): DetectionRepair {
+        val reserve = episode == null && used < MAX_REPAIRS && canSchedule
+        return copy(used = if (reserve) used + 1 else used, episode = episode ?: id, reason = why,
+            due = if (reserve) elapsed + REPAIR_DELAY else due, retryAfter = elapsed + REPAIR_DELAY)
     }
+
+    fun accepts(token: String, elapsed: Long) = episode == token && due != null && elapsed >= due
+    fun restored() = DetectionRepair(used)
+    fun invalidate() = copy(due = null, retryAfter = 0)
 }
 
-/** Both deadlines use elapsedRealtime (including sleep) within the recorded boot. */
 internal data class ObservationWindow(
     val id: String,
     val confirmedAt: Long,
     val boot: Int,
-    val cutoff: Long,
-    val periodic: Boolean,
-    val nextCheck: Long,
     val end: Long,
     val members: Set<String>,
     val interruption: String? = null,
     val dismissed: Boolean = false,
     val detectedAt: Long = 0,
-    val sampledPeriodically: Boolean = false,
     val resumed: Boolean = false,
     val resumeRequest: ResumeRequest? = null,
     val automaticAttempts: Int = 0,
     val stayPaused: Boolean = false,
     val eligible: Boolean = true,
     val contentArmed: Boolean = false,
-    val contentFailure: String? = null,
+    val repair: DetectionRepair = DetectionRepair(),
     val attemptedPause: String? = null,
     val automaticCommand: String? = null,
 ) {
@@ -58,23 +63,8 @@ internal data class ObservationWindow(
         if (automaticCommand != id || automaticAttempts <= 0) this else
             copy(automaticAttempts = automaticAttempts - 1, automaticCommand = null, attemptedPause = null)
 
-    fun advance(elapsed: Long, wall: Long, currentBoot: Int): ObservationWindow {
-        if (boot != currentBoot || currentBoot < 0 && !periodic) {
-            // Wall time can change across reboot. Never mint another continuous budget.
-            val wallAnchor = confirmedAt + CONTINUOUS_MS
-            val delay = if (wall < wallAnchor) PERIOD_MS + (wallAnchor - wall).coerceAtMost(CONTINUOUS_MS)
-                else PERIOD_MS - (wall - wallAnchor) % PERIOD_MS
-            return copy(boot = currentBoot, cutoff = elapsed, periodic = true, nextCheck = elapsed + delay,
-                resumeRequest = null, contentArmed = false)
-        }
-        if (!periodic && elapsed >= cutoff) return copy(periodic = true)
-        return this
-    }
-
-    fun checked(elapsed: Long): ObservationWindow {
-        if (!periodic || elapsed < nextCheck) return this
-        return copy(nextCheck = nextCheck + ((elapsed - nextCheck) / PERIOD_MS + 1) * PERIOD_MS)
-    }
+    fun onBoot(currentBoot: Int) = if (boot == currentBoot && currentBoot >= 0) this else
+        copy(boot = currentBoot, resumeRequest = null, contentArmed = false, repair = repair.invalidate())
 
     fun continues(plan: SchedulePlan, now: Instant, edit: Boolean = false): Boolean {
         if (now.toEpochMilli() >= end || plan.nextOff == null || plan.active.isEmpty()) return false
@@ -82,9 +72,8 @@ internal data class ObservationWindow(
     }
 
     companion object {
-        fun start(id: String, now: Instant, elapsed: Long, boot: Int, plan: SchedulePlan) =
-            ObservationWindow(id, now.toEpochMilli(), boot, elapsed + CONTINUOUS_MS, false,
-                elapsed + CONTINUOUS_MS + PERIOD_MS, requireNotNull(plan.nextOff).toEpochMilli(), plan.active)
+        fun start(id: String, now: Instant, boot: Int, plan: SchedulePlan) =
+            ObservationWindow(id, now.toEpochMilli(), boot, requireNotNull(plan.nextOff).toEpochMilli(), plan.active)
     }
 }
 

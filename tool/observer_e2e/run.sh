@@ -37,7 +37,7 @@ adb shell wm dismiss-keyguard
 adb install -r -g build/app/outputs/apk/debug/app-debug.apk
 adb install -r -g build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 failed=0
-for variant in journey uninterrupted standard scheduled managed observer; do
+for variant in journey uninterrupted scheduled managed observer; do
     adb shell pm clear com.airplane.scheduler
     adb logcat -c
     adb shell am instrument -w -e variant "$variant" -e class com.airplane.scheduler.RealSession \

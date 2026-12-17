@@ -9,7 +9,7 @@ prepare_content_fixture() {
     # Reproduce an app that has actually been opened and then backgrounded.
     # Force-stopping before seeding would test a stopped package, and simply
     # starting instrumentation does not count as a user opening the app.
-    run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
+    run_tests fixture-setup.txt -e prepareFixture true -e prepareReboot "${1:-false}" -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
     "$adb" shell am start -W --activity-clear-task \
         -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
         -n com.airplane.scheduler/.MainActivity
@@ -70,8 +70,39 @@ content_tests() {
     run_tests "content-$api.txt" -e managedFixture true \
         -e class "$observer#realContentChangeRearmsAndCanPauseWithoutOwningTheOffDeadline"
     prepare_content_fixture
+    run_tests "content-missing-$api.txt" -e managedFixture true -e class "$observer#seedConfirmedLossForColdRepair"
+    # Confirmed loss at the end of the first test armed a real one-shot repair.
+    # No app calls between process exit and delivery. ADB reads only persisted data.
+    local evidence="$RUNNER_TEMP/content-recovery-$api.txt"
+    "$adb" shell am kill com.airplane.scheduler
+    "$adb" shell dumpsys alarm | grep -F 'com.airplane.scheduler.DETECTION_REPAIR' > "$evidence" || true
+    "$adb" shell cmd connectivity airplane-mode disable
+    for _ in {1..75}; do
+        if read_content_trace | grep -Fq 'Detection recovery result'; then break; fi
+        sleep 2
+    done
+    read_content_trace >> "$evidence"
+    read_native_preferences > "$RUNNER_TEMP/repair-state.xml"
+    python3 - "$RUNNER_TEMP/repair-state.xml" <<'RECOVERY' | tee -a "$evidence"
+import json, sys, xml.etree.ElementTree as ET
+p = {x.get("name"): x.get("value", x.text) for x in ET.parse(sys.argv[1]).getroot()}
+w = json.loads(p["observationWindow"])
+assert int(p["alarm.restore.at"]) == w["end"] and w["repairUsed"] == 1
+assert w["automaticAttempts"] == 0
+if "repairDue" in w:
+    print("Recovery still pending at observation limit")
+else:
+    trace = p["boundedDiagnosticTrace"]
+    assert trace.count("Detection recovery delivered") == 1
+    assert trace.count("Interruption detected") == 1  # only the missed OFF
+    req = w["resumeRequest"]
+    assert req["earliest"] - req["detected"] == 900000
+    assert req["pause"] == w["pause"]
+    print("Recovered OFF, no automatic command, wait starts at detection, protected end", w["end"])
+RECOVERY
+    prepare_content_fixture
     run_tests "content-rejection-$api.txt" -e managedFixture true \
-        -e class "$observer#registrationAndRearmRejectionLatchStandardWithoutResettingItsBudget"
+        -e class "$observer#registrationAndRearmRejectionAreBounded"
 
     prepare_content_fixture
     run_tests "content-compatibility-$api.txt" -e managedFixture true \
@@ -97,7 +128,7 @@ content_tests() {
     fi
 
     # A non-persisted content job must be rebuilt by the real boot reconciliation.
-    prepare_content_fixture
+    prepare_content_fixture true
     run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e rebootFixture true \
         -e class "$observer#seedForColdDeliveryOrReboot"
     # Preserve the fixture's recent-use state and granted alarm access across
@@ -108,6 +139,14 @@ content_tests() {
     local before_boot after_boot
     before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
     [[ "$before_boot" =~ ^[0-9]+$ ]]
+    # Check the manifest before and after a real reboot. Flush the disposable
+    # device's filesystem so the test does not model a sudden power loss.
+    verify_boot_receiver() {
+        "$adb" shell dumpsys package com.airplane.scheduler | grep -E 'User 0:|BootReceiver|enabledComponents|disabledComponents' | tee -a "$RUNNER_TEMP/content-boot-$api.txt"
+        "$adb" shell cmd package query-receivers --components --user 0 -a android.intent.action.BOOT_COMPLETED -p com.airplane.scheduler | tee -a "$RUNNER_TEMP/content-boot-$api.txt"
+    }
+    verify_boot_receiver
+    "$adb" shell sync
     "$adb" reboot
     timeout 90s "$adb" wait-for-device
     for _ in {1..90}; do
@@ -119,7 +158,8 @@ content_tests() {
     wait_for_boot
     "$adb" shell input keyevent KEYCODE_WAKEUP
     "$adb" shell wm dismiss-keyguard
-    for _ in {1..45}; do
+    verify_boot_receiver
+    for _ in {1..90}; do
         if read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED' &&
            "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting; then break; fi
         sleep 1

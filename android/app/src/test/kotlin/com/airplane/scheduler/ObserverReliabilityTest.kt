@@ -8,7 +8,7 @@ class ObserverReliabilityTest {
     private val now = Instant.parse("2026-12-13T23:00:00Z")
     private val end = now.plusSeconds(9 * 3600)
     private val plan = SchedulePlan(setOf("sleep"), emptyList(), null, end)
-    private val session = ObservationWindow.start("session", now, 0, 4, plan)
+    private val session = ObservationWindow.start("session", now, 4, plan)
     private val paused = SessionState(owned = true, observed = false, manualUntil = end,
         overrideReason = OverrideReason.ANDROID_OFF)
 
@@ -93,11 +93,11 @@ class ObserverReliabilityTest {
                 assertEquals(index, w.automaticAttempts)
                 w = w.copy(interruption = null, dismissed = true, members = setOf("sleep", "overlap"))
                 assertTrue(w.continues(plan, at))
-                assertEquals(index, w.advance(1, at.toEpochMilli(), 5).automaticAttempts)
+                assertEquals(index, w.onBoot(5).automaticAttempts)
                 assertEquals(end.toEpochMilli(), w.end)
             }
             assertEquals(0, w.remainingAttempts)
-            assertEquals(3, ObservationWindow.start("next", now, 0, 4, plan).remainingAttempts)
+            assertEquals(3, ObservationWindow.start("next", now, 4, plan).remainingAttempts)
         }
     }
 
@@ -160,7 +160,7 @@ class ObserverReliabilityTest {
                 assertEquals(due, waiting.canUseOpportunity(at))
                 assertNotNull(waiting.deferredGeneration)
                 assertEquals(req.earliest, req.alarmAt)
-                assertEquals(CONTINUOUS_MS, session.advance(at, now.plusMillis(at).toEpochMilli(), 4).cutoff)
+                assertNull(session.onBoot(4).repair.due)
             }
             assertFalse(req.acceptsObserverEvent(req.earliest, req.earliest + LIVE_CHECK_VALID_MS + 1))
         }

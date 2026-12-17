@@ -22,7 +22,7 @@ internal enum class NoticeChannel(val id: String, val label: String, val importa
     SESSION("session_controls", "Session controls", NotificationManager.IMPORTANCE_LOW),
     UPDATES("airplane_execution", "Start and end updates", NotificationManager.IMPORTANCE_LOW),
     PROBLEMS("schedule_problems", "Problems needing attention", NotificationManager.IMPORTANCE_DEFAULT),
-    SERVICE("session_observer", "Session monitoring", NotificationManager.IMPORTANCE_LOW);
+    SERVICE("session_observer", "Smart Resume", NotificationManager.IMPORTANCE_LOW);
 }
 
 internal class NotificationPreferences(context: Context, private val prefs: SharedPreferences) {
@@ -65,9 +65,6 @@ internal class ScheduleNotifications(private val context: Context, private val p
 
     fun failedStart() { startFailed = true }
 
-    fun serviceNotice(): Notification = builder(NoticeChannel.SERVICE, Message("Session monitoring",
-        "Available while the session runs.")).setOngoing(true).setSilent(true).build()
-
     fun render(state: SessionState, window: ObservationWindow?, plan: SchedulePlan, protectedOff: Instant?,
         now: Instant, root: Boolean, exact: Boolean, policy: ResumePolicy, fresh: Boolean,
         actionsAllowed: Boolean = true) = safely("reconcile") {
@@ -95,7 +92,8 @@ internal class ScheduleNotifications(private val context: Context, private val p
         if (failureEnd != previousStartFailure) prefs.edit().putLong("noticeStartFailureEnd", failureEnd).apply()
         val problem = notificationProblem(state, plan.active.isNotEmpty() || plan.nextOn != null || state.owned,
             root, exact, failed, fresh, prefs.getString("noticeProblemFamily", null) == "restoration")
-        safely("problem") { showProblem(problem, state) }
+        val episode = window?.detectionProblem(policy)?.takeIf { state.owned && !state.interrupted() && !state.pendingOn }
+        safely("problem") { showProblem(problem ?: episode?.let { NotificationProblem.DETECTION }, state, episode) }
         safely("receipt") { updateReceipts(state, window, model, now, plan, fresh, canShowSession) }
     }
 
@@ -141,7 +139,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
         if (newInterruption) prefs.edit().putString("lastNoticeInterruption", model.pause).apply()
     }
 
-    private fun showProblem(problem: NotificationProblem?, state: SessionState) {
+    private fun showProblem(problem: NotificationProblem?, state: SessionState, episode: String?) {
         val previous = prefs.getString("noticeProblemFamily", null)
         if (problem == null) {
             cancel(PROBLEM_ID)
@@ -153,7 +151,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
         }
         val restoration = problem in setOf(NotificationProblem.RESTORE_ON, NotificationProblem.RESTORE_UNKNOWN,
             NotificationProblem.RESTORE_CHECKING)
-        val family = if (restoration) "restoration" else problem.name
+        val family = if (restoration) "restoration" else if (problem == NotificationProblem.DETECTION) "detection/$episode" else problem.name
         val token = prefs.getString("noticeProblemToken", null).takeIf { previous == family }
             ?: UUID.randomUUID().toString().also {
                 prefs.edit().putString("noticeProblemFamily", family).putString("noticeProblemToken", it).apply()
@@ -173,10 +171,14 @@ internal class ScheduleNotifications(private val context: Context, private val p
                     "Go Airplane may retry. You can check airplane mode in Android settings.")
             NotificationProblem.RESTORE_CHECKING -> Message("Checking airplane mode", "Airplane mode was off at the last check.")
             NotificationProblem.START_FAILED -> Message("Couldn’t turn airplane mode on", "The session could not start.")
+            NotificationProblem.DETECTION -> Message("Automatic resume unavailable",
+                "Go Airplane couldn’t detect changes in the background. Open the app to check your session.")
             NotificationProblem.ROOT -> Message("Root access needed", "Automatic switching is unavailable.")
             NotificationProblem.ALARMS -> Message("Alarm access needed", "Allow Alarms & reminders for scheduling.")
         }
-        val newProblem = prefs.getString("lastAlertedProblemNotice", null) != token
+        val newProblem = if (problem == NotificationProblem.DETECTION)
+            prefs.getString("lastDetectionAlert", null) != episode
+        else prefs.getString("lastAlertedProblemNotice", null) != token
         publish(PROBLEM_ID, NoticeChannel.PROBLEMS, "$token/$problem/$message", problem.name) {
             val b = builder(NoticeChannel.PROBLEMS, message).setSilent(!newProblem).setOnlyAlertOnce(!newProblem)
                 .setDeleteIntent(action(SessionMonitor.DISMISS, "problem", token))
@@ -188,7 +190,10 @@ internal class ScheduleNotifications(private val context: Context, private val p
             }
             b.build()
         }
-        if (newProblem) prefs.edit().putString("lastAlertedProblemNotice", token).apply()
+        if (newProblem) {
+            if (problem == NotificationProblem.DETECTION) prefs.edit().putString("lastDetectionAlert", episode).apply()
+            else prefs.edit().putString("lastAlertedProblemNotice", token).apply()
+        }
     }
 
     private fun updateReceipts(state: SessionState, window: ObservationWindow?, model: SessionNotice?, now: Instant,
@@ -321,6 +326,16 @@ internal class ScheduleNotifications(private val context: Context, private val p
         const val SESSION_ID = 32
         const val UPDATE_ID = 1
         const val PROBLEM_ID = 33
+
+        fun renameObserverChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < 26) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val channel = manager.getNotificationChannel(NoticeChannel.SERVICE.id) ?: return
+            if (channel.name != NoticeChannel.SERVICE.label) {
+                channel.name = NoticeChannel.SERVICE.label
+                manager.createNotificationChannel(channel)
+            }
+        }
 
         fun ensureChannel(context: Context, channel: NoticeChannel) {
             if (Build.VERSION.SDK_INT < 26) return

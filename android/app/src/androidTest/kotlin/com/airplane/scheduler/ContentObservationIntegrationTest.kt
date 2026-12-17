@@ -64,7 +64,6 @@ class ContentObservationIntegrationTest {
     private fun window() = JSONObject(prefs.getString("observationWindow", null)!!)
     private fun androidSetting() = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON)
     private fun trace() = prefs.getString("boundedDiagnosticTrace", "")!!
-    private fun choose(mode: DetectionMode) = call("interruptionDetection", mapOf("mode" to mode.wire))
 
     private fun seed(policy: ResumePolicy): SchedulePlan {
         shell("cmd connectivity airplane-mode enable")
@@ -82,7 +81,6 @@ class ContentObservationIntegrationTest {
             .putBoolean("rootAllowed", true).putBoolean("sessionControls", true)
             .putString("interruptionPolicy", policy.wire).putInt("interruptionDelay", 15).commit())
         // Use a native snapshot to register the required OFF, without launching Flutter.
-        choose(DetectionMode.ANDROID_MANAGED)
         call("snapshot")
         return plan
     }
@@ -93,23 +91,23 @@ class ContentObservationIntegrationTest {
             Settings.Global.getUriFor(Settings.Global.AIRPLANE_MODE_ON), 0)),
             pending.triggerContentUris!!.toList())
         assertFalse(pending.isPersisted)
+        assertEquals(0, window().getInt("repairUsed"))
+        assertFalse(window().has("repairDue"))
+        assertFalse(prefs.contains("monitorAlarmAt"))
         assertEquals(JobInfo.NETWORK_TYPE_NONE, pending.networkType)
         assertEquals(end, alarms.nextAlarmClock.triggerTime)
         assertNull(prefs.getString("monitorAlarmId", null))
         if (firstObservation) assertFalse(trace().contains("Observer service entry"))
         await("observer service stopped") {
             val report = call("diagnosticReport")["report"].toString()
-            report.contains("standardInterruptionServiceRunning=false") &&
-                report.lineSequence().any { it.startsWith("Separate Smart Resume observer ") &&
+            report.lineSequence().any { it.startsWith("Separate Smart Resume observer ") &&
                     it.contains("foregroundAvailable=false") && it.contains("listenerRegistered=false") }
         }
     }
 
     @Test fun realContentChangeRearmsAndCanPauseWithoutOwningTheOffDeadline() {
         fixture("managedFixture")
-        assertEquals(DetectionMode.STANDARD, SessionMonitor(context, prefs) {}.detectionMode())
         val end = requireNotNull(seed(ResumePolicy.TIMED).nextOff).toEpochMilli()
-        val cutoff = window().getLong("cutoff")
         assertContentOnly(end)
         val first = requireNotNull(ticket())
 
@@ -148,9 +146,6 @@ class ContentObservationIntegrationTest {
         duplicate.get(10, TimeUnit.SECONDS)
         assertEquals(pause, window().getString("pause"))
 
-        choose(DetectionMode.STANDARD)
-        choose(DetectionMode.ANDROID_MANAGED)
-        assertEquals(cutoff, window().getLong("cutoff"))
         assertEquals(pause, window().getString("pause"))
         assertEquals(request.toString(), window().getJSONObject("resumeRequest").toString())
         assertNull(prefs.getString("monitorAlarmId", null))
@@ -165,20 +160,27 @@ class ContentObservationIntegrationTest {
         await("notification Resume rearmed") { ticket() != null && !window().has("pause") }
         assertContentOnly(end)
 
+    }
+
+    @Test fun seedConfirmedLossForColdRepair() {
+        fixture("managedFixture")
+        val end = requireNotNull(seed(ResumePolicy.TIMED).nextOff).toEpochMilli()
+        assertContentOnly(end)
         // A previously accepted registration disappearing is a concrete failure.
         jobs.cancel(SessionContentJob.ID)
-        assertEquals(true, call("snapshot")["detectionFallback"])
-        assertTrue(window().getString("contentFailure").contains("missing"))
-        assertEquals(cutoff, window().getLong("cutoff"))
+        call("snapshot")
+        assertEquals(1, window().getInt("repairUsed"))
+        assertTrue(window().has("repairDue"))
+        assertTrue(window().getString("repairReason").contains("missing"))
         assertEquals(end, alarms.nextAlarmClock.triggerTime)
         call("snapshot")
         assertNull(ticket())
-        choose(DetectionMode.STANDARD)
-        choose(DetectionMode.ANDROID_MANAGED)
-        assertContentOnly(end, firstObservation = false)
+        assertEquals(1, window().getInt("repairUsed"))
+        // The host now changes the setting after this process exits. Leave the
+        // real ELAPSED_REALTIME_WAKEUP registration in place.
     }
 
-    @Test fun registrationAndRearmRejectionLatchStandardWithoutResettingItsBudget() {
+    @Test fun registrationAndRearmRejectionAreBounded() {
         fixture("managedFixture")
         val scratch = context.getSharedPreferences("content-rejection-fixture", Context.MODE_PRIVATE)
         val now = Instant.now()
@@ -190,35 +192,66 @@ class ContentObservationIntegrationTest {
             if (allow) jobs.schedule(it) else JobScheduler.RESULT_FAILURE
         }) {}
         monitor.confirmed("reject", plan, now)
-        // Keep this fixture in the periodic phase so it never promotes a service.
-        val metadata = JSONObject(scratch.getString("observationWindow", null)!!).put("periodic", true)
-        scratch.edit().putString("observationWindow", metadata.toString()).apply()
+        // Migrate an old observation record without losing its session.
+        val metadata = JSONObject(scratch.getString("observationWindow", null)!!).put("periodic", true).put("next", 44).put("sampled", true)
+            .put("cutoff", 12).put("contentFailure", "old")
+        scratch.edit().clear().putString("interruptionDetection", "standard").putString("observationWindow", metadata.toString()).commit()
         val testMonitor = SessionMonitor(context, scratch, scheduleContent = {
             attempts++
             if (allow) jobs.schedule(it) else JobScheduler.RESULT_FAILURE
         }) {}
         testMonitor.changePolicy(ResumePolicy.SMART, 15)
-        testMonitor.changeDetectionMode(DetectionMode.ANDROID_MANAGED)
         val state = SessionState(owned = true, observed = true)
         try {
             testMonitor.update(state, plan, now, "fixture", true)
-            assertEquals("registration failed (rejected)", testMonitor.window?.contentFailure)
+            assertEquals("registration failed (rejected)", testMonitor.window?.repair?.reason)
             testMonitor.update(state, plan, now, "fixture", true)
             assertEquals(1, attempts)
-            testMonitor.changeDetectionMode(DetectionMode.STANDARD)
-            testMonitor.changeDetectionMode(DetectionMode.ANDROID_MANAGED)
+            assertTrue(scratch.getBoolean("detectionChangeNotice", false))
+            assertFalse(JSONObject(scratch.getString("observationWindow", null)!!).has("cutoff"))
+            assertNotNull(testMonitor.window!!.repair.due)
             allow = true
-            testMonitor.update(state, plan, now, "fixture", true)
+            testMonitor.update(state, plan, now, SessionMonitor.OPEN_SOURCE, true)
+            assertNull(testMonitor.window!!.repair.episode)
             val delivery = ContentDelivery(requireNotNull(ticket()), context)
             assertTrue(testMonitor.acceptsContent(delivery, state, plan, now))
             allow = false
             testMonitor.update(state, plan, now, "fixture", true, delivery = delivery)
-            assertEquals("rearm failed (rejected)", testMonitor.window?.contentFailure)
+            assertEquals("rearm failed (rejected)", testMonitor.window?.repair?.reason)
             assertFalse(delivery.replaced)
             // A real JobService finishes this generation after the fallback setup.
             jobs.cancel(SessionContentJob.ID)
-            assertEquals(metadata.getLong("cutoff"), testMonitor.window?.cutoff)
+            assertEquals(2, testMonitor.window!!.repair.used)
             assertEquals(3, attempts)
+
+            // Accelerate only this fixture's persisted not-before, and load a
+            // fresh monitor. A failed repair must never schedule its successor.
+            val pending = testMonitor.window!!.repair
+            val json = JSONObject(scratch.getString("observationWindow", null)!!).put("repairDue", 1)
+            scratch.edit().putString("observationWindow", json.toString()).commit()
+            var alarmsRequested = 0
+            val restarted = SessionMonitor(context, scratch, scheduleContent = { JobScheduler.RESULT_FAILURE },
+                scheduleRepair = { _, _ -> alarmsRequested++ }) {}
+            val token = requireNotNull(pending.episode)
+            assertFalse(restarted.claimRecovery("wrong", token, state, plan, now))
+            assertFalse(restarted.claimRecovery("reject", token, state, plan, plan.nextOff!!))
+            assertTrue(restarted.claimRecovery("reject", token, state, plan, now))
+            assertFalse(restarted.claimRecovery("reject", token, state, plan, now))
+            restarted.update(state, plan, now, SessionMonitor.RECOVERY_SOURCE, true)
+            repeat(5) { restarted.update(state, plan, now, "foreground", true) }
+            assertEquals(0, alarmsRequested)
+            assertEquals(2, restarted.window!!.repair.used)
+            assertNull(restarted.window!!.repair.due)
+            assertEquals(0, restarted.window!!.automaticAttempts)
+
+            val refused = SessionMonitor(context, scratch, scheduleContent = { JobScheduler.RESULT_SUCCESS },
+                scheduleRepair = { _, _ -> alarmsRequested++; error("injected rejection") }) {}
+            refused.confirmed("next", plan.copy(active = setOf("other"), nextOff = now.plusSeconds(800)), now)
+            val next = plan.copy(active = setOf("other"), nextOff = now.plusSeconds(800))
+            repeat(4) { refused.update(state, next, now, "foreground", true) }
+            assertEquals(1, alarmsRequested)
+            assertEquals("registration failed (verification)", refused.window!!.repair.reason)
+            assertNull(refused.window!!.repair.due)
         } finally {
             testMonitor.update(state, plan.copy(active = emptySet()), now, "fixture cleanup", true)
         }
@@ -228,14 +261,10 @@ class ContentObservationIntegrationTest {
         fixture("managedFixture")
         val end = requireNotNull(seed(ResumePolicy.SMART).nextOff).toEpochMilli()
         fun select(value: String) = call("smartResumeFollowUp", mapOf("mode" to value))
-        choose(DetectionMode.STANDARD)
-        assertEquals("standard", select("on_demand")["smartResumeFollowUp"])
-        choose(DetectionMode.ANDROID_MANAGED)
+        assertEquals("android_managed", select("android_managed")["smartResumeFollowUp"])
         assertEquals("on_demand", select("on_demand")["smartResumeFollowUp"])
         assertEquals("on_demand", select("unknown")["smartResumeFollowUp"])
-        val snapshot = choose(DetectionMode.STANDARD)
-        assertEquals(false, snapshot["observerAvailable"])
-        assertEquals("on_demand", snapshot["smartResumeFollowUp"])
+        select("android_managed")
         shell("cmd connectivity airplane-mode disable")
         await("OFF") { androidSetting() == 0 }
         call("snapshot")
@@ -244,8 +273,7 @@ class ContentObservationIntegrationTest {
         assertNull(first.observerUntil)
         assertFalse(SmartResumeObserver.running(context))
         assertNotNull(prefs.getString("resumeAlarmToken", null))
-        val compatible = choose(DetectionMode.ANDROID_MANAGED)
-        assertEquals(true, compatible["observerAvailable"])
+        val compatible = select("on_demand")
         assertEquals("on_demand", compatible["smartResumeFollowUp"])
         assertEquals("android_managed", compatible["smartResumeFollowUpEffective"])
         assertEquals(first, SessionMonitor(context, prefs) {}.window!!.resumeRequest)

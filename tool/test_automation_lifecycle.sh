@@ -14,6 +14,7 @@ automation_lifecycle() {
         if [[ "$case" == upgrade ]]; then
             "$adb" uninstall "$pkg"
             "$adb" install -g "$RUNNER_TEMP/previous.apk"
+            "$adb" install -r -g "$RUNNER_TEMP/previous-test.apk"
         fi
         prepare_content_fixture
         if [[ "$case" == upgrade ]]; then
@@ -22,6 +23,7 @@ automation_lifecycle() {
             verify_content_delivery pause.txt
             read_native_preferences > "$evidence/before.xml"
             "$adb" install -r build/app/outputs/apk/debug/app-debug.apk
+            "$adb" install -r -g build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             "$adb" shell am start -W -n "$pkg/.MainActivity"
             "$adb" shell input keyevent KEYCODE_HOME
             sleep 3
@@ -33,11 +35,16 @@ def preserved(name):
     p = {v.get('name'): v.get('value',v.text) for v in tree.getroot()}
     w = json.loads(p["observationWindow"])
     req = w["resumeRequest"]
+    if name == "before":
+        assert p["interruptionDetection"] == "android_managed"
+    else:
+        assert "interruptionDetection" not in p and "monitorAlarmId" not in p
+        assert not set(w).intersection({"next", "periodic", "cutoff", "sampled", "contentFailure"})
     return (w["id"],w["pause"],w["automaticAttempts"],w["stayPaused"],req["earliest"],req["detected"],
-            p["interruptionPolicy"],p["smartResumeFollowUp"],p["interruptionDetection"],
+            p["interruptionPolicy"],p["smartResumeFollowUp"],
             p["interruptionDelay"],p["owned"],p["alarm.restore.at"])
 assert preserved("before") == preserved("after")
-print("1.13.7 debug in-place upgrade retained request, preferences, counters and protected OFF")
+print("1.14.1 debug in-place upgrade retained request, preferences, counters and protected OFF")
 PY
             continue
         fi

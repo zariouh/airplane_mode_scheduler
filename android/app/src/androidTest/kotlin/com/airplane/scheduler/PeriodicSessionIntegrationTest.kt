@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -17,17 +18,20 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Cold receiver entry on a fresh emulator, already beyond the observation cutoff. */
+/** Cold receiver entry on a fresh emulator, with persisted legacy work and an obsolete callback. */
 @RunWith(AndroidJUnit4::class)
 class PeriodicSessionIntegrationTest {
     @Test fun prepareDisposableFixtureProcess() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("prepareFixture") == "true")
         require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val reboot = InstrumentationRegistry.getArguments().getString("prepareReboot") == "true"
+        // The reboot fixture must never persist a disabled receiver across a
+        // hard reset. Keep normal startup isolation for all other fixtures.
         context.packageManager.setComponentEnabledSetting(
             android.content.ComponentName(context, BootReceiver::class.java),
-            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP,
+            if (reboot) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP or if (reboot) PackageManager.SYNCHRONOUS else 0,
         )
     }
 
@@ -50,7 +54,7 @@ class PeriodicSessionIntegrationTest {
         assertEquals(end, paused.manualUntil)
         assertTrue(paused.owned)
         assertFalse(monitor.enabled())
-        assertFalse(monitor.continuous())
+        assertFalse(monitor.window!!.contentArmed)
         assertFalse(prefs.contains("monitorAlarmId"))
         assertFalse(manager.activeNotifications.any { it.id == SessionMonitor.SESSION_NOTICE })
     }
@@ -87,14 +91,14 @@ class PeriodicSessionIntegrationTest {
             val uri = Uri.Builder().scheme("scheduler-session").authority(context.packageName)
                 .appendPath("periodic-fixture").appendPath(at.toString()).build()
             PendingIntent.getBroadcast(context, 0, Intent(context, SessionActionReceiver::class.java)
-                .setAction(SessionMonitor.CHECK).setData(uri), PendingIntent.FLAG_IMMUTABLE).send()
+                .setAction("com.airplane.scheduler.OBSERVE").setData(uri), PendingIntent.FLAG_IMMUTABLE).send()
         }
         try {
             monitor.confirmed("periodic-fixture", plan, now.toInstant())
             val at = SystemClock.elapsedRealtime() - 500
             val w = JSONObject(prefs.getString("observationWindow", null)!!).put("periodic", true)
-                .put("cutoff", at - PERIOD_MS).put("next", at)
-            check(prefs.edit().putString("observationWindow", w.toString()).putBoolean("owned", true)
+                .put("cutoff", at - 7_200_000L).put("next", at)
+            check(prefs.edit().remove("contentOnlyV1").putString("observationWindow", w.toString()).putBoolean("owned", true)
                 .putBoolean("rootAllowed", true).putBoolean("observed", true).putBoolean("sessionControls", true)
                 .putString("monitorAlarmId", "periodic-fixture").putLong("monitorAlarmAt", at).commit())
             // Delivery can be deferred. Check the policy on either side of actual forced idle.
@@ -107,10 +111,16 @@ class PeriodicSessionIntegrationTest {
             shell("cmd deviceidle unforce")
             shell("input keyevent KEYCODE_WAKEUP")
             shell("wm dismiss-keyguard")
+            fun reconcile() {
+                val ready = java.util.concurrent.CompletableFuture<Unit>()
+                SchedulerRuntime.get(context).call("snapshot", emptyMap<String, Any>()) { ready.complete(Unit) }
+                ready.get(10, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            reconcile()
             until { notice()?.actions?.size == 1 }
-            assertEquals(at + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
+            assertFalse(prefs.contains("monitorAlarmAt"))
             val atRead = prefs.getLong("sessionReadAt", 0)
-            assertTrue(atRead >= now.toInstant().toEpochMilli())
+            assertFalse(JSONObject(prefs.getString("observationWindow", null)!!).has("periodic"))
             assertTrue(prefs.getBoolean("owned", false))
             assertFalse(trace().contains("Observer registered=true"))
             assertFalse(trace().contains("Observer service entry"))
@@ -120,7 +130,8 @@ class PeriodicSessionIntegrationTest {
             send(at)
             assertEquals(requireNotNull(plan.nextOff).toEpochMilli(), prefs.getLong("manualUntil", 0))
             db.delete(id)
-            send(at + PERIOD_MS)
+            send(at + 7_200_000L)
+            reconcile()
             until { !prefs.contains("observationWindow") && !prefs.contains("monitorAlarmId") }
             assertEquals(atRead, prefs.getLong("sessionReadAt", 0))
             assertFalse(trace().contains("root completion"))

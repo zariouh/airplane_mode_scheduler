@@ -36,9 +36,11 @@ class SessionContentJob : JobService() {
         if (params.jobId != ID) return false
         val delivery = ContentDelivery(ticket, this)
         active = delivery
+        running = ticket
         SchedulerRuntime.get(this).contentChanged(delivery) {
             if (active === delivery) {
                 active = null
+                running = null
                 // Replacing the currently running job under the same ID releases its
                 // lifecycle and carries forward content changes received while processing.
                 if (!delivery.replaced) jobFinished(params, false)
@@ -49,6 +51,7 @@ class SessionContentJob : JobService() {
 
     override fun onStopJob(params: JobParameters): Boolean {
         val delivery = active?.takeIf { it.ticket == params.extras.ticket() } ?: return false
+        running = null
         delivery.stopped = true
         active = null
         // Android may retry an interrupted callback. Explicit cancellation or replacement
@@ -57,6 +60,8 @@ class SessionContentJob : JobService() {
     }
 
     internal companion object {
+        @Volatile var running: ContentTicket? = null
+            private set
         const val ID = 710
 
         fun ticket(job: JobInfo?): ContentTicket? = job?.extras?.ticket()
