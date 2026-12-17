@@ -66,4 +66,5 @@ jobs:
             ${{ runner.temp }}/hybrid-evidence-*.txt
             ${{ runner.temp }}/content-evidence-*.txt
             ${{ runner.temp }}/content-recovery-*.txt
+            ${{ runner.temp }}/content-boot-*.txt
           if-no-files-found: warn

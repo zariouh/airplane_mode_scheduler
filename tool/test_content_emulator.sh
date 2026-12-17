@@ -9,7 +9,7 @@ prepare_content_fixture() {
     # Reproduce an app that has actually been opened and then backgrounded.
     # Force-stopping before seeding would test a stopped package, and simply
     # starting instrumentation does not count as a user opening the app.
-    run_tests fixture-setup.txt -e prepareFixture true -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
+    run_tests fixture-setup.txt -e prepareFixture true -e prepareReboot "${1:-false}" -e class com.airplane.scheduler.PeriodicSessionIntegrationTest#prepareDisposableFixtureProcess
     "$adb" shell am start -W --activity-clear-task \
         -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
         -n com.airplane.scheduler/.MainActivity
@@ -128,7 +128,7 @@ RECOVERY
     fi
 
     # A non-persisted content job must be rebuilt by the real boot reconciliation.
-    prepare_content_fixture
+    prepare_content_fixture true
     run_tests "content-reboot-$api.txt" -e managedLifecycleFixture true -e rebootFixture true \
         -e class "$observer#seedForColdDeliveryOrReboot"
     # Preserve the fixture's recent-use state and granted alarm access across
@@ -139,6 +139,14 @@ RECOVERY
     local before_boot after_boot
     before_boot=$("$adb" shell settings get global boot_count | tr -d '\r')
     [[ "$before_boot" =~ ^[0-9]+$ ]]
+    # Check the manifest before and after a real reboot. Flush the disposable
+    # device's filesystem so the test does not model a sudden power loss.
+    verify_boot_receiver() {
+        "$adb" shell dumpsys package com.airplane.scheduler | grep -E 'User 0:|BootReceiver|enabledComponents|disabledComponents' | tee -a "$RUNNER_TEMP/content-boot-$api.txt"
+        "$adb" shell cmd package query-receivers --components --user 0 -a android.intent.action.BOOT_COMPLETED -p com.airplane.scheduler | tee -a "$RUNNER_TEMP/content-boot-$api.txt"
+    }
+    verify_boot_receiver
+    "$adb" shell sync
     "$adb" reboot
     timeout 90s "$adb" wait-for-device
     for _ in {1..90}; do
@@ -150,7 +158,8 @@ RECOVERY
     wait_for_boot
     "$adb" shell input keyevent KEYCODE_WAKEUP
     "$adb" shell wm dismiss-keyguard
-    for _ in {1..45}; do
+    verify_boot_receiver
+    for _ in {1..90}; do
         if read_content_trace | grep -Fq 'Android lifecycle alarm repair source=android.intent.action.BOOT_COMPLETED' &&
            "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting; then break; fi
         sleep 1

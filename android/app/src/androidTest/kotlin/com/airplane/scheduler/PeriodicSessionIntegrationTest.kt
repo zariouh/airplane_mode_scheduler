@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
@@ -24,10 +25,13 @@ class PeriodicSessionIntegrationTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("prepareFixture") == "true")
         require(android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val reboot = InstrumentationRegistry.getArguments().getString("prepareReboot") == "true"
+        // The reboot fixture must never persist a disabled receiver across a
+        // hard reset. Keep normal startup isolation for all other fixtures.
         context.packageManager.setComponentEnabledSetting(
             android.content.ComponentName(context, BootReceiver::class.java),
-            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP,
+            if (reboot) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP or if (reboot) PackageManager.SYNCHRONOUS else 0,
         )
     }
 
