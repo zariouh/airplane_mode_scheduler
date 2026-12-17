@@ -1,0 +1,43 @@
+google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+12-17 19:59:50.752  3596  3596 I Precision: armed mode=exact first=362455 off=662455 rtc=1797538190726 count=1 pid=3596 cpu=185 uptime=62481
+182.49 196.93
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    ELAPSED_WAKEUP #2: Alarm{26e3263 type 2 origWhen 362455 whenElapsed 362455 org.goairplane.precision}
+      type=ELAPSED_WAKEUP origWhen=+2m59s788ms window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+2m59s788ms app_standby=-2m0s186ms device_idle=-251ms battery_saver=-1m56s401ms
+    RTC_WAKEUP #3: Alarm{6457bde type 0 origWhen 1797538190726 whenElapsed 662456 org.goairplane.precision}
+      type=RTC_WAKEUP origWhen=2026-12-17 20:09:50.726 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7m59s789ms app_standby=-2m0s203ms device_idle=-251ms battery_saver=-1m56s401ms
+432.75 691.21
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    RTC_WAKEUP #3: Alarm{6457bde type 0 origWhen 1797538190726 whenElapsed 1082416 org.goairplane.precision}
+      type=RTC_WAKEUP origWhen=2026-12-17 20:09:50.726 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+3m49s679ms app_standby=-6m10s313ms device_idle=+10m49s639ms battery_saver=-234ms
+      tag=*alarm*:com.google.android.gms.gcm.TRIGGER_IDLE
+712.79 1248.79
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    RTC_WAKEUP #3: Alarm{6457bde type 0 origWhen 1797538190726 whenElapsed 1082416 org.goairplane.precision}
+      type=RTC_WAKEUP origWhen=2026-12-17 20:09:50.726 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=-50s359ms app_standby=-10m50s351ms device_idle=+6m9s601ms battery_saver=-4m40s272ms
+      tag=*alarm*:com.google.android.gms.gcm.TRIGGER_IDLE
+12-17 19:59:50.752  3596  3596 I Precision: armed mode=exact first=362455 off=662455 rtc=1797538190726 count=1 pid=3596 cpu=185 uptime=62481
+12-17 20:04:50.809  4048  4048 I Precision: id=1 due=362455 received=362536 late=81 check=362538 interactive=false locked=true idle=true saver=false smart=false pid=4048 cpu=74 uptime=362538
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:59:50.752  3596  3596 I Precision: armed mode=exact first=362455 off=662455 rtc=1797538190726 count=1 pid=3596 cpu=185 uptime=62481
+12-17 20:04:50.809  4048  4048 I Precision: id=1 due=362455 received=362536 late=81 check=362538 interactive=false locked=true idle=true saver=false smart=false pid=4048 cpu=74 uptime=362538

@@ -1,0 +1,39 @@
+12-17 20:15:00.322  2467  4417 I REAL_SESSION: journey dispatch target=true wall=1797538500322 elapsed=153665 pid=2467 cpuMs=1234
+12-17 20:15:00.910  2467  2724 I REAL_SESSION: scheduled ON confirmed elapsed=154253 setting=1
+12-17 20:15:01.227  2467  2724 I REAL_SESSION: ordinary content observation registered elapsed=154570 setting=1
+12-17 20:15:04.059  2467  2724 I REAL_SESSION: journey pause=1 due=457109 offWall=1797540300000 elapsed=157402 pid=2467 cpuMs=1508
+12-17 20:15:05.605  2467  2724 I REAL_SESSION: observer 1 active elapsed=158948 setting=0
+12-17 20:15:05.705  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=159048
+12-17 20:17:03.766  2467  2724 I REAL_SESSION: journey lock 1 elapsed=277109 pid=2467 cpuMs=1660
+12-17 20:23:48.731  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=682074
+12-17 20:23:48.752  2467  2816 I REAL_SESSION: validate elapsed=682095
+12-17 20:23:48.821  2467  4417 I REAL_SESSION: journey dispatch target=true wall=1797539028821 elapsed=682164 pid=2467 cpuMs=2114
+12-17 20:23:49.057  2467  2724 I REAL_SESSION: automatic ON 1 confirmed elapsed=682396 setting=1
+12-17 20:23:52.070  2467  2724 I REAL_SESSION: observer stopped and content observation rearmed elapsed=685413 setting=1
+12-17 20:23:54.318  2467  2724 I REAL_SESSION: journey pause=2 due=987512 offWall=1797540300000 elapsed=687661 pid=2467 cpuMs=2229
+12-17 20:23:55.485  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=688828
+12-17 20:23:55.614  2467  2724 I REAL_SESSION: observer 2 active elapsed=688957 setting=0
+12-17 20:29:10.413  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=1003756
+12-17 20:29:10.415  2467  2816 I REAL_SESSION: validate elapsed=1003758
+12-17 20:30:54.170  2467  2724 I REAL_SESSION: journey lock 2 elapsed=1107513 pid=2467 cpuMs=2348
+12-17 20:30:55.139  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.observer.LOCK elapsed=1108482
+12-17 20:30:55.235  2467  4417 I REAL_SESSION: journey dispatch target=true wall=1797539455235 elapsed=1108578 pid=2467 cpuMs=2401
+12-17 20:30:55.492  2467  2724 I REAL_SESSION: automatic ON 2 confirmed elapsed=1108835 setting=1
+12-17 20:30:58.506  2467  2724 I REAL_SESSION: observer stopped and content observation rearmed elapsed=1111849 setting=1
+12-17 20:31:00.492  2467  2724 I REAL_SESSION: journey pause=3 due=1413697 offWall=1797540300000 elapsed=1113835 pid=2467 cpuMs=2570
+12-17 20:31:01.227  2467  2724 I REAL_SESSION: observer 3 active elapsed=1114570 setting=0
+12-17 20:31:01.247  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=1114591
+12-17 20:36:00.355  2467  2724 I REAL_SESSION: journey lock 3 elapsed=1413698 pid=2467 cpuMs=2655
+12-17 20:36:01.425  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.observer.LOCK elapsed=1414768
+12-17 20:36:01.483  2467  4417 I REAL_SESSION: journey dispatch target=true wall=1797539761483 elapsed=1414826 pid=2467 cpuMs=2706
+12-17 20:36:01.667  2467  2724 I REAL_SESSION: automatic ON 3 confirmed elapsed=1415010 setting=1
+12-17 20:36:04.693  2467  2724 I REAL_SESSION: observer stopped and content observation rearmed elapsed=1418037 setting=1
+12-17 20:36:07.391  2467  2724 I REAL_SESSION: fourth interruption manual only elapsed=1420734 setting=0
+12-17 20:36:07.424  2467  4417 I REAL_SESSION: journey dispatch target=true wall=1797539767424 elapsed=1420767 pid=2467 cpuMs=2900
+12-17 20:36:11.102  2467  2724 I REAL_SESSION: manual ON and detection restored elapsed=1424445 setting=1
+12-17 20:36:11.103  2467  2724 I REAL_SESSION: journey waiting original OFF wall=1797539771102 elapsed=1424446 pid=2467 cpuMs=2998
+12-17 20:45:00.130  2467  4417 I REAL_SESSION: journey dispatch target=false wall=1797540300130 elapsed=1953474 pid=2467 cpuMs=3049
+12-17 20:45:00.722  2467  2467 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=1954066
+12-17 20:45:03.520  2467  2724 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=1956863 setting=0
+12-17 20:45:03.520  2467  2724 I REAL_SESSION: final setting=0 restore=1798145100000
+OK (1 test)

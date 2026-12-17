@@ -1,0 +1,11 @@
+12-17 19:49:00.232  2192  3900 I REAL_SESSION: journey dispatch target=true wall=1797536940232 elapsed=69966 pid=2192 cpuMs=823
+12-17 19:49:00.587  2192  2359 I REAL_SESSION: scheduled ON confirmed elapsed=70321 setting=1
+12-17 19:49:00.595  2192  2359 I REAL_SESSION: ordinary content observation registered elapsed=70328 setting=1
+12-17 19:49:03.681  2192  2359 I REAL_SESSION: journey pause=1 due=373286 offWall=1797538380000 elapsed=73415 pid=2192 cpuMs=1108
+12-17 19:49:04.448  2192  2359 I REAL_SESSION: observer 1 active elapsed=74181 setting=0
+12-17 19:49:04.538  2192  2192 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=74271
+12-17 19:51:03.553  2192  2359 I REAL_SESSION: journey lock 1 elapsed=193287 pid=2192 cpuMs=1124
+12-17 19:56:31.718  2192  2359 I REAL_SESSION: final setting=0 restore=1797538380000
+java.lang.IllegalStateException: automatic ON 1 confirmed
+java.lang.IllegalStateException: automatic ON 1 confirmed
+Tests run: 1,  Failures: 1

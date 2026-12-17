@@ -1,0 +1,19 @@
+12-17 20:07:00.023  2564  2564 I REAL_SESSION: alarm [schedule, 8755850a-2471-47c3-a49e-28c83e0cb709] wall=1797538020023
+12-17 20:07:00.140  2564  4391 I REAL_SESSION: journey dispatch target=true wall=1797538020132 elapsed=114886 pid=2564 cpuMs=933
+12-17 20:07:00.446  2564  2848 I REAL_SESSION: scheduled ON confirmed elapsed=115200 setting=1
+12-17 20:07:00.704  2564  2848 I REAL_SESSION: ordinary content observation registered elapsed=115457 setting=1
+12-17 20:07:03.492  2564  2848 I REAL_SESSION: pause detected elapsed=118245 setting=0
+12-17 20:07:03.492  2564  2848 I REAL_SESSION: journey due=418138 offWall=1797538680000 elapsed=118246 pid=2564 cpuMs=1176
+12-17 20:07:03.758  2564  2848 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=118512 pid=2564 cpuMs=1180
+12-17 20:12:03.388  2564  2564 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=418141
+12-17 20:12:03.389  2564  3095 I REAL_SESSION: validate elapsed=418143
+12-17 20:12:03.408  2564  4391 I REAL_SESSION: journey dispatch target=true wall=1797538323408 elapsed=418162 pid=2564 cpuMs=1246
+12-17 20:12:12.395  2564  2848 I REAL_SESSION: journey after minimum setting=1 idle=INACTIVE elapsed=427149 pid=2564 cpuMs=1291
+12-17 20:12:12.396  2564  2848 I REAL_SESSION: journey waiting original OFF wall=1797538332396 elapsed=427149 pid=2564 cpuMs=1291
+12-17 20:18:00.080  2564  2564 I REAL_SESSION: alarm [recovery, restore] wall=1797538680080
+12-17 20:18:00.100  2564  4391 I REAL_SESSION: journey dispatch target=false wall=1797538680100 elapsed=774854 pid=2564 cpuMs=1319
+12-17 20:18:00.153  2564  2564 I REAL_SESSION: alarm [schedule, 8755850a-2471-47c3-a49e-28c83e0cb709] wall=1797538680153
+12-17 20:18:00.164  2564  2564 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=774918
+12-17 20:18:03.508  2564  2848 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=778262 setting=0
+12-17 20:18:03.508  2564  2848 I REAL_SESSION: final setting=0 restore=1798143480000
+OK (1 test)

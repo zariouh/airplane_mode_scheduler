@@ -1,0 +1,45 @@
+google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+12-17 19:59:49.736  3556  3556 I Precision: armed mode=inexact first=373304 off=673304 rtc=1797538189618 count=1 pid=3556 cpu=217 uptime=73422
+193.57 181.24
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    ELAPSED_WAKEUP #2: Alarm{7e03c0f type 2 origWhen 373304 whenElapsed 373304 org.goairplane.precision}
+      type=ELAPSED_WAKEUP origWhen=+2m59s383ms window=+3m44s970ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+2m59s383ms app_standby=-2m0s499ms device_idle=-389ms battery_saver=-1m56s527ms
+    RTC_WAKEUP #3: Alarm{7fca27a type 0 origWhen 1797538189618 whenElapsed 673304 org.goairplane.precision}
+      type=RTC_WAKEUP origWhen=2026-12-17 20:09:49.618 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+7m59s383ms app_standby=-2m0s603ms device_idle=-389ms battery_saver=-1m56s527ms
+444.03 676.24
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+    ELAPSED_WAKEUP #1: Alarm{7e03c0f type 2 origWhen 373304 whenElapsed 373304 org.goairplane.precision}
+      type=ELAPSED_WAKEUP origWhen=-1m10s763ms window=+3m44s970ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=-1m10s763ms app_standby=-6m10s645ms device_idle=-4m10s535ms battery_saver=-6m6s673ms
+    RTC_WAKEUP #2: Alarm{7fca27a type 0 origWhen 1797538189618 whenElapsed 673304 org.goairplane.precision}
+      type=RTC_WAKEUP origWhen=2026-12-17 20:09:49.618 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+3m49s237ms app_standby=-6m10s749ms device_idle=-4m10s535ms battery_saver=-6m6s673ms
+      tag=*alarm*:com.google.android.gms.gcm.TRIGGER_IDLE
+724.08 1233.57
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    allow_while_idle_whitelist_duration=+10s0ms
+      tag=*alarm*:com.google.android.gms.gcm.TRIGGER_IDLE
+12-17 19:59:49.736  3556  3556 I Precision: armed mode=inexact first=373304 off=673304 rtc=1797538189618 count=1 pid=3556 cpu=217 uptime=73422
+12-17 20:08:34.678  4166  4166 I Precision: id=1 due=373304 received=598362 late=225058 check=598364 interactive=false locked=true idle=true saver=false smart=false pid=4166 cpu=92 uptime=598364
+12-17 20:09:49.641  4166  4166 I Precision: id=0 due=673304 received=673321 late=17 check=673324 interactive=false locked=true idle=true saver=false smart=false pid=4166 cpu=260 uptime=673324
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:59:49.736  3556  3556 I Precision: armed mode=inexact first=373304 off=673304 rtc=1797538189618 count=1 pid=3556 cpu=217 uptime=73422
+12-17 20:08:34.678  4166  4166 I Precision: id=1 due=373304 received=598362 late=225058 check=598364 interactive=false locked=true idle=true saver=false smart=false pid=4166 cpu=92 uptime=598364
+12-17 20:09:49.641  4166  4166 I Precision: id=0 due=673304 received=673321 late=17 check=673324 interactive=false locked=true idle=true saver=false smart=false pid=4166 cpu=260 uptime=673324

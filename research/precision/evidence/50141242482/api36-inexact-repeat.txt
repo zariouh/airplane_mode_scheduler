@@ -1,0 +1,40 @@
+google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+12-17 19:44:53.871  3589  3589 I Precision: armed mode=inexact first=382400 off=1362400 rtc=1797537973821 count=3 pid=3589 cpu=137 uptime=82450
+203.62 175.26
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    ELAPSED_WAKEUP #1: Alarm{e6bd40d type 2 origWhen 382400 whenElapsed 382400 org.goairplane.precision}
+    ELAPSED_WAKEUP #3: Alarm{3cc82f type 2 origWhen 692400 whenElapsed 692400 org.goairplane.precision}
+    ELAPSED_WAKEUP #5: Alarm{aa9cb41 type 2 origWhen 1002400 whenElapsed 1002400 org.goairplane.precision}
+    RTC_WAKEUP #6: Alarm{11198d4 type 0 origWhen 1797537973821 whenElapsed 1362400 org.goairplane.precision}
+453.67 672.07
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    ELAPSED_WAKEUP #1: Alarm{e6bd40d type 2 origWhen 382400 whenElapsed 382400 org.goairplane.precision}
+    ELAPSED_WAKEUP #3: Alarm{3cc82f type 2 origWhen 692400 whenElapsed 692400 org.goairplane.precision}
+    ELAPSED_WAKEUP #5: Alarm{aa9cb41 type 2 origWhen 1002400 whenElapsed 1002400 org.goairplane.precision}
+    RTC_WAKEUP #6: Alarm{11198d4 type 0 origWhen 1797537973821 whenElapsed 1362400 org.goairplane.precision}
+1413.72 2583.33
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+12-17 19:44:53.871  3589  3589 I Precision: armed mode=inexact first=382400 off=1362400 rtc=1797537973821 count=3 pid=3589 cpu=137 uptime=82450
+12-17 19:53:38.896  5013  5013 I Precision: id=1 due=382400 received=607472 late=225072 check=607474 interactive=false locked=true idle=true saver=false smart=true pid=5013 cpu=88 uptime=607475
+12-17 20:02:41.309  5013  5013 I Precision: id=2 due=692400 received=1149887 late=457487 check=1149887 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=231 uptime=1149887
+12-17 20:02:41.310  5013  5013 I Precision: id=3 due=1002400 received=1149888 late=147488 check=1149888 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=233 uptime=1149888
+12-17 20:06:13.826  5013  5013 I Precision: id=0 due=1362400 received=1362404 late=4 check=1362405 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=251 uptime=1362405
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:44:53.871  3589  3589 I Precision: armed mode=inexact first=382400 off=1362400 rtc=1797537973821 count=3 pid=3589 cpu=137 uptime=82450
+12-17 19:53:38.896  5013  5013 I Precision: id=1 due=382400 received=607472 late=225072 check=607474 interactive=false locked=true idle=true saver=false smart=true pid=5013 cpu=88 uptime=607475
+12-17 20:02:41.309  5013  5013 I Precision: id=2 due=692400 received=1149887 late=457487 check=1149887 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=231 uptime=1149887
+12-17 20:02:41.310  5013  5013 I Precision: id=3 due=1002400 received=1149888 late=147488 check=1149888 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=233 uptime=1149888
+12-17 20:06:13.826  5013  5013 I Precision: id=0 due=1362400 received=1362404 late=4 check=1362405 interactive=false locked=true idle=true saver=false smart=false pid=5013 cpu=251 uptime=1362405

@@ -1,0 +1,23 @@
+12-17 20:21:00.009  2582  2582 I REAL_SESSION: alarm [schedule, 34ff3c61-d8f4-49ab-9348-0057ad7a9d5c] wall=1797538860008
+12-17 20:21:00.066  2582  4284 I REAL_SESSION: journey dispatch target=true wall=1797538860066 elapsed=125744 pid=2582 cpuMs=1206
+12-17 20:21:00.533  2582  2774 I REAL_SESSION: scheduled ON confirmed elapsed=126211 setting=1
+12-17 20:21:00.536  2582  2774 I REAL_SESSION: ordinary content observation registered elapsed=126215 setting=1
+12-17 20:21:03.597  2582  2774 I REAL_SESSION: pause detected elapsed=129275 setting=0
+12-17 20:21:03.597  2582  2774 I REAL_SESSION: journey due=429042 offWall=1797539520000 elapsed=129275 pid=2582 cpuMs=1562
+12-17 20:21:03.627  2582  2774 I REAL_SESSION: journey quota=Current Alarm Manager state:
+12-17 20:21:03.627  2582  2774 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:21:03.700  2582  2774 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=129379 pid=2582 cpuMs=1567
+12-17 20:26:12.372  2582  2774 I REAL_SESSION: journey after minimum setting=0 idle=INACTIVE elapsed=438050 pid=2582 cpuMs=1577
+12-17 20:26:12.381  2582  2774 I REAL_SESSION: journey Current Alarm Manager state:
+12-17 20:26:12.381  2582  2774 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:26:12.383  2582  2774 I REAL_SESSION: journey late window, manual resume elapsed=438061 pid=2582 cpuMs=1580
+12-17 20:26:12.404  2582  4284 I REAL_SESSION: journey dispatch target=true wall=1797539172402 elapsed=438083 pid=2582 cpuMs=1592
+12-17 20:26:12.424  2582  2774 I REAL_SESSION: manual ON elapsed=438103 setting=1
+12-17 20:26:12.424  2582  2774 I REAL_SESSION: journey waiting original OFF wall=1797539172424 elapsed=438103 pid=2582 cpuMs=1609
+12-17 20:32:00.097  2582  2582 I REAL_SESSION: alarm [schedule, 34ff3c61-d8f4-49ab-9348-0057ad7a9d5c] wall=1797539520097
+12-17 20:32:00.119  2582  4284 I REAL_SESSION: journey dispatch target=false wall=1797539520119 elapsed=785797 pid=2582 cpuMs=1654
+12-17 20:32:00.140  2582  2582 I REAL_SESSION: alarm [recovery, restore] wall=1797539520140
+12-17 20:32:00.180  2582  2582 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=785858
+12-17 20:32:03.512  2582  2774 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=789190 setting=0
+12-17 20:32:03.512  2582  2774 I REAL_SESSION: final setting=0 restore=1798144320000
+OK (1 test)

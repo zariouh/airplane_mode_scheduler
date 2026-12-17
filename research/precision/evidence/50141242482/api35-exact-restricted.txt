@@ -1,0 +1,31 @@
+google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+12-17 19:44:38.017  3549  3549 I Precision: armed mode=exact first=366443 off=666443 rtc=1797537277848 count=1 pid=3549 cpu=264 uptime=66612
+186.42 187.03
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    ELAPSED_WAKEUP #2: Alarm{63c42f4 type 2 origWhen 366443 whenElapsed 366443 org.goairplane.precision}
+    RTC_WAKEUP #3: Alarm{1eeae63 type 0 origWhen 1797537277848 whenElapsed 666443 org.goairplane.precision}
+437.01 682.78
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    RTC_WAKEUP #1: Alarm{1eeae63 type 0 origWhen 1797537277848 whenElapsed 666443 org.goairplane.precision}
+717.06 1240.41
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+12-17 19:44:38.017  3549  3549 I Precision: armed mode=exact first=366443 off=666443 rtc=1797537277848 count=1 pid=3549 cpu=264 uptime=66612
+12-17 19:49:37.916  4157  4157 I Precision: id=1 due=366443 received=366510 late=67 check=366511 interactive=false locked=true idle=true saver=false smart=false pid=4157 cpu=75 uptime=366511
+12-17 19:54:37.891  4157  4157 I Precision: id=0 due=666443 received=666469 late=26 check=666476 interactive=false locked=true idle=true saver=false smart=false pid=4157 cpu=217 uptime=666482
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:44:38.017  3549  3549 I Precision: armed mode=exact first=366443 off=666443 rtc=1797537277848 count=1 pid=3549 cpu=264 uptime=66612
+12-17 19:49:37.916  4157  4157 I Precision: id=1 due=366443 received=366510 late=67 check=366511 interactive=false locked=true idle=true saver=false smart=false pid=4157 cpu=75 uptime=366511
+12-17 19:54:37.891  4157  4157 I Precision: id=0 due=666443 received=666469 late=26 check=666476 interactive=false locked=true idle=true saver=false smart=false pid=4157 cpu=217 uptime=666482

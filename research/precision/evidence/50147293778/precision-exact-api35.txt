@@ -1,0 +1,23 @@
+12-17 20:19:00.006  2280  2280 I REAL_SESSION: alarm [schedule, 7af50ca8-46fa-4608-8213-9138a30b761c] wall=1797538740005
+12-17 20:19:00.080  2280  4131 I REAL_SESSION: journey dispatch target=true wall=1797538740080 elapsed=86832 pid=2280 cpuMs=894
+12-17 20:19:00.383  2280  2447 I REAL_SESSION: scheduled ON confirmed elapsed=87135 setting=1
+12-17 20:19:00.393  2280  2447 I REAL_SESSION: ordinary content observation registered elapsed=87145 setting=1
+12-17 20:19:03.424  2280  2447 I REAL_SESSION: pause detected elapsed=90175 setting=0
+12-17 20:19:03.424  2280  2447 I REAL_SESSION: journey due=390113 offWall=1797539400000 elapsed=90176 pid=2280 cpuMs=1181
+12-17 20:19:03.452  2280  2447 I REAL_SESSION: journey quota=Current Alarm Manager state:
+12-17 20:19:03.452  2280  2447 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:19:03.555  2280  2447 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=90307 pid=2280 cpuMs=1185
+12-17 20:24:03.364  2280  2280 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=390116
+12-17 20:24:03.366  2280  2488 I REAL_SESSION: validate elapsed=390118
+12-17 20:24:03.387  2280  4131 I REAL_SESSION: journey dispatch target=true wall=1797539043387 elapsed=390139 pid=2280 cpuMs=1214
+12-17 20:24:12.370  2280  2447 I REAL_SESSION: journey after minimum setting=1 idle=INACTIVE elapsed=399122 pid=2280 cpuMs=1237
+12-17 20:24:12.378  2280  2447 I REAL_SESSION: journey Current Alarm Manager state:
+12-17 20:24:12.378  2280  2447 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:24:12.380  2280  2447 I REAL_SESSION: journey waiting original OFF wall=1797539052378 elapsed=399132 pid=2280 cpuMs=1240
+12-17 20:30:00.101  2280  2280 I REAL_SESSION: alarm [recovery, restore] wall=1797539400101
+12-17 20:30:00.118  2280  4131 I REAL_SESSION: journey dispatch target=false wall=1797539400118 elapsed=746870 pid=2280 cpuMs=1267
+12-17 20:30:00.143  2280  2280 I REAL_SESSION: alarm [schedule, 7af50ca8-46fa-4608-8213-9138a30b761c] wall=1797539400143
+12-17 20:30:00.151  2280  2280 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=746903
+12-17 20:30:03.510  2280  2447 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=750262 setting=0
+12-17 20:30:03.510  2280  2447 I REAL_SESSION: final setting=0 restore=1798144200000
+OK (1 test)

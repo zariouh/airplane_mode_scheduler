@@ -1,0 +1,31 @@
+google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+12-17 19:45:05.327  2574  2574 I Precision: armed mode=plain first=389791 off=689791 rtc=1797537305126 count=1 pid=2574 cpu=130 uptime=89992
+210.22 98.49
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    RTC_WAKEUP #3: Alarm{da607d8 type 0 origWhen 1797537305126 whenElapsed 689791 org.goairplane.precision}
+    ELAPSED_WAKEUP #12: Alarm{ab050d9 type 2 origWhen 389791 whenElapsed 3810126 org.goairplane.precision}
+460.36 590.48
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    RTC_WAKEUP #3: Alarm{da607d8 type 0 origWhen 1797537305126 whenElapsed 689791 org.goairplane.precision}
+    ELAPSED_WAKEUP #11: Alarm{ab050d9 type 2 origWhen 389791 whenElapsed 3810126 org.goairplane.precision}
+740.42 1146.87
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    ELAPSED_WAKEUP #10: Alarm{ab050d9 type 2 origWhen 389791 whenElapsed 3810126 org.goairplane.precision}
+12-17 19:45:05.327  2574  2574 I Precision: armed mode=plain first=389791 off=689791 rtc=1797537305126 count=1 pid=2574 cpu=130 uptime=89992
+12-17 19:55:05.260  4773  4773 I Precision: id=0 due=689791 received=689923 late=132 check=689925 interactive=false locked=true idle=true saver=false smart=false pid=4773 cpu=132 uptime=689925
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:45:05.327  2574  2574 I Precision: armed mode=plain first=389791 off=689791 rtc=1797537305126 count=1 pid=2574 cpu=130 uptime=89992
+12-17 19:55:05.260  4773  4773 I Precision: id=0 due=689791 received=689923 late=132 check=689925 interactive=false locked=true idle=true saver=false smart=false pid=4773 cpu=132 uptime=689925

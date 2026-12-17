@@ -1,0 +1,22 @@
+12-17 20:21:00.459  2613  2613 I REAL_SESSION: alarm [schedule, 709ad07f-c58a-4cf0-bb39-c880aedf6741] wall=1797538860459
+12-17 20:21:00.826  2613  3383 I REAL_SESSION: journey dispatch target=true wall=1797538860804 elapsed=105462 pid=2613 cpuMs=1084
+12-17 20:21:01.589  2613  2894 I REAL_SESSION: scheduled ON confirmed elapsed=106248 setting=1
+12-17 20:21:01.612  2613  2894 I REAL_SESSION: ordinary content observation registered elapsed=106270 setting=1
+12-17 20:21:04.981  2613  2894 I REAL_SESSION: pause detected elapsed=109639 setting=0
+12-17 20:21:04.981  2613  2894 I REAL_SESSION: journey due=409520 offWall=1797539520000 elapsed=109640 pid=2613 cpuMs=1398
+12-17 20:21:05.084  2613  2894 I REAL_SESSION: journey quota=Current Alarm Manager state:
+12-17 20:21:05.084  2613  2894 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:21:05.290  2613  2894 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=109948 pid=2613 cpuMs=1408
+12-17 20:26:04.866  2613  2613 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=409524
+12-17 20:26:04.890  2613  2965 I REAL_SESSION: validate elapsed=409549
+12-17 20:26:04.982  2613  3383 I REAL_SESSION: journey dispatch target=true wall=1797539164982 elapsed=409641 pid=2613 cpuMs=1501
+12-17 20:26:13.871  2613  2894 I REAL_SESSION: journey after minimum setting=1 idle=INACTIVE elapsed=418530 pid=2613 cpuMs=1571
+12-17 20:26:13.885  2613  2894 I REAL_SESSION: journey Current Alarm Manager state:
+12-17 20:26:13.885  2613  2894 I REAL_SESSION:     allow_while_idle_quota=1
+12-17 20:26:13.886  2613  2894 I REAL_SESSION: journey waiting original OFF wall=1797539173886 elapsed=418544 pid=2613 cpuMs=1573
+12-17 20:32:00.067  2613  2613 I REAL_SESSION: alarm [recovery, restore] wall=1797539520067
+12-17 20:32:00.090  2613  3383 I REAL_SESSION: journey dispatch target=false wall=1797539520090 elapsed=764749 pid=2613 cpuMs=1610
+12-17 20:32:00.158  2613  2613 I REAL_SESSION: alarm [schedule, 709ad07f-c58a-4cf0-bb39-c880aedf6741] wall=1797539520158
+12-17 20:32:03.507  2613  2894 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=768166 setting=0
+12-17 20:32:03.508  2613  2894 I REAL_SESSION: final setting=0 restore=1798144320000
+OK (1 test)

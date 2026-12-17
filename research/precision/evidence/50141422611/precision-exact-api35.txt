@@ -1,0 +1,41 @@
+12-17 19:51:00.237  2537  3605 I REAL_SESSION: journey dispatch target=true wall=1797537060237 elapsed=78923 pid=2537 cpuMs=1035
+12-17 19:51:01.145  2537  2674 I REAL_SESSION: scheduled ON confirmed elapsed=79831 setting=1
+12-17 19:51:01.345  2537  2674 I REAL_SESSION: ordinary content observation registered elapsed=80031 setting=1
+12-17 19:51:03.921  2537  2674 I REAL_SESSION: journey pause=1 due=382404 offWall=1797538500000 elapsed=82607 pid=2537 cpuMs=1368
+12-17 19:51:04.959  2537  2674 I REAL_SESSION: observer 1 active elapsed=83645 setting=0
+12-17 19:51:05.358  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=84044
+12-17 19:53:03.719  2537  2674 I REAL_SESSION: journey lock 1 elapsed=202404 pid=2537 cpuMs=1406
+12-17 19:56:03.724  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=382410
+12-17 19:56:03.727  2537  2681 I REAL_SESSION: validate elapsed=382412
+12-17 19:56:03.757  2537  3605 I REAL_SESSION: journey dispatch target=true wall=1797537363757 elapsed=382443 pid=2537 cpuMs=1442
+12-17 19:56:03.971  2537  2674 I REAL_SESSION: automatic ON 1 confirmed elapsed=382657 setting=1
+12-17 19:56:06.986  2537  2674 I REAL_SESSION: observer stopped and content observation rearmed elapsed=385672 setting=1
+12-17 19:56:09.076  2537  2674 I REAL_SESSION: journey pause=2 due=687663 offWall=1797538500000 elapsed=387762 pid=2537 cpuMs=1508
+12-17 19:56:09.200  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=387885
+12-17 19:56:09.333  2537  2674 I REAL_SESSION: observer 2 active elapsed=388019 setting=0
+12-17 20:01:08.978  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=687664
+12-17 20:01:08.981  2537  2681 I REAL_SESSION: validate elapsed=687667
+12-17 20:03:08.977  2537  2674 I REAL_SESSION: journey lock 2 elapsed=807663 pid=2537 cpuMs=1577
+12-17 20:03:10.634  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.observer.LOCK elapsed=809320
+12-17 20:03:10.724  2537  3605 I REAL_SESSION: journey dispatch target=true wall=1797537790723 elapsed=809409 pid=2537 cpuMs=1617
+12-17 20:03:10.815  2537  2674 I REAL_SESSION: automatic ON 2 confirmed elapsed=809501 setting=1
+12-17 20:03:14.083  2537  2674 I REAL_SESSION: observer stopped and content observation rearmed elapsed=812769 setting=1
+12-17 20:03:16.459  2537  2674 I REAL_SESSION: journey pause=3 due=1115069 offWall=1797538500000 elapsed=815145 pid=2537 cpuMs=1735
+12-17 20:03:17.579  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.observer.READY elapsed=816265
+12-17 20:03:17.589  2537  2674 I REAL_SESSION: observer 3 active elapsed=816275 setting=0
+12-17 20:08:16.383  2537  2674 I REAL_SESSION: journey lock 3 elapsed=1115069 pid=2537 cpuMs=1798
+12-17 20:08:16.385  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=1115071
+12-17 20:08:16.387  2537  2681 I REAL_SESSION: validate elapsed=1115073
+12-17 20:08:18.009  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.observer.LOCK elapsed=1116695
+12-17 20:08:18.090  2537  3605 I REAL_SESSION: journey dispatch target=true wall=1797538098090 elapsed=1116776 pid=2537 cpuMs=1877
+12-17 20:08:18.197  2537  2674 I REAL_SESSION: automatic ON 3 confirmed elapsed=1116883 setting=1
+12-17 20:08:21.470  2537  2674 I REAL_SESSION: observer stopped and content observation rearmed elapsed=1120156 setting=1
+12-17 20:08:24.516  2537  2674 I REAL_SESSION: fourth interruption manual only elapsed=1123202 setting=0
+12-17 20:08:24.812  2537  3605 I REAL_SESSION: journey dispatch target=true wall=1797538104807 elapsed=1123493 pid=2537 cpuMs=2013
+12-17 20:08:28.216  2537  2674 I REAL_SESSION: manual ON and detection restored elapsed=1126902 setting=1
+12-17 20:08:28.218  2537  2674 I REAL_SESSION: journey waiting original OFF wall=1797538108218 elapsed=1126904 pid=2537 cpuMs=2072
+12-17 20:15:00.160  2537  3605 I REAL_SESSION: journey dispatch target=false wall=1797538500160 elapsed=1518846 pid=2537 cpuMs=2109
+12-17 20:15:00.676  2537  2537 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=1519362
+12-17 20:15:03.633  2537  2674 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=1522318 setting=0
+12-17 20:15:03.633  2537  2674 I REAL_SESSION: final setting=0 restore=1798143300000
+OK (1 test)

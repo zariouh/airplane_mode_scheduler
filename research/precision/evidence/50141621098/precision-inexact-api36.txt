@@ -1,0 +1,18 @@
+12-17 20:02:00.020  2448  2448 I REAL_SESSION: alarm [schedule, 30b9a037-1747-43c0-8a69-bcca7480c8e8] wall=1797537720020
+12-17 20:02:00.529  2448  3995 I REAL_SESSION: journey dispatch target=true wall=1797537720528 elapsed=96266 pid=2448 cpuMs=906
+12-17 20:02:00.937  2448  2694 I REAL_SESSION: scheduled ON confirmed elapsed=96675 setting=1
+12-17 20:02:01.828  2448  2694 I REAL_SESSION: ordinary content observation registered elapsed=97566 setting=1
+12-17 20:02:04.124  2448  2694 I REAL_SESSION: pause detected elapsed=99862 setting=0
+12-17 20:02:04.124  2448  2694 I REAL_SESSION: journey due=399670 offWall=1797538380000 elapsed=99862 pid=2448 cpuMs=1157
+12-17 20:02:04.228  2448  2694 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=99966 pid=2448 cpuMs=1161
+12-17 20:07:12.947  2448  2694 I REAL_SESSION: journey after minimum setting=0 idle=INACTIVE elapsed=408685 pid=2448 cpuMs=1193
+12-17 20:07:12.947  2448  2694 I REAL_SESSION: journey late window, manual resume elapsed=408685 pid=2448 cpuMs=1193
+12-17 20:07:12.958  2448  3995 I REAL_SESSION: journey dispatch target=true wall=1797538032958 elapsed=408696 pid=2448 cpuMs=1204
+12-17 20:07:12.984  2448  2694 I REAL_SESSION: manual ON elapsed=408722 setting=1
+12-17 20:07:12.984  2448  2694 I REAL_SESSION: journey waiting original OFF wall=1797538032984 elapsed=408722 pid=2448 cpuMs=1226
+12-17 20:13:00.101  2448  2448 I REAL_SESSION: alarm [recovery, restore] wall=1797538380101
+12-17 20:13:00.117  2448  3995 I REAL_SESSION: journey dispatch target=false wall=1797538380117 elapsed=755855 pid=2448 cpuMs=1280
+12-17 20:13:00.179  2448  2448 I REAL_SESSION: alarm [schedule, 30b9a037-1747-43c0-8a69-bcca7480c8e8] wall=1797538380179
+12-17 20:13:03.510  2448  2694 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=759248 setting=0
+12-17 20:13:03.511  2448  2694 I REAL_SESSION: final setting=0 restore=1798143180000
+OK (1 test)

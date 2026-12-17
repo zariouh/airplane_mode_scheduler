@@ -1,0 +1,19 @@
+12-17 20:02:00.014  2587  2587 I REAL_SESSION: alarm [schedule, 159ea8c1-844b-46b6-8dbe-7d9015116474] wall=1797537720014
+12-17 20:02:00.101  2587  3791 I REAL_SESSION: journey dispatch target=true wall=1797537720101 elapsed=65541 pid=2587 cpuMs=770
+12-17 20:02:00.416  2587  2737 I REAL_SESSION: scheduled ON confirmed elapsed=65856 setting=1
+12-17 20:02:00.674  2587  2737 I REAL_SESSION: ordinary content observation registered elapsed=66113 setting=1
+12-17 20:02:03.568  2587  2737 I REAL_SESSION: pause detected elapsed=69007 setting=0
+12-17 20:02:03.568  2587  2737 I REAL_SESSION: journey due=368851 offWall=1797538380000 elapsed=69007 pid=2587 cpuMs=995
+12-17 20:02:03.644  2587  2737 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=69082 pid=2587 cpuMs=997
+12-17 20:07:03.413  2587  2587 I REAL_SESSION: receiver com.airplane.scheduler.AUTO_RESUME elapsed=368853
+12-17 20:07:03.416  2587  2755 I REAL_SESSION: validate elapsed=368856
+12-17 20:07:03.427  2587  3791 I REAL_SESSION: journey dispatch target=true wall=1797538023427 elapsed=368867 pid=2587 cpuMs=1040
+12-17 20:07:12.417  2587  2737 I REAL_SESSION: journey after minimum setting=1 idle=INACTIVE elapsed=377857 pid=2587 cpuMs=1074
+12-17 20:07:12.418  2587  2737 I REAL_SESSION: journey waiting original OFF wall=1797538032418 elapsed=377857 pid=2587 cpuMs=1074
+12-17 20:13:00.100  2587  2587 I REAL_SESSION: alarm [recovery, restore] wall=1797538380100
+12-17 20:13:00.128  2587  3791 I REAL_SESSION: journey dispatch target=false wall=1797538380128 elapsed=725568 pid=2587 cpuMs=1093
+12-17 20:13:00.176  2587  2587 I REAL_SESSION: alarm [schedule, 159ea8c1-844b-46b6-8dbe-7d9015116474] wall=1797538380176
+12-17 20:13:00.180  2587  2587 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=725619
+12-17 20:13:03.508  2587  2737 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=728948 setting=0
+12-17 20:13:03.508  2587  2737 I REAL_SESSION: final setting=0 restore=1798143180000
+OK (1 test)

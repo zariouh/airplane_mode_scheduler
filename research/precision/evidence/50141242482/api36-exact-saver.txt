@@ -1,0 +1,30 @@
+google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+12-17 19:45:19.149  3349  3349 I Precision: armed mode=exact first=379416 off=919416 rtc=1797537558933 count=1 pid=3349 cpu=103 uptime=79632
+200.08 173.00
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    ELAPSED_WAKEUP #8: Alarm{d32868f type 2 origWhen 379416 whenElapsed 379416 org.goairplane.precision}
+    RTC_WAKEUP #10: Alarm{3e296a1 type 0 origWhen 1797537558933 whenElapsed 919417 org.goairplane.precision}
+450.34 664.28
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+    RTC_WAKEUP #2: Alarm{3e296a1 type 0 origWhen 1797537558933 whenElapsed 919417 org.goairplane.precision}
+970.39 1699.82
+IDLE
+    allow_while_idle_quota=72
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+12-17 19:45:19.149  3349  3349 I Precision: armed mode=exact first=379416 off=919416 rtc=1797537558933 count=1 pid=3349 cpu=103 uptime=79632
+12-17 19:50:19.030  4689  4689 I Precision: id=1 due=379416 received=379512 late=96 check=379513 interactive=false locked=true idle=true saver=true smart=true pid=4689 cpu=98 uptime=379513
+12-17 19:59:18.941  4689  4689 I Precision: id=0 due=919416 received=919423 late=7 check=919424 interactive=false locked=true idle=true saver=true smart=false pid=4689 cpu=237 uptime=919424
+Light state: OVERRIDE, deep state: IDLE
+after idle release
+12-17 19:45:19.149  3349  3349 I Precision: armed mode=exact first=379416 off=919416 rtc=1797537558933 count=1 pid=3349 cpu=103 uptime=79632
+12-17 19:50:19.030  4689  4689 I Precision: id=1 due=379416 received=379512 late=96 check=379513 interactive=false locked=true idle=true saver=true smart=true pid=4689 cpu=98 uptime=379513
+12-17 19:59:18.941  4689  4689 I Precision: id=0 due=919416 received=919423 late=7 check=919424 interactive=false locked=true idle=true saver=true smart=false pid=4689 cpu=237 uptime=919424

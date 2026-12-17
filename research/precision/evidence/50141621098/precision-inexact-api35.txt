@@ -1,0 +1,19 @@
+12-17 20:02:00.006  2284  2284 I REAL_SESSION: alarm [schedule, 45eb85c6-f736-4207-b5e4-a3789ddd706f] wall=1797537720005
+12-17 20:02:00.017  2284  4199 I REAL_SESSION: journey dispatch target=true wall=1797537720017 elapsed=93471 pid=2284 cpuMs=741
+12-17 20:02:00.426  2284  2554 I REAL_SESSION: scheduled ON confirmed elapsed=93880 setting=1
+12-17 20:02:00.433  2284  2554 I REAL_SESSION: ordinary content observation registered elapsed=93887 setting=1
+12-17 20:02:03.266  2284  2554 I REAL_SESSION: pause detected elapsed=96720 setting=0
+12-17 20:02:03.266  2284  2554 I REAL_SESSION: journey due=396671 offWall=1797538380000 elapsed=96720 pid=2284 cpuMs=991
+12-17 20:02:03.604  2284  2554 I REAL_SESSION: journey Unable to go deep idle; stopped at INACTIVE elapsed=97058 pid=2284 cpuMs=997
+12-17 20:07:12.225  2284  2554 I REAL_SESSION: journey after minimum setting=0 idle=INACTIVE elapsed=405679 pid=2284 cpuMs=1007
+12-17 20:07:12.225  2284  2554 I REAL_SESSION: journey late window, manual resume elapsed=405679 pid=2284 cpuMs=1007
+12-17 20:07:12.230  2284  4199 I REAL_SESSION: journey dispatch target=true wall=1797538032230 elapsed=405684 pid=2284 cpuMs=1011
+12-17 20:07:12.246  2284  2554 I REAL_SESSION: manual ON elapsed=405700 setting=1
+12-17 20:07:12.246  2284  2554 I REAL_SESSION: journey waiting original OFF wall=1797538032246 elapsed=405700 pid=2284 cpuMs=1015
+12-17 20:13:00.097  2284  2284 I REAL_SESSION: alarm [recovery, restore] wall=1797538380097
+12-17 20:13:00.108  2284  4199 I REAL_SESSION: journey dispatch target=false wall=1797538380108 elapsed=753562 pid=2284 cpuMs=1051
+12-17 20:13:00.135  2284  2284 I REAL_SESSION: alarm [schedule, 45eb85c6-f736-4207-b5e4-a3789ddd706f] wall=1797538380135
+12-17 20:13:00.148  2284  2284 I REAL_SESSION: receiver com.airplane.scheduler.DISMISS elapsed=753602
+12-17 20:13:03.511  2284  2554 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=756965 setting=0
+12-17 20:13:03.511  2284  2554 I REAL_SESSION: final setting=0 restore=1798143180000
+OK (1 test)
