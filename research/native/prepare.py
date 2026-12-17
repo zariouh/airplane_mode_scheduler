@@ -135,3 +135,29 @@ if sys.argv[-1]=='stress':
                  'hybrid-relatch service-relatch bound-relatch hybrid-update bound-update').split():
         trial(name)
 elif os.getenv('LONG_WAIT') == 'screen':""")])
+if sys.argv[-1]=='load':
+    copy(lab/'load.c',dst)
+    patch('build.sh',[('javac --release','"$compiler" -Os -o load "$here/load.c"\njavac --release')])
+    patch('run.py',[
+        ("if case=='cancel':","""if case=='load':
+        result['available']=sh('grep MemAvailable /proc/meminfo')
+        assert int(result['available'].split()[1])>450000
+        pressure=subprocess.Popen(['adb','shell','/data/local/tmp/observer-load'],stdout=subprocess.PIPE,text=True)
+        result['load']=pressure.stdout.readline().strip()
+        assert 'resident-request' in result['load']
+        result['trim']=sh('am send-trim-memory',pkg+':anchor','RUNNING_MODERATE')
+        time.sleep(2)
+        result['underLoad']=sh('grep MemAvailable /proc/meminfo')
+        result['mem']=sh('grep VmRSS /proc/'+result['load'].split('pid=')[1]+'/status')
+        result['event']=stamp()
+        sh('input keyevent KEYCODE_SLEEP')
+        until('receipt',8)
+        result['pressureExit']=pressure.wait(timeout=25)
+    elif case=='cancel':"""),
+        ("if os.getenv('LONG_WAIT') == 'screen':","""if os.getenv('LONG_WAIT') == 'load':
+    time.sleep(25)
+    adb('push',build/'load','/data/local/tmp/observer-load')
+    sh('chmod 0555 /data/local/tmp/observer-load')
+    for name in ('service-load','hybrid-load','bound-load'):
+        trial(name)
+elif os.getenv('LONG_WAIT') == 'screen':""")])
