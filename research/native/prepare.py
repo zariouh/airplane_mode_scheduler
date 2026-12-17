@@ -97,3 +97,41 @@ if sys.argv[-1]=='long':
     import long
     long.observe(sys.modules[__name__])
 elif os.getenv('LONG_WAIT') == 'screen':""")])
+if sys.argv[-1]=='stress':
+    patch('RootLab.java',[
+        ('if(extended)min=', '''if(getIntent().getBooleanExtra("gate",false))min=start+12000L;
+        if(extended)min='''),
+        ('public void onDestroy(){if(probe!=null)probe.close();mark("destroyed");}', '''public void onTrimMemory(int level){mark("trim="+level);}
+        public void onDestroy(){if(probe!=null)probe.close();mark("destroyed");}''')])
+    patch('run.py',[
+        ("'--ez identified true',","'--ez gate',str(case=='relatch').lower(),'--ez identified true',"),
+        ("if case=='cancel':","""if case=='relatch':
+        result['early']=stamp()
+        sh('input keyevent KEYCODE_SLEEP')
+        time.sleep(2)
+        wake()
+        time.sleep(11)
+        result['event']=stamp()
+        sh('input keyevent KEYCODE_SLEEP')
+        until('receipt',8)
+    elif case=='trim':
+        result['trim']=sh('am send-trim-memory',pkg+':anchor','MODERATE')
+        time.sleep(2)
+        result['postTrim']=sample(anchor)
+        result['event']=stamp()
+        sh('input keyevent KEYCODE_SLEEP')
+        until('receipt',8)
+    elif case=='reclaim':
+        result['reclaim']=sh('am kill',pkg)
+        time.sleep(3)
+        (out/(name+'-exit.txt')).write_text(sh('dumpsys activity exit-info',pkg))
+        result['event']=stamp()
+        sh('input keyevent KEYCODE_SLEEP')
+        until('receipt',5)
+    elif case=='cancel':"""),
+        ("if os.getenv('LONG_WAIT') == 'screen':","""if os.getenv('LONG_WAIT') == 'stress':
+    time.sleep(25)
+    for name in ('bound-reclaim service-reclaim bound-trim service-trim hybrid-trim '
+                 'hybrid-relatch service-relatch bound-relatch hybrid-update bound-update').split():
+        trial(name)
+elif os.getenv('LONG_WAIT') == 'screen':""")])
