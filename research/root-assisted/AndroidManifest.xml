@@ -9,6 +9,7 @@
   </service>
   <receiver android:name=".RootLab$Result" android:exported="false"/>
   <receiver android:name=".RootLab$Anchor" android:process=":anchor" android:exported="false"/>
+  <service android:name=".RootLab$Cold" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
   <service android:name=".RootLab$Change" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
  </application>
 </manifest>

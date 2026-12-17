@@ -195,7 +195,10 @@ wake()
 sh('am start -W -n',pkg+'/.RootLab --es mode none')
 time.sleep(6)
 sh('am force-stop',pkg)
-if os.getenv('LONG_WAIT') == 'yes':
+if os.getenv('LONG_WAIT') == 'cold':
+    from cold import compare
+    compare(sys.modules[__name__])
+elif os.getenv('LONG_WAIT') == 'yes':
     trial('bound-extended')
 else:
     for scenario in ('service-lock bound-lock bound-radio bound-off service-quiet bound-quiet '

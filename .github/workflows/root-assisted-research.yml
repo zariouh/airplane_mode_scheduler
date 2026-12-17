@@ -4,6 +4,11 @@ on:
     branches: [research/root-assisted-automation]
     paths: [.github/workflows/root-assisted-research.yml, "research/root-assisted/*.java", "research/root-assisted/*.sh", "research/root-assisted/run.py", "research/root-assisted/AndroidManifest.xml"]
   workflow_dispatch:
+    inputs:
+      experiment:
+        type: choice
+        options: ['cold', 'no', 'yes']
+        default: 'cold'
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 36]
-        extended: ['yes', 'no']
+        extended: ["${{ inputs.experiment || 'cold' }}"]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:

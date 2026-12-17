@@ -35,6 +35,20 @@ public class RootLab extends Activity {
         if(saved!=null){finish();return;}
         String id=UUID.randomUUID().toString();
         String mode=getIntent().getStringExtra("mode");
+        if("cold".equals(mode)){
+            PersistableBundle data=new PersistableBundle();
+            data.putString("arm",getIntent().getStringExtra("arm"));
+            data.putBoolean("real",getIntent().getBooleanExtra("real",false));
+            JobInfo job=new JobInfo.Builder(710,new ComponentName(this,Cold.class))
+                .addTriggerContentUri(new JobInfo.TriggerContentUri(uri(),0))
+                .setTriggerContentUpdateDelay(1000).setTriggerContentMaxDelay(5000).setExtras(data).build();
+            mark("cold_armed result="+getSystemService(JobScheduler.class).schedule(job));
+            finish();return;
+        }
+        if("cancel".equals(mode)){
+            invalidate(this);
+            finish();return;
+        }
         boolean radio=getIntent().getBooleanExtra("radio",false);
         boolean early=getIntent().getBooleanExtra("early",false);
         boolean extended=getIntent().getBooleanExtra("extended",false);
@@ -68,6 +82,48 @@ public class RootLab extends Activity {
         } catch(Exception e){mark("setup_error "+e.getClass().getSimpleName());}
         finish();
     }
+    static void invalidate(Context c){
+        SharedPreferences p=c.getSharedPreferences("lab",0);
+        String old=p.getString("id",null);
+        if(old==null)return;
+        p.edit().remove("id").commit();
+        for(String name:new String[]{"lock","wait"}){
+            PendingIntent pi=PendingIntent.getBroadcast(c,0,new Intent(c,Result.class)
+                .setData(Uri.parse("lab://"+name+"/"+old)),
+                PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_ONE_SHOT|PendingIntent.FLAG_IMMUTABLE);
+            if(pi!=null){
+                if(name.equals("wait"))c.getSystemService(AlarmManager.class).cancel(pi);
+                pi.cancel();
+            }
+        }
+        c.sendBroadcast(new Intent(c,Anchor.class).putExtra("cancel",old));
+        mark("invalidated");
+    }
+    public static class Cold extends JobService {
+        public boolean onStartJob(JobParameters params) {
+            if(setting(this)!=0){mark("unchanged");return false;}
+            String mode=params.getExtras().getString("arm");
+            String id=UUID.randomUUID().toString();
+            long start=now(), min=start+(params.getExtras().getBoolean("real")?300000L:16000L), end=min+60000;
+            mark("cold_off arm="+mode+" min="+min);
+            try{
+                getSharedPreferences("lab",0).edit().putString("id",id).putLong("end",end)
+                    .putLong("min",min).putLong("revision",revision(this)).putInt("boot",boot(this)).commit();
+                PendingIntent alarm=PendingIntent.getBroadcast(this,0,new Intent(this,Result.class)
+                    .setData(Uri.parse("lab://wait/"+id)),PendingIntent.FLAG_ONE_SHOT|PendingIntent.FLAG_IMMUTABLE);
+                getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,min,alarm);
+                mark("independent_alarm");
+                PendingIntent pi=PendingIntent.getBroadcast(this,0,new Intent(this,Result.class)
+                    .setData(Uri.parse("lab://lock/"+id)),PendingIntent.FLAG_ONE_SHOT|PendingIntent.FLAG_IMMUTABLE);
+                boolean service="service".equals(mode);
+                Intent i=new Intent(this,service?Control.class:Anchor.class).putExtra("ticket",pi)
+                    .putExtra("end",end).putExtra("revision",revision(this)).putExtra("min",min).putExtra("identity",id);
+                if(service)startForegroundService(i);else sendBroadcast(i);
+            }catch(Exception ex){mark("admission_error "+ex.getClass().getSimpleName());}
+            return false;
+        }
+        public boolean onStopJob(JobParameters p){return false;}
+    }
     public static class Change extends JobService {
         public boolean onStartJob(JobParameters p){mark("job_delivery setting="+setting(this));return false;}
         public boolean onStopJob(JobParameters p){return false;}
@@ -82,23 +138,32 @@ public class RootLab extends Activity {
                 boolean rest=!c.getSystemService(PowerManager.class).isInteractive() &&
                     c.getSystemService(KeyguardManager.class).isKeyguardLocked();
                 boolean ok=valid && setting(c)==0 && (rest || "off".equals(i.getData().getHost()));
-                mark("receipt valid="+valid+" rest="+rest+" accepted="+ok);
-                if(ok) p.edit().remove("id").commit();
+                mark("receipt valid="+valid+" rest="+rest+" accepted="+ok+" source="+i.getData().getHost());
+                if(ok) invalidate(c);
             }catch(Exception e){mark("rejected");}
         }
     }
     public static class Anchor extends BroadcastReceiver {
-        static final Handler main=new Handler(Looper.getMainLooper());
+        static String active;
         static final ServiceConnection connection=new ServiceConnection(){
             public void onServiceConnected(ComponentName n, IBinder b){mark("connected");}
             public void onServiceDisconnected(ComponentName n){mark("disconnected");}
         };
         public void onReceive(Context c,Intent i){
+            String cancel=i.getStringExtra("cancel");
+            if(cancel!=null){
+                if(cancel.equals(active)){
+                    active=null;
+                    try{RootService.unbind(connection);mark("unbound");}catch(RuntimeException ignored){mark("already_unbound");}
+                }
+                return;
+            }
             Context app=c.getApplicationContext();
             if(i.getBooleanExtra("public",false)){
                 new Probe(app).begin(i);
             }else{
                 // The disposable host runs only the pinned libsu bootstrap. No daemon category.
+                active=i.getStringExtra("identity");
                 RootService.bindOrTask(i.setComponent(new ComponentName(app,Watch.class)),Runnable::run,connection);
                 mark("await_bootstrap");
             }
@@ -137,7 +202,7 @@ public class RootLab extends Activity {
         };
         final KeyguardManager.KeyguardLockedStateListener key=locked->check("keyguard");
         PendingIntent pi;
-        long deadline,version;
+        long deadline,version,minimum;
         boolean radio,closed,broadcast;
         Probe(Context c){this.c=c;}
         final BroadcastReceiver off=new BroadcastReceiver(){
@@ -145,6 +210,7 @@ public class RootLab extends Activity {
         };
         void begin(Intent i){
             pi=i.getParcelableExtra("ticket",PendingIntent.class);
+            minimum=i.getLongExtra("min",0);
             deadline=i.getLongExtra("end",0);
             version=i.getLongExtra("revision",-1);
             broadcast=i.getBooleanExtra("broadcast",false);
@@ -177,6 +243,7 @@ public class RootLab extends Activity {
                 boolean locked=c.getSystemService(KeyguardManager.class).isKeyguardLocked();
                 int value=radio?setting(c):-1;
                 mark("edge="+src+" interactive="+interactive+" locked="+locked+" setting="+value);
+                if(now()<minimum){mark("before_min");return;}
                 if(!radio && !interactive && !locked && (src.equals("display") || src.equals("screen_off")) && Process.myUid()!=0){
                     h.removeCallbacks(settle);h.postDelayed(settle,1000);
                 }

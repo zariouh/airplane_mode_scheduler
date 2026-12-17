@@ -24,4 +24,3 @@ jar cf lab.jar -C classes .
 keytool -genkeypair -keystore lab.p12 -storepass disposable -alias lab -keyalg RSA -keysize 2048 -validity 2 -dname CN=RootServiceLab >/dev/null 2>&1
 "$tools/zipalign" -f 4 resources.apk aligned.apk
 "$tools/apksigner" sign --ks lab.p12 --ks-pass pass:disposable --out lab.apk aligned.apk
-
