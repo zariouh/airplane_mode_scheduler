@@ -1,0 +1,110 @@
+API=36 mode=adaptive
+Starting: Intent { cmp=org.goairplane.precision/.Probe (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.precision/.Probe
+WaitTime: 2338
+Complete
+Now forced in to deep idle mode
+68.84 13.52
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    ELAPSED_WAKEUP #5: Alarm{45ceb6a type 2 origWhen 85707 whenElapsed 85707 org.goairplane.precision}
+      tag=*walarm*:minimum
+      type=ELAPSED_WAKEUP origWhen=+16s713ms window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+16s713ms app_standby=-3s197ms device_idle=-179ms battery_saver=-321ms
+--
+    RTC_WAKEUP #14: Alarm{b205bc3 type 0 origWhen 1797550313964 whenElapsed 5485707 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 23:31:53.964 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+1h30m16s713ms app_standby=-3s246ms device_idle=-179ms battery_saver=--
+--
+    RTC_WAKEUP #15: Alarm{4d24c6c type 0 origWhen 1797550313964 whenElapsed 5485707 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 23:31:53.964 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+1h30m16s713ms app_standby=-3s211ms device_idle=-179ms battery_saver=-321ms
+108.16 13.57
+QUICK_DOZE_DELAY
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    RTC_WAKEUP #3: Alarm{881eea1 type 0 origWhen 1797544959567 whenElapsed 131309 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 22:02:39.567 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+23s57ms app_standby=-21s922ms device_idle=-21s919ms battery_saver=--
+--
+    RTC_WAKEUP #4: Alarm{abd1bb4 type 0 origWhen 1797544959567 whenElapsed 131309 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 22:02:39.567 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+23s57ms app_standby=-21s912ms device_idle=-- battery_saver=-21s912ms
+Unable to go deep idle; stopped at QUICK_DOZE_DELAY
+idle refused rc=255
+159.35 97.92
+QUICK_DOZE_DELAY
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--------- beginning of main
+12-17 22:01:34.052  2749  2749 I DualOff : protected end=5485707 wall=1797550313964 elapsed=65790 idle=false saver=true pid=2749
+12-17 22:01:34.055  2749  2749 I DualOff : minimum due=85707 exact=true elapsed=65797 idle=false saver=true pid=2749
+12-17 22:01:54.581  3823  3823 I DualOff : received=minimum at=86309 late=602 elapsed=86322 idle=true saver=true pid=3823
+12-17 22:01:54.598  3823  3823 I DualOff : protected end=131309 wall=1797544959567 elapsed=86341 idle=true saver=true pid=3823
+12-17 22:02:39.574  3823  3823 I DualOff : received=ordinary at=131316 late=7 elapsed=131317 idle=false saver=true pid=3823
+12-17 22:02:39.576  3823  3823 I DualOff : received=restore at=131319 late=10 elapsed=131319 idle=false saver=true pid=3823
+Light state: INACTIVE, deep state: QUICK_DOZE_DELAY
+mForceModeManagerQuickDozeRequest: false
+mForceModeManagerOffBodyState: false
+Starting: Intent { cmp=org.goairplane.precision/.Probe (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.precision/.Probe
+WaitTime: 795
+Complete
+160.72 97.99
+QUICK_DOZE_DELAY
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    RTC_WAKEUP #16: Alarm{5f32bc0 type 0 origWhen 1797550408555 whenElapsed 5580297 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 23:33:28.555 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+1h30m19s432ms app_standby=-513ms device_idle=-- battery_saver=-513ms
+--
+    RTC_WAKEUP #17: Alarm{c6a883e type 0 origWhen 1797550408555 whenElapsed 5580298 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 23:33:28.555 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+1h30m19s433ms app_standby=-524ms device_idle=-- battery_saver=--
+164.78 98.09
+ACTIVE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    RTC_WAKEUP #16: Alarm{5f32bc0 type 0 origWhen 1797550408555 whenElapsed 5580297 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 23:33:28.555 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+1h30m15s413ms app_standby=-4s532ms device_idle=-- battery_saver=-4s532ms
+--
+    RTC_WAKEUP #17: Alarm{c6a883e type 0 origWhen 1797550408555 whenElapsed 5580298 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 23:33:28.555 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+1h30m15s414ms app_standby=-4s543ms device_idle=-- battery_saver=--
+Starting: Intent { cmp=org.goairplane.precision/.Probe (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.precision/.Probe
+WaitTime: 246
+Complete
+--------- beginning of main
+12-17 22:03:08.656  3823  3823 I DualOff : protected end=5580298 wall=1797550408555 elapsed=160369 idle=false saver=true pid=3823
+12-17 22:03:13.434  3823  3823 I DualOff : registration denied elapsed=165166 idle=false saver=true pid=3823

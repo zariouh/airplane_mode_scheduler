@@ -1,0 +1,46 @@
+API=35 mode=adaptive
+Starting: Intent { cmp=org.goairplane.precision/.Probe (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.precision/.Probe
+WaitTime: 2230
+Complete
+Now forced in to deep idle mode
+62.25 9.07
+IDLE
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    ELAPSED_WAKEUP #3: Alarm{6e560c6 type 2 origWhen 78091 whenElapsed 78091 org.goairplane.precision}
+      tag=*walarm*:minimum
+      type=ELAPSED_WAKEUP origWhen=+15s398ms window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+15s398ms app_standby=-4s540ms device_idle=-837ms battery_saver=-1s967ms
+--
+    RTC_WAKEUP #14: Alarm{f844205 type 0 origWhen 1797550118448 whenElapsed 5478091 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 23:28:38.448 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+1h30m15s398ms app_standby=-4s594ms device_idle=-837ms battery_saver=--
+--
+    RTC_WAKEUP #15: Alarm{ee4ba26 type 0 origWhen 1797550118448 whenElapsed 5478091 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 23:28:38.448 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+1h30m15s398ms app_standby=-4s564ms device_idle=-837ms battery_saver=-1s967ms
+101.88 10.85
+QUICK_DOZE_DELAY
+    allow_while_idle_quota=1
+    allow_while_idle_window=+1h0m0s0ms
+    allow_while_idle_compat_quota=7
+    allow_while_idle_compat_window=+1h0m0s0ms
+--
+    RTC_WAKEUP #1: Alarm{221f6fb type 0 origWhen 1797544763779 whenElapsed 123422 org.goairplane.precision}
+      tag=*walarm*:restore
+      type=RTC_WAKEUP origWhen=2026-12-17 21:59:23.779 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+21s477ms app_standby=-23s509ms device_idle=-23s508ms battery_saver=--
+--
+    RTC_WAKEUP #2: Alarm{2f71b56 type 0 origWhen 1797544763779 whenElapsed 123422 org.goairplane.precision}
+      tag=*walarm*:ordinary
+      type=RTC_WAKEUP origWhen=2026-12-17 21:59:23.779 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+21s477ms app_standby=-23s508ms device_idle=-23s508ms battery_saver=-23s508ms
+Unable to go deep idle; stopped at QUICK_DOZE_DELAY
