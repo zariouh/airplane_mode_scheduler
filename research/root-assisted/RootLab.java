@@ -37,7 +37,8 @@ public class RootLab extends Activity {
         String mode=getIntent().getStringExtra("mode");
         boolean radio=getIntent().getBooleanExtra("radio",false);
         boolean early=getIntent().getBooleanExtra("early",false);
-        long start=now(), end=start+65000, min=start+(early?15000:0);
+        boolean extended=getIntent().getBooleanExtra("extended",false);
+        long start=now(), end=start+(extended?96*60000L:65000L), min=start+(early?15000:0);
         mark("start mode="+mode+" radio="+radio+" min="+min+" end="+end);
         try {
             getSharedPreferences("lab",0).edit().putString("id",id).putLong("end",end)
@@ -56,9 +57,13 @@ public class RootLab extends Activity {
                 if("exact".equals(mode)) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,min,pi);
                 else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,min,pi);
                 mark("alarm_registered");
+            } else if("service".equals(mode)){
+                startForegroundService(new Intent(this,Control.class).putExtra("ticket",pi)
+                    .putExtra("end",end).putExtra("revision",revision(this)));
             } else if(!"none".equals(mode)) {
                 sendBroadcast(new Intent(this,Anchor.class).putExtra("ticket",pi).putExtra("end",end)
-                    .putExtra("revision",revision(this)).putExtra("radio",radio).putExtra("public","public".equals(mode)));
+                    .putExtra("revision",revision(this)).putExtra("radio",radio).putExtra("public","public".equals(mode))
+                    .putExtra("broadcast",getIntent().getBooleanExtra("broadcast",false)));
             }
         } catch(Exception e){mark("setup_error "+e.getClass().getSimpleName());}
         finish();
@@ -99,6 +104,21 @@ public class RootLab extends Activity {
             }
         }
     }
+    // Matched control for the current foreground listener, with the same
+    // private, read-only return path as the root and cached variants.
+    public static class Control extends Service {
+        Probe probe;
+        public IBinder onBind(Intent i){return null;}
+        public int onStartCommand(Intent i,int flags,int id){
+            getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("lab","Lock research",NotificationManager.IMPORTANCE_LOW));
+            startForeground(1,new Notification.Builder(this,"lab").setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("Read-only lock research").build());
+            if(probe==null){probe=new Probe(this);probe.begin(i);}
+            return START_NOT_STICKY;
+        }
+        public void onDestroy(){if(probe!=null)probe.close();mark("destroyed");}
+    }
     public static class Watch extends RootService {
         Probe probe;
         public IBinder onBind(Intent i){
@@ -118,27 +138,33 @@ public class RootLab extends Activity {
         final KeyguardManager.KeyguardLockedStateListener key=locked->check("keyguard");
         PendingIntent pi;
         long deadline,version;
-        boolean radio,closed;
+        boolean radio,closed,broadcast;
         Probe(Context c){this.c=c;}
+        final BroadcastReceiver off=new BroadcastReceiver(){
+            public void onReceive(Context ctx,Intent intent){check(broadcast?"airplane":"screen_off");}
+        };
         void begin(Intent i){
             pi=i.getParcelableExtra("ticket",PendingIntent.class);
             deadline=i.getLongExtra("end",0);
             version=i.getLongExtra("revision",-1);
+            broadcast=i.getBooleanExtra("broadcast",false);
             radio=i.getBooleanExtra("radio",false);
             if(pi==null || !pi.isImmutable() || !c.getPackageName().equals(pi.getCreatorPackage())
-                || c.getApplicationInfo().uid!=pi.getCreatorUid() || deadline<=now() || deadline>now()+65000){
+                || c.getApplicationInfo().uid!=pi.getCreatorUid() || deadline<=now() || deadline>now()+96*60000L){
                 mark("invalid");close();return;
             }
             h.postDelayed(this::close,deadline-now());
             try{
-                if(radio)c.getContentResolver().registerContentObserver(uri(),false,change);
+                if(broadcast)c.registerReceiver(off,new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED), Context.RECEIVER_EXPORTED);
+                else if(radio)c.getContentResolver().registerContentObserver(uri(),false,change);
+                else if(c instanceof Control)c.registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED);
                 else{
                     c.getSystemService(DisplayManager.class).registerDisplayListener(this,h);
                     if(Process.myUid()==0)c.getSystemService(KeyguardManager.class).addKeyguardLockedStateListener(h::post,key);
                 }
                 mark("ready radio="+radio);
                 check("initial");
-            }catch(RuntimeException e){mark("subscription_error "+e.getClass().getSimpleName());close();}
+            }catch(RuntimeException e){mark("subscription_error "+e.getClass().getSimpleName()+" "+e.getMessage());close();}
         }
         public void onDisplayAdded(int id){}
         public void onDisplayRemoved(int id){}
@@ -151,7 +177,7 @@ public class RootLab extends Activity {
                 boolean locked=c.getSystemService(KeyguardManager.class).isKeyguardLocked();
                 int value=radio?setting(c):-1;
                 mark("edge="+src+" interactive="+interactive+" locked="+locked+" setting="+value);
-                if(!radio && !interactive && !locked && src.equals("display") && Process.myUid()!=0){
+                if(!radio && !interactive && !locked && (src.equals("display") || src.equals("screen_off")) && Process.myUid()!=0){
                     h.removeCallbacks(settle);h.postDelayed(settle,1000);
                 }
                 if(radio?value!=0:interactive||!locked)return;
@@ -168,7 +194,9 @@ public class RootLab extends Activity {
             if(closed)return;
             closed=true;h.removeCallbacksAndMessages(null);
             try{
-                if(radio)c.getContentResolver().unregisterContentObserver(change);
+                if(broadcast)c.unregisterReceiver(off);
+                else if(radio)c.getContentResolver().unregisterContentObserver(change);
+                else if(c instanceof Control)c.unregisterReceiver(off);
                 else{
                     c.getSystemService(DisplayManager.class).unregisterDisplayListener(this);
                     if(Process.myUid()==0)c.getSystemService(KeyguardManager.class).removeKeyguardLockedStateListener(key);
@@ -176,6 +204,7 @@ public class RootLab extends Activity {
             }finally{
                 mark("closed");
                 if(c instanceof Watch)((Watch)c).stopSelf();
+                if(c instanceof Control)((Control)c).stopSelf();
             }
         }
     }

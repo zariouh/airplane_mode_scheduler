@@ -1,5 +1,6 @@
 """Disposable emulator host. The app never receives an execution command or writes settings."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -76,25 +77,30 @@ sh('appops set --uid', pkg, 'SCHEDULE_EXACT_ALARM allow')
 # independent timeout and captures only this app's markers. No helper restarts.
 def trial(name):
     mode, case, *_ = name.split('-')
-    radio = case == 'off'
-    early = case == 'early'
+    radio = case in ['off','radio']
+    extended = case == 'extended'
+    early = case in ['early','idle']
     sh('am force-stop', pkg)
     wake()
     sh('cmd connectivity airplane-mode', 'enable' if radio else 'disable')
     time.sleep(.65)
     sh('logcat -c')
     result = {'name':name, 'start':stamp()}
+    if extended:
+        sh('settings put system screen_off_timeout 6000000')
     launch = sh('am start -W -n', pkg+'/.RootLab', '--es mode', mode,
-                '--ez radio', str(radio).lower(), '--ez early', str(early).lower())
+                '--ez radio', str(radio).lower(), '--ez early', str(early).lower(), '--ez extended', str(extended).lower(),
+                '--ez broadcast',str(case=='radio').lower())
     proc = None
-    if mode == 'bound' and until('await_bootstrap', 5):
+    if mode == 'bound' and until('await_bootstrap', 20):
         result['bootstrap'] = stamp()
-        cmd = ("su 0 /system/bin/timeout 72 /system/bin/env CLASSPATH="+jar+
+        limit = 5850 if extended else 72
+        cmd = ("su 0 /system/bin/timeout "+str(limit)+" /system/bin/env CLASSPATH="+jar+
                " /system/bin/app_process64 -Xnoimage-dex2oat /system/bin --nice-name=phase9-probe "
                "com.topjohnwu.superuser.internal.RootServerMain "
                "'org.goairplane.rootlab/.RootLab$Watch' "+str(uid)+" start")
         proc = subprocess.Popen(['adb','shell',cmd],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    result['ready'] = until('alarm_registered' if early else 'ready radio=', 7)
+    result['ready'] = until('alarm_registered' if early else 'ready radio=', 14)
     main = pid(pkg)
     result['originalMain'] = main
     if main:
@@ -104,6 +110,11 @@ def trial(name):
     anchor = pid(pkg+':anchor')
     root = pid('phase9-probe')
     result['before'] = [sample(anchor), sample(root)]
+    if extended:
+        assert result['ready'] and root and anchor and not result['mainBefore'], result
+        # Wall-time test, no host keepalive, polling, app alarms or wake locks.
+        print("start long interval",result)
+        time.sleep(91*60)
     if case in ['quiet','frozen']:
         time.sleep(17)
     if case == 'saver':
@@ -127,8 +138,12 @@ def trial(name):
     if case == 'update':
         result['install'] = adb('install','-r',build/'lab.apk')
         time.sleep(2)
+    if case in ['extended','quiet','lock','saver']:
+        result['frozen'] = sh("dumpsys activity processes | grep -E 'Frozen processes|frozen=true|org.goairplane.rootlab' | head -24")
     result['preEvent'] = [sample(anchor),sample(root)]
-    if case in ['stop','force','loss','kill','update']:
+    if case=='expire':
+        time.sleep(66)
+    elif case in ['stop','force','loss','kill','update']:
         # No post-stop evaluation, even if a process is still present.
         time.sleep(1)
     elif result['ready']:
@@ -146,6 +161,10 @@ def trial(name):
     result['after'] = [sample(anchor),sample(root)]
     result['mainAfter'] = pid(pkg)
     events = trace()
+    if case=='idle':
+        result['idleState'] = sh('cmd deviceidle get deep')
+    if extended:
+        result['span'] = result['event'] - int(re.search(r'(\d+) up=.*ready radio=',events)[1])
     (out/(name+'.txt')).write_text(launch+'\n'+events)
     for key,pattern in [('readyAt','ready radio='), ('sent','sent'), ('received','receipt'),
                         ('job','job_delivery'),('closed','closed'),('destroyed','destroyed')]:
@@ -172,7 +191,14 @@ def trial(name):
     assert not pid('phase9-probe')
 
 
-for scenario in ('bound-lock public-lock bound-off public-off bound-stop bound-kill bound-loss '
-                 'bound-force bound-update bound-quiet public-quiet bound-saver bound-lock-2 public-lock-2 '
-                 'bound-off-2 public-off-2 inexact-early exact-early').split():
-    trial(scenario)
+wake()
+sh('am start -W -n',pkg+'/.RootLab --es mode none')
+time.sleep(6)
+sh('am force-stop',pkg)
+if os.getenv('LONG_WAIT') == 'yes':
+    trial('bound-extended')
+else:
+    for scenario in ('service-lock bound-lock bound-radio bound-off service-quiet bound-quiet '
+                     'service-lock-2 bound-lock-2 service-saver bound-saver bound-expire '
+                     'exact-idle inexact-idle').split():
+        trial(scenario)
