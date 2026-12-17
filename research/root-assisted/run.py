@@ -92,7 +92,7 @@ def trial(name):
                 '--ez radio', str(radio).lower(), '--ez early', str(early).lower(), '--ez extended', str(extended).lower(),
                 '--ez broadcast',str(case=='radio').lower())
     proc = None
-    if mode == 'bound' and until('await_bootstrap', 20):
+    if mode == 'bound' and until('await_bootstrap', 65 if extended else 20):
         result['bootstrap'] = stamp()
         limit = 5850 if extended else 72
         cmd = ("su 0 /system/bin/timeout "+str(limit)+" /system/bin/env CLASSPATH="+jar+
@@ -100,7 +100,7 @@ def trial(name):
                "com.topjohnwu.superuser.internal.RootServerMain "
                "'org.goairplane.rootlab/.RootLab$Watch' "+str(uid)+" start")
         proc = subprocess.Popen(['adb','shell',cmd],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    result['ready'] = until('alarm_registered' if early else 'ready radio=', 14)
+    result['ready'] = until('alarm_registered' if early else 'ready radio=', 40 if extended else 14)
     main = pid(pkg)
     result['originalMain'] = main
     if main:
@@ -111,6 +111,7 @@ def trial(name):
     root = pid('phase9-probe')
     result['before'] = [sample(anchor), sample(root)]
     if extended:
+        (out/"extended-start.txt").write_text(launch+"\n"+trace())
         assert result['ready'] and root and anchor and not result['mainBefore'], result
         # Wall-time test, no host keepalive, polling, app alarms or wake locks.
         print("start long interval",result)
@@ -164,7 +165,7 @@ def trial(name):
     if case=='idle':
         result['idleState'] = sh('cmd deviceidle get deep')
     if extended:
-        result['span'] = result['event'] - int(re.search(r'(\d+) up=.*ready radio=',events)[1])
+        result["span"] = result["event"] - result["before"][1]["ms"]
     (out/(name+'.txt')).write_text(launch+'\n'+events)
     for key,pattern in [('readyAt','ready radio='), ('sent','sent'), ('received','receipt'),
                         ('job','job_delivery'),('closed','closed'),('destroyed','destroyed')]:
@@ -199,7 +200,8 @@ if os.getenv('LONG_WAIT') == 'cold':
     from cold import compare
     compare(sys.modules[__name__])
 elif os.getenv('LONG_WAIT') == 'yes':
-    trial('bound-extended')
+    time.sleep(55)  # let a freshly booted AVD finish its system setup
+    trial("bound-extended")
 else:
     for scenario in ('service-lock bound-lock bound-radio bound-off service-quiet bound-quiet '
                      'service-lock-2 bound-lock-2 service-saver bound-saver bound-expire '
