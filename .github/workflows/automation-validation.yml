@@ -4,7 +4,7 @@ run-name: Exercise device restrictions and upgrade on disposable Android images
 on:
   workflow_dispatch:
   push:
-    branches: [pre-release/automation-consolidation]
+    branches: [pre-release/retire-standard-detection]
     paths: [.github/workflows/automation-validation.yml, tool/test_automation_lifecycle.sh]
 
 permissions:
@@ -13,11 +13,11 @@ permissions:
 env:
   SOURCE_COMMIT: ${{ github.sha }}
   AUTOMATION_LAB: '1'
-  VERSION_NAME: '1.14.0'
+  VERSION_NAME: '1.15.0'
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/automation-consolidation'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/retire-standard-detection'
     strategy:
       fail-fast: false
       matrix:
@@ -42,12 +42,14 @@ jobs:
           if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
           sudo apt-get -o Acquire::Retries=3 update
           mkdir "$RUNNER_TEMP/baseline"
-          git archive 24245940bf20c98b48cfc7267ab5a72a70d83233 | tar -xf - -C "$RUNNER_TEMP/baseline"
+          git archive 5895f1d01f2c21f24329b67a136ed02c1694d73f | tar -xf - -C "$RUNNER_TEMP/baseline"
           (
             cd "$RUNNER_TEMP/baseline"
             flutter pub get --enforce-lockfile
             flutter build apk --debug --target-platform android-x64 --no-pub
             cp build/app/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/previous.apk"
+            (cd android && ./gradlew :app:assembleDebugAndroidTest -Ptarget-platform=android-x64)
+            cp build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/previous-test.apk"
             cd android && ./gradlew --stop
           )
           bash tool/test_session_emulator.sh
@@ -63,4 +65,5 @@ jobs:
             ${{ runner.temp }}/smart-evidence.txt
             ${{ runner.temp }}/hybrid-evidence-*.txt
             ${{ runner.temp }}/content-evidence-*.txt
+            ${{ runner.temp }}/content-recovery-*.txt
           if-no-files-found: warn
