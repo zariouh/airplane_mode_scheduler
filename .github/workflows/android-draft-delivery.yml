@@ -4,7 +4,7 @@ run-name: Build and verify the permanently signed ARM64 draft APK
 on:
   workflow_dispatch:
   push:
-    branches: [pre-release/automation-consolidation]
+    branches: [pre-release/settings-polish]
     paths:
       - .github/workflows/android-draft-delivery.yml
       - .github/actions/experimental-android-tools/action.yml
@@ -23,14 +23,14 @@ env:
   ON_DEMAND_QA: regression
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.14.0'
-  ARM64_VERSION_CODE: '2035'
-  # Public certificate fingerprint verified from the delivered 1.13.7 APK.
+  VERSION_NAME: '1.14.1'
+  ARM64_VERSION_CODE: '2036'
+  # Public certificate fingerprint verified from the delivered 1.14.0 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/automation-consolidation'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/settings-polish'
     strategy:
       fail-fast: false
       matrix:
@@ -67,7 +67,7 @@ jobs:
 
   build-and-deliver:
     needs: android-integration
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/automation-consolidation'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/settings-polish'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:

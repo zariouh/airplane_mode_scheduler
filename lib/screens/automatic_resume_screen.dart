@@ -5,12 +5,13 @@ import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
 import '../widgets/product_layout.dart';
 import '../widgets/settings_group.dart';
+import '../widgets/settings_picker.dart';
 
 const _delays = [5, 10, 15, 30, 60];
 const _detectionHelp =
     'How Go Airplane notices that you turned airplane mode off.';
 const _followUpHelp =
-    'How Go Airplane checks again if you’re still using your phone.';
+    'How Go Airplane checks whether your phone is locked if you’re still using it when the wait ends.';
 const _enableObserver =
     'To use the on-demand observer, choose Android-managed under Detecting changes.';
 const _cancellation =
@@ -119,53 +120,39 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     }
   });
 
-  Future<T?> _choose<T>({
-    required String title,
-    required T selected,
-    required Iterable<T> options,
-    required String Function(T) label,
-    String Function(T)? description,
-    String? note,
-  }) => showDialog<T>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(title),
-      children: [
-        for (final option in options)
-          _choice(
-            title: label(option),
-            description: description?.call(option),
-            selected: option == selected,
-            onTap: () => Navigator.pop(context, option),
-          ),
-        if (note != null) _SettingNote(note),
-      ],
-    ),
-  );
-
   Future<void> _chooseDelay(SchedulerSnapshot snapshot) async {
-    final minutes = await _choose(
-      title: 'Wait at least',
-      selected: snapshot.interruptionDelay,
-      options: _delays,
-      label: (value) => '$value minutes',
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (_) => SettingsPicker<int>(
+        icon: Icons.timer_outlined,
+        title: 'Wait at least',
+        selected: snapshot.interruptionDelay,
+        options: _delays,
+        label: (value) => '$value minutes',
+      ),
     );
     if (mounted && minutes != null) await _change(delay: minutes);
   }
 
   Future<void> _chooseDetection(SchedulerSnapshot snapshot) async {
-    final mode = await _choose(
-      title: 'Detecting changes',
-      selected: snapshot.interruptionDetection,
-      options: InterruptionDetection.values,
-      label: (value) => value.label,
-      description: (value) => value.description,
-      note: snapshot.interruptionPolicy == InterruptionPolicy.manual
-          ? 'With Manually selected, allow Session controls notifications for background detection.'
-          : snapshot.smartResumeFollowUp == SmartResumeFollowUp.onDemand &&
-                snapshot.interruptionPolicy == InterruptionPolicy.smart
-          ? 'Standard keeps your observer choice saved but uses Android-managed checks instead.'
-          : 'Android may limit monitoring or delay checks.',
+    final mode = await showDialog<InterruptionDetection>(
+      context: context,
+      builder: (_) => SettingsPicker<InterruptionDetection>(
+        icon: Icons.radar_outlined,
+        introduction: 'How should Go Airplane notice the change?',
+        experimental: (value) => value != InterruptionDetection.standard,
+        title: 'Detecting changes',
+        selected: snapshot.interruptionDetection,
+        options: InterruptionDetection.values,
+        label: (value) => value.label,
+        description: (value) => value.description,
+        note: snapshot.interruptionPolicy == InterruptionPolicy.manual
+            ? 'With Manually selected, allow Session controls notifications for background detection.'
+            : snapshot.smartResumeFollowUp == SmartResumeFollowUp.onDemand &&
+                  snapshot.interruptionPolicy == InterruptionPolicy.smart
+            ? 'The on-demand observer requires Android-managed detection. Your choice will be saved.'
+            : null,
+      ),
     );
     if (!mounted || mode == null || mode == _current?.interruptionDetection) {
       return;
@@ -179,25 +166,34 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
   }
 
   Future<void> _chooseFollowUp(SchedulerSnapshot snapshot) async {
-    final mode = await _choose(
-      title: 'Checking again',
-      selected: snapshot.smartResumeFollowUp,
-      options: SmartResumeFollowUp.values.where(
-        (option) =>
-            option != SmartResumeFollowUp.onDemand ||
-            snapshot.observerAvailable,
+    final mode = await showDialog<SmartResumeFollowUp>(
+      context: context,
+      builder: (_) => SettingsPicker<SmartResumeFollowUp>(
+        icon: Icons.bedtime_outlined,
+        introduction: 'What if your phone is still in use after the wait?',
+        experimental: (value) => value != SmartResumeFollowUp.standard,
+        title: 'Checking again',
+        selected: snapshot.smartResumeFollowUp,
+        options: SmartResumeFollowUp.values.where(
+          (option) =>
+              option != SmartResumeFollowUp.onDemand ||
+              snapshot.observerAvailable,
+        ),
+        label: (value) => value.label,
+        description: (value) => value.description,
+        note: [
+          if (!snapshot.observerAvailable)
+            snapshot.detectionFallback
+                ? 'The observer is unavailable while this session uses Standard detection.'
+                : _enableObserver,
+          if (snapshot.hasAutomaticResumeRequest)
+            'Standard applies now. After a Standard check, Android-managed starts with the next pause.',
+          if (snapshot.observerAvailable &&
+              snapshot.hasAutomaticResumeRequest &&
+              snapshot.smartResumeFollowUp != SmartResumeFollowUp.onDemand)
+            'The observer takes effect with the next pause.',
+        ].join(' '),
       ),
-      label: (value) => value.label,
-      description: (value) => value.description,
-      note: [
-        if (!snapshot.observerAvailable)
-          snapshot.detectionFallback
-              ? 'The observer is unavailable while this session uses Standard detection.'
-              : _enableObserver,
-        if (snapshot.hasAutomaticResumeRequest)
-          'Standard applies now. After a Standard check, Android-managed starts with the next pause.',
-        if (snapshot.observerAvailable) 'The observer starts with a new pause.',
-      ].join(' '),
     );
     if (!mounted ||
         mode == null ||
@@ -227,20 +223,20 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     }
   }
 
-  String _followUpSummary(SchedulerSnapshot snapshot) {
+  String? _followUpSummary(SchedulerSnapshot snapshot) {
     final saved = snapshot.smartResumeFollowUp;
     final current = snapshot.smartResumeFollowUpEffective;
     if (snapshot.observerStarting) return 'Starting observer…';
     if (snapshot.smartResumeFollowUpFallback) {
-      return 'Using Standard for this pause. Saved choice · ${saved.label}';
+      return 'Using Standard for this pause.';
     }
     if (saved == SmartResumeFollowUp.onDemand && !snapshot.observerAvailable) {
       return current == SmartResumeFollowUp.standard
-          ? 'Using Standard now. On-demand observer saved.'
-          : 'Using Android-managed. On-demand observer saved.';
+          ? 'Using Standard now.'
+          : 'Using Android-managed checks for now.';
     }
     if (snapshot.observerFallback) {
-      return 'Using Android-managed for this pause. On-demand observer saved.';
+      return 'Observer unavailable. Using Android-managed checks for this pause.';
     }
     if (current != null && current != saved) {
       final name = switch (current) {
@@ -248,9 +244,9 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         SmartResumeFollowUp.androidManaged => 'Android-managed',
         SmartResumeFollowUp.onDemand => 'on-demand observer',
       };
-      return 'Using $name now. Next pause · ${saved.label}';
+      return 'Using $name now. Your choice takes effect with the next pause.';
     }
-    return saved.label;
+    return null;
   }
 
   Widget _advancedRow({
@@ -258,6 +254,8 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     required String title,
     required String description,
     required String value,
+    required bool experimental,
+    String? status,
     required VoidCallback onTap,
   }) => AlignedRow(
     icon: icon,
@@ -266,7 +264,24 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     padding: settingsRowPadding,
     trailing: const Icon(Icons.chevron_right),
     onTap: _busy ? null : onTap,
-    details: [Text(value, style: Theme.of(context).textTheme.labelLarge)],
+    details: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            value,
+            style: Theme.of(context).textTheme.labelLarge!.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          if (experimental) const ExperimentalBadge(),
+        ],
+      ),
+      if (status != null)
+        Text(status, style: Theme.of(context).textTheme.bodyMedium),
+    ],
   );
 
   @override
@@ -280,7 +295,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
       body: PageList(
         children: [
           const _SettingNote(
-            'Choose what happens if you turn airplane mode off during a session.',
+            'When you turn airplane mode off during a session, how should it turn back on?',
           ),
           if (snapshot?.autoResumeLimitReached == true)
             const _SettingNote(
@@ -318,22 +333,26 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                     onTap: _busy ? null : () => _chooseDelay(snapshot),
                   ),
                   const _SettingNote(
-                    'The wait starts when Go Airplane notices airplane mode is off. Android may take longer.',
+                    'The wait starts when Go Airplane notices you turned airplane mode off. Resuming may take longer.',
                   ),
                 ],
               ],
             ),
           ),
           const SizedBox(height: Space.row),
-          const SettingsGroup(
+          SettingsGroup(
             icon: Icons.info_outline,
             title: 'How automatic resume works',
             children: [
-              _SettingNote(
-                'Each pause starts a new wait. Go Airplane makes one automatic attempt per pause, up to three per session. After that, resume manually.\n\n'
-                'At least five minutes must remain. The session ends at the original time. Android may delay the check or the phone may stay paused.\n\n'
-                'Use Resume now to resume manually. Stay paused turns off automatic resume for this session.',
-              ),
+              if (snapshot?.interruptionPolicy == InterruptionPolicy.manual)
+                const _SettingNote(
+                  'Airplane mode stays off until you choose Resume now or turn it back on yourself.',
+                )
+              else
+                _Rules(
+                  locked:
+                      snapshot?.interruptionPolicy == InterruptionPolicy.smart,
+                ),
             ],
           ),
           if (snapshot != null) ...[
@@ -346,9 +365,13 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                   icon: Icons.radar_outlined,
                   title: 'Detecting changes',
                   description: _detectionHelp,
-                  value: snapshot.detectionFallback
-                      ? '${snapshot.interruptionDetection.label} · Using Standard this session'
-                      : snapshot.interruptionDetection.label,
+                  experimental:
+                      snapshot.interruptionDetection !=
+                      InterruptionDetection.standard,
+                  value: snapshot.interruptionDetection.label,
+                  status: snapshot.detectionFallback
+                      ? 'Using Standard this session.'
+                      : null,
                   onTap: () => _chooseDetection(snapshot),
                 ),
                 if (snapshot.interruptionPolicy ==
@@ -358,7 +381,11 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                     icon: Icons.bedtime_outlined,
                     title: 'Checking again',
                     description: _followUpHelp,
-                    value: _followUpSummary(snapshot),
+                    experimental:
+                        snapshot.smartResumeFollowUp !=
+                        SmartResumeFollowUp.standard,
+                    value: snapshot.smartResumeFollowUp.label,
+                    status: _followUpSummary(snapshot),
                     onTap: () => _chooseFollowUp(snapshot),
                   ),
                   if (snapshot.smartResumeFollowUp ==
@@ -380,7 +407,10 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                                       ? 'The observer is unavailable for this session.'
                                       : _enableObserver
                                 : snapshot.observerBatteryAccess
-                                ? 'Background access allowed. If Android stops the observer, Android-managed checks take over.'
+                                ? snapshot.observerFallback ||
+                                          snapshot.smartResumeFollowUpFallback
+                                      ? 'Background access allowed.'
+                                      : 'Background access allowed. If the observer stops, Android-managed checks take over.'
                                 : 'Android may require unrestricted battery access to listen for locks with the app closed.',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
@@ -434,4 +464,76 @@ class _SettingNote extends StatelessWidget {
     padding: settingsRowPadding,
     child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
   );
+}
+
+class _Rules extends StatelessWidget {
+  const _Rules({required this.locked});
+  final bool locked;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final emphasis = theme.textTheme.bodyMedium!.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    Widget rule(IconData icon, String heading, String body) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: theme.colorScheme.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(heading, style: emphasis),
+              const SizedBox(height: 4),
+              Text(body, style: theme.textTheme.bodyMedium),
+            ],
+          ),
+        ),
+      ],
+    );
+    Widget action(String name, String body) => Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: name, style: emphasis),
+          TextSpan(text: body),
+        ],
+      ),
+      style: theme.textTheme.bodyMedium,
+    );
+    return Padding(
+      padding: settingsRowPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          rule(
+            Icons.timer_outlined,
+            'New wait after each pause',
+            locked
+                ? 'Once the change is detected, the wait starts. Android may check later. Keep the phone locked with the screen off.'
+                : 'The wait starts when the change is detected. Android may delay the check.',
+          ),
+          const SizedBox(height: 14),
+          rule(
+            Icons.repeat,
+            '3 automatic attempts per session',
+            'One per pause. After that, resume manually.',
+          ),
+          const SizedBox(height: 14),
+          rule(
+            Icons.schedule,
+            '5 minutes must remain',
+            'With less time left, Go Airplane won’t resume automatically. The session ends at the original time.',
+          ),
+          const Divider(height: 24),
+          action('Resume now', ' turns airplane mode back on.'),
+          const SizedBox(height: 6),
+          action(
+            'Stay paused',
+            ' prevents automatic resume for the rest of this session.',
+          ),
+        ],
+      ),
+    );
+  }
 }

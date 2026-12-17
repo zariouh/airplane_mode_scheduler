@@ -17,6 +17,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
+  for (final mode in ['manual', 'smart', 'timed']) {
+    testWidgets('Settings headers and explanation for $mode', (tester) async {
+      await openApp(
+        tester,
+        FakeService({...snapshotData, 'interruptionPolicy': mode}),
+      );
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      final now = tester.widget<AlignedRow>(
+        find.byWidgetPredicate(
+          (w) => w is AlignedRow && w.title == 'Airplane mode now',
+        ),
+      );
+      expect(now.layout.titleSize, isNot(20));
+      expect(
+        find.descendant(
+          of: find.widgetWithText(Panel, 'Airplane mode now'),
+          matching: find.byType(Switch),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Automatic resume'));
+      await tester.pumpAndSettle();
+      final header = find.text('How automatic resume works');
+      await reveal(tester, header);
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('3 automatic attempts per session'),
+        mode == 'manual' ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.textContaining('Keep the phone locked'),
+        mode == 'smart' ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.textContaining('until you choose Resume now'),
+        mode == 'manual' ? findsOneWidget : findsNothing,
+      );
+    });
+  }
+
   testWidgets('automatic resume is grouped and requires explicit consent', (
     tester,
   ) async {
@@ -70,7 +112,7 @@ void main() {
       await tester.tap(find.text('Wait at least'));
       await tester.pumpAndSettle();
       final choice = find.descendant(
-        of: find.byType(SimpleDialog),
+        of: find.byType(Dialog),
         matching: find.text('$minutes minutes'),
       );
       await tester.ensureVisible(choice);
@@ -178,11 +220,11 @@ void main() {
       await reveal(tester, detection);
       await tester.tap(detection);
       await tester.pumpAndSettle();
-      final dialog = find.byType(SimpleDialog);
+      final dialog = find.byType(Dialog);
       expect(
         find.descendant(
           of: dialog,
-          matching: find.textContaining('about every two hours'),
+          matching: find.textContaining('about every 2 hours'),
         ),
         findsOneWidget,
       );
@@ -194,7 +236,7 @@ void main() {
     expect(service.requestArguments['interruptionDetection'], {
       'mode': 'standard',
     });
-    await select('Android-managed · Experimental');
+    await select('Android-managed');
     expect(service.requestArguments['interruptionDetection'], {
       'mode': 'android_managed',
     });
@@ -221,12 +263,12 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Android may deliver either check later.'),
+        find.textContaining('Android may delay these checks.'),
         findsOneWidget,
       );
       await tester.tap(
         find.descendant(
-          of: find.byType(SimpleDialog),
+          of: find.byType(Dialog),
           matching: find.text('Standard'),
         ),
       );
@@ -240,8 +282,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
-          of: find.byType(SimpleDialog),
-          matching: find.text('Android-managed · Experimental'),
+          of: find.byType(Dialog),
+          matching: find.text('Android-managed'),
         ),
       );
       await tester.pumpAndSettle();
@@ -273,16 +315,19 @@ void main() {
         }
 
         await open('Advanced options');
-        expect(
-          find.textContaining('On-demand observer saved.'),
-          findsOneWidget,
-        );
+        expect(find.text('On-demand observer'), findsOneWidget);
         expect(find.text('Open Android battery settings'), findsNothing);
         await open('Checking again');
-        expect(find.text('On-demand observer · Experimental'), findsNothing);
         expect(
           find.descendant(
-            of: find.byType(SimpleDialog),
+            of: find.byType(Dialog),
+            matching: find.text('On-demand observer'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
             matching: find.textContaining(
               fallback ? 'unavailable while' : 'under Detecting changes',
             ),
@@ -295,8 +340,8 @@ void main() {
           await open('Detecting changes');
           await tester.tap(
             find.descendant(
-              of: find.byType(SimpleDialog),
-              matching: find.text('Android-managed · Experimental'),
+              of: find.byType(Dialog),
+              matching: find.text('Android-managed'),
             ),
           );
           await tester.pumpAndSettle();
@@ -306,7 +351,10 @@ void main() {
           );
           await open('Checking again');
           expect(
-            find.text('On-demand observer · Experimental'),
+            find.descendant(
+              of: find.byType(Dialog),
+              matching: find.text('On-demand observer'),
+            ),
             findsOneWidget,
           );
         }
@@ -331,7 +379,7 @@ void main() {
     await reveal(tester, find.text('Checking again'));
     await tester.tap(find.text('Checking again'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('On-demand observer · Experimental'));
+    await tester.tap(find.text('On-demand observer'));
     await tester.pumpAndSettle();
     expect(service.requestArguments['smartResumeFollowUp'], {
       'mode': 'on_demand',

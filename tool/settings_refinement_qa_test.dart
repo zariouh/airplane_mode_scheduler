@@ -21,7 +21,7 @@ void main() {
   final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
   final version =
       Platform.environment['VISUAL_QA_VERSION'] ??
-      (baseline ? '1.13.3' : '1.14.0');
+      (baseline ? '1.13.3' : '1.14.1');
   for (final palette in baseline ? [Palette.violet] : Palette.values) {
     for (final brightness in Brightness.values) {
       for (final width in [
@@ -139,6 +139,56 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          if (Platform.environment['EXPANSION_QA'] == '1') {
+            if (name != 'violet-light') return;
+            for (final scenario in [
+              'partial',
+              'visible',
+              'oversized',
+              'rapid',
+              'drag',
+            ]) {
+              tester.view.physicalSize = Size(390, switch (scenario) {
+                'visible' => 1300,
+                'oversized' => 410,
+                _ => 700,
+              });
+              await mount();
+              await open('Automatic resume');
+              final list = tester
+                  .state<ScrollableState>(find.byType(Scrollable).first)
+                  .position;
+              list.jumpTo(list.maxScrollExtent);
+              await tester.pumpAndSettle();
+              final header = find.text('Advanced options');
+              await capture('$scenario-0');
+              await tester.tap(header);
+              await tester.pump();
+              await tester.pump();
+              await capture('$scenario-1');
+              await tester.pump(const Duration(milliseconds: 55));
+              await capture('$scenario-2');
+              if (scenario == 'rapid') {
+                await tester.tap(header);
+                await tester.pumpAndSettle();
+                if (find.text('Detecting changes').evaluate().isNotEmpty) {
+                  await tester.tap(header);
+                  await tester.pump();
+                }
+              }
+              if (scenario == 'drag') {
+                await tester.drag(
+                  find.byType(ListView).first,
+                  const Offset(0, 85),
+                );
+              }
+              await tester.pump(const Duration(milliseconds: 65));
+              await capture('$scenario-3');
+              await tester.pumpAndSettle();
+              await capture('$scenario-4');
+            }
+            return;
+          }
           if (Platform.environment['AUTOMATION_QA'] == '1') {
             Future<void> automation(
               String scenario,
@@ -158,12 +208,16 @@ void main() {
                 await open('Advanced options');
                 await show(narrow ? 'Checking again' : 'Detecting changes');
               }
+              if (scenario == 'rules') {
+                await open('How automatic resume works');
+                await show('How automatic resume works');
+              }
               if (dialog != null) await open(dialog);
               await capture(scenario);
               if (dialog != null && narrow) {
                 final dialogScroll = find
                     .descendant(
-                      of: find.byType(SimpleDialog),
+                      of: find.byType(Dialog),
                       matching: find.byType(Scrollable),
                     )
                     .first;
@@ -175,15 +229,19 @@ void main() {
                 await capture('$scenario-end');
               }
               if (dialog != null) {
-                expect(find.byType(SimpleDialog), findsOneWidget);
-                Navigator.of(tester.element(find.byType(SimpleDialog))).pop();
+                expect(find.byType(Dialog), findsOneWidget);
+                Navigator.of(tester.element(find.byType(Dialog))).pop();
                 await tester.pumpAndSettle();
               }
               await tester.pageBack();
               await tester.pumpAndSettle();
             }
 
+            await mount();
+            await capture('main');
             await automation('smart', {}, advanced: false);
+            await automation('rules', {}, advanced: false);
+            await automation('picker', {}, dialog: 'Checking again');
             await automation('advanced', {});
             await automation('saved', {'interruptionDetection': 'standard'});
             await automation('fallback', {

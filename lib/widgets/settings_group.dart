@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter/rendering.dart';
+
 import 'product_layout.dart';
 
 const settingsRowPadding = EdgeInsets.symmetric(
@@ -9,7 +11,7 @@ const settingsRowPadding = EdgeInsets.symmetric(
 
 const settingsCardHeaderPadding = EdgeInsets.symmetric(
   horizontal: Space.panel,
-  vertical: 20,
+  vertical: 18,
 );
 
 const settingsCardHeaderLayout = AlignedRowLayout(
@@ -18,7 +20,7 @@ const settingsCardHeaderLayout = AlignedRowLayout(
   subtitleGap: 6,
   iconSize: 24,
   trailingGap: Space.xs,
-  minimumHeight: 76,
+  minimumHeight: 72,
 );
 
 const settingsDivider = Divider(
@@ -57,6 +59,58 @@ class _SettingsGroupState extends State<SettingsGroup>
     with AutomaticKeepAliveClientMixin {
   bool _expanded = false;
 
+  // One pending reveal per list. A drag cancels animateTo through ScrollPosition.
+  static final _reveals = Expando<Object>();
+
+  void _toggle() {
+    final position = Scrollable.of(context).position;
+    if (_reveals[position] != null && position.isScrollingNotifier.value) {
+      position.jumpTo(position.pixels);
+    }
+    _reveals[position] = null;
+    setState(() => _expanded = !_expanded);
+    updateKeepAlive();
+    if (!_expanded) return;
+    widget.opened?.call();
+    final request = Object();
+    _reveals[position] = request;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted ||
+          !_expanded ||
+          _reveals[position] != request ||
+          ModalRoute.of(context)?.isCurrent == false ||
+          Scrollable.maybeOf(context)?.position != position) {
+        return;
+      }
+      final box = context.findRenderObject()! as RenderBox;
+      final viewport = RenderAbstractViewport.of(box);
+      final top = viewport.getOffsetToReveal(box, 0).offset;
+      final bottom = top + box.size.height;
+      final height = position.viewportDimension;
+      final visibleEnd = position.pixels + height;
+      final target =
+          (box.size.height > height
+                  ? top - Space.panel
+                  : bottom > visibleEnd
+                  ? (bottom - height + Space.panel).clamp(bottom - height, top)
+                  : position.pixels)
+              .clamp(position.minScrollExtent, position.maxScrollExtent)
+              .toDouble();
+      if ((target - position.pixels).abs() > .5) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          position.jumpTo(target);
+        } else {
+          await position.animateTo(
+            target,
+            duration: const Duration(milliseconds: 270),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+      if (_reveals[position] == request) _reveals[position] = null;
+    });
+  }
+
   @override
   bool get wantKeepAlive => _expanded;
 
@@ -85,13 +139,7 @@ class _SettingsGroupState extends State<SettingsGroup>
                 ? settingsCardHeaderPadding
                 : settingsRowPadding,
             expanded: expanded,
-            onTap: widget.keepOpen
-                ? null
-                : () {
-                    setState(() => _expanded = !_expanded);
-                    updateKeepAlive();
-                    if (_expanded) widget.opened?.call();
-                  },
+            onTap: widget.keepOpen ? null : _toggle,
           ),
           if (expanded) ...[settingsDivider, ...widget.children],
         ],
