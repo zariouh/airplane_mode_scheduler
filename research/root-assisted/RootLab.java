@@ -52,7 +52,7 @@ public class RootLab extends Activity {
         boolean radio=getIntent().getBooleanExtra("radio",false);
         boolean early=getIntent().getBooleanExtra("early",false);
         boolean extended=getIntent().getBooleanExtra("extended",false);
-        long start=now(), end=start+(extended?96*60000L:65000L), min=start+(early?15000:0);
+        long start=now(), end=start+(extended?96*60000L:65000L), min=start+(early?(getIntent().getBooleanExtra("real",false)?300000:15000):0);
         mark("start mode="+mode+" radio="+radio+" min="+min+" end="+end);
         try {
             getSharedPreferences("lab",0).edit().putString("id",id).putLong("end",end)
@@ -77,6 +77,7 @@ public class RootLab extends Activity {
             } else if(!"none".equals(mode)) {
                 sendBroadcast(new Intent(this,Anchor.class).putExtra("ticket",pi).putExtra("end",end)
                     .putExtra("revision",revision(this)).putExtra("radio",radio).putExtra("public","public".equals(mode))
+                    .putExtra("identity",getIntent().getBooleanExtra("identified",false)?id:(String)null)
                     .putExtra("broadcast",getIntent().getBooleanExtra("broadcast",false)));
             }
         } catch(Exception e){mark("setup_error "+e.getClass().getSimpleName());}

@@ -206,7 +206,10 @@ wake()
 sh('am start -W -n',pkg+'/.RootLab --es mode none')
 time.sleep(6)
 sh('am force-stop',pkg)
-if os.getenv('LONG_WAIT') == 'cycles':
+if os.getenv('LONG_WAIT') == 'deadline':
+    import deadline
+    deadline.run(sys.modules[__name__])
+elif os.getenv('LONG_WAIT') == 'cycles':
     import cycles
     cycles.run(sys.modules[__name__])
 elif os.getenv('LONG_WAIT') == 'compare':
