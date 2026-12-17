@@ -1,0 +1,25 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 884
+Complete
+--------- beginning of main
+12-17 22:33:17.452  5904  5904 I PHASE9  : 185192 up=185192 pid=5904 uid=10209 cpu=92 start mode=bound radio=false min=185192 end=250192
+12-17 22:33:18.166  5924  5924 I PHASE9  : 185901 up=185906 pid=5924 uid=10209 cpu=83 await_bootstrap
+12-17 22:33:19.191  5953  5953 I PHASE9  : 186931 up=186931 pid=5953 uid=0 cpu=185 ready radio=false
+12-17 22:33:19.191  5953  5953 I PHASE9  : 186931 up=186931 pid=5953 uid=0 cpu=185 edge=initial interactive=true locked=false setting=-1
+12-17 22:33:19.191  5924  5924 I PHASE9  : 186931 up=186931 pid=5924 uid=10209 cpu=245 connected
+12-17 22:33:20.825  5953  5953 I PHASE9  : 188565 up=188565 pid=5953 uid=0 cpu=186 edge=display interactive=true locked=false setting=-1
+12-17 22:33:22.515  5953  5953 I PHASE9  : 190255 up=190255 pid=5953 uid=0 cpu=186 edge=display interactive=false locked=false setting=-1
+12-17 22:33:22.574  5953  5953 I PHASE9  : 190314 up=190314 pid=5953 uid=0 cpu=186 edge=display interactive=false locked=false setting=-1
+12-17 22:33:22.591  5953  5953 I PHASE9  : 190332 up=190332 pid=5953 uid=0 cpu=187 edge=keyguard interactive=false locked=true setting=-1
+12-17 22:33:22.600  5953  5953 I PHASE9  : 190341 up=190341 pid=5953 uid=0 cpu=187 sent
+12-17 22:33:22.607  5953  5953 I PHASE9  : 190347 up=190347 pid=5953 uid=0 cpu=187 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:307)
+12-17 22:33:22.607  5953  5953 I PHASE9  : 190347 up=190347 pid=5953 uid=0 cpu=187 unbind
+12-17 22:33:22.607  5953  5953 I PHASE9  : 190347 up=190347 pid=5953 uid=0 cpu=187 destroyed
+12-17 22:33:22.608  5924  5924 I PHASE9  : 190348 up=190348 pid=5924 uid=10209 cpu=246 disconnected
+12-17 22:33:22.788  6051  6051 I PHASE9  : 190529 up=190529 pid=6051 uid=10209 cpu=117 receipt valid=true rest=true accepted=true source=lock
+12-17 22:33:22.790  6051  6051 I PHASE9  : 190530 up=190530 pid=6051 uid=10209 cpu=120 removed_marker=true
+12-17 22:33:22.792  6051  6051 I PHASE9  : 190532 up=190532 pid=6051 uid=10209 cpu=122 invalidated
+12-17 22:33:22.793  5924  5924 I PHASE9  : 190534 up=190534 pid=5924 uid=10209 cpu=251 unbound

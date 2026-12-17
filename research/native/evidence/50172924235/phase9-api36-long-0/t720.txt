@@ -1,0 +1,189 @@
+813410
+None
+cat: /proc/pressure/memory: Permission denied
+MemAvailable:    1188784 kB
+SwapFree:        1011088 kB
+u0_a216       2940   449 S     org.goairplane.rootlab:anchor
+root          3005  3001 S     timeout
+root          3007  3005 S     phase9-probe
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.rootlab
+    Historical Process Exit for uid=10216
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 22:30:08.259 pid=2680 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=15
+          importance=400 pss=0.00 rss=0.00 description=null state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 22:29:53.046 pid=2309 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2545 state=empty trace=null
+*APP* UID 10216 ProcessRecord{2464229 2940:org.goairplane.rootlab:anchor/u0a216}
+    dir=/data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/base.apk publicDir=/data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/base.apk data=/data/user/0/org.goairplane.rootlab
+    packageList={org.goairplane.rootlab}
+      - ReceiverList{4181b1e 2940 org.goairplane.rootlab:anchor/10216/u0 remote:78ce359}
+    Proc #57: cch+85 b/ /CEM  --------  t: 0 2940:org.goairplane.rootlab:anchor/u0a216 (cch-empty)
+      proc=ProcessRecord{2464229 2940:org.goairplane.rootlab:anchor/u0a216}
+    # 9: cch+85 CEM  -------- 2940:org.goairplane.rootlab:anchor/u0a216
+    Proc #57: cch+85 b/ /CEM  --------  t: 0 2940:org.goairplane.rootlab:anchor/u0a216 (cch-empty)
+    PID #2940: ProcessRecord{2464229 2940:org.goairplane.rootlab:anchor/u0a216}
+1797546599.520  2680  2680 I irplane.rootlab: AssetManager2(0x7d82473d57b8) locale list changing from [] to [en-US]
+         1797546599.570  2680  2680 V GraphicsEnvironment: org.goairplane.rootlab is not listed in per-application setting
+         1797546599.571  2680  2680 V GraphicsEnvironment: org.goairplane.rootlab is not listed in ANGLE allowlist or settings, returning default
+         1797546599.625   591  1304 I wm_restart_activity: [0,131663005,8,org.goairplane.rootlab/.RootLab]
+         1797546599.632   591  1304 I wm_set_resumed_activity: [0,org.goairplane.rootlab/.RootLab,realStartActivityLocked - onActivityStateChanged]
+         1797546599.705  2680  2680 I irplane.rootlab: AssetManager2(0x7d82473d25b8) locale list changing from [] to [en-US]
+         1797546599.811  2680  2680 I PHASE9  : 80430 up=80430 pid=2680 uid=10216 cpu=153 start mode=bound radio=false min=80430 end=5840430
+         1797546599.824   591   960 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package org.goairplane.rootlab isStopped false
+         1797546599.824   591   960 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package org.goairplane.rootlab isStopped false
+         1797546599.824   591   960 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package org.goairplane.rootlab isStopped false
+         1797546599.880   591   591 I AppsFilter: interaction: PackageSetting{d4597dd com.android.microdroid.empty_payload/10197} -> PackageSetting{7158c93 org.goairplane.rootlab/10216} BLOCKED
+         1797546599.914   591   960 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10216 package org.goairplane.rootlab isStopped false
+         1797546599.930   591  1089 I wm_finish_activity: [0,131663005,8,org.goairplane.rootlab/.RootLab,app-request]
+         1797546599.934  1013  1062 V WindowManagerShell: Transition requested (#13): android.os.BinderProxy@341efb TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 effectiveUid=10216 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=org.goairplane.rootlab/.RootLab } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{org.goairplane.rootlab/org.goairplane.rootlab.RootLab} numActivities=0 lastActiveTime=80258 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@8c3db18} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 0 - 0, 0) topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isTopActivityNoDisplay=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=true lastNonFullscreenBounds=Rect(276, 692 - 804, 1772) capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=-9 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false eligibleForLetterboxEducation= false isLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 0, 0) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null cameraCompatTaskInfo=CameraCompatTaskInfo { freeformCameraCompatMode=undefined}} topActivityMainWindowFrame=null}, pipChange = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 13 }
+         1797546599.938   591  1089 I wm_pause_activity: [0,131663005,org.goairplane.rootlab/.RootLab,userLeaving=false,finish]
+         1797546599.947   591   673 V WindowManager: Sent Transition (#12) createdAt=12-17 22:29:57.552 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 effectiveUid=10216 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=org.goairplane.rootlab/.RootLab } baseActivity=ComponentInfo{org.goairplane.rootlab/org.goairplane.rootlab.RootLab} topActivity=ComponentInfo{org.goairplane.rootlab/org.goairplane.rootlab.RootLab} origActivity=null realActivity=ComponentInfo{org.goairplane.rootlab/org.goairplane.rootlab.RootLab} numActivities=1 lastActiveTime=78264 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{65812d3 Task{53cfd12 #8 type=standard A=10216:org.goairplane.rootlab}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{b6e7e10 org.goairplane.rootlab.RootLab} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isTopActivityNoDisplay=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=false lastNonFullscreenBounds=Rect(276, 692 - 804, 1772) capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=-9 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false eligibleForLetterboxEducation= false isLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 1080, 2400) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null cameraCompatTaskInfo=CameraCompatTaskInfo { freeformCameraCompatMode=inactive}} topActivityMainWindowFrame=null}, pipChange = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 12 }
+         1797546599.949  2680  2680 I wm_on_create_called: [131663005,org.goairplane.rootlab.RootLab,performCreate,146]
+         1797546599.959   591   673 V WindowManager:         {WCT{RemoteToken{65812d3 Task{53cfd12 #8 type=standard A=10216:org.goairplane.rootlab}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x3179d20 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) epz=Point(1080, 2400) d=0 taskParent=-1},
+         1797546600.021   591   676 I sysui_multi_action: [757,1144,758,7,806,org.goairplane.rootlab,871,org.goairplane.rootlab.RootLab]
+         1797546600.035  1183  1430 I SatelliteAppTracker: onPackageModified : org.goairplane.rootlab
+         1797546600.177   591  1893 I wm_add_to_stopping: [0,131663005,org.goairplane.rootlab/.RootLab,completeFinishing]
+         1797546600.850   591   673 V WindowManager: Sent Transition (#13) createdAt=12-17 22:29:59.931 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 effectiveUid=10216 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=org.goairplane.rootlab/.RootLab } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{org.goairplane.rootlab/org.goairplane.rootlab.RootLab} numActivities=0 lastActiveTime=80258 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{65812d3 Task{53cfd12 #8 type=standard A=10216:org.goairplane.rootlab}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 0 - 0, 0) topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isTopActivityNoDisplay=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false isActivityStackTransparent=true lastNonFullscreenBounds=Rect(276, 692 - 804, 1772) capturedLink=null capturedLinkTimestamp=0 requestedVisibleTypes=-9 topActivityRequestOpenInBrowserEducationTimestamp=0 appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false eligibleForLetterboxEducation= false isLetterboxEducationEnabled= false isLetterboxDoubleTapEnabled= false eligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 topActivityAppBounds=Rect(0, 0 - 0, 0) isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false hasMinAspectRatioOverride=false topActivityLetterboxBounds=null cameraCompatTaskInfo=CameraCompatTaskInfo { freeformCameraCompatMode=undefined}} topActivityMainWindowFrame=null}, pipChange = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 13 }
+         1797546600.850   591   673 V WindowManager:         {WCT{RemoteToken{65812d3 Task{53cfd12 #8 type=standard A=10216:org.goairplane.rootlab}}} m=CLOSE f=NONE leash=Surface(name=Task=8)/@0x3179d20 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) epz=Point(1080, 2400) d=0 taskParent=-1},
+         1797546601.262   591   975 D ShortcutService: changing package: org.goairplane.rootlab userId=0
+         1797546601.361  1595  2330 I AiAiEcho: AppIndexer Package:[org.goairplane.rootlab] UserProfile:[0] Enabled:[true].
+         1797546601.363  1595  2330 I AiAiEcho: AppFetcherImplV2 updateApps package:[org.goairplane.rootlab], userId:[0], reason:[package is updated.].
+         1797546601.632   591   676 I wm_destroy_activity: [0,131663005,8,org.goairplane.rootlab/.RootLab,finish-imm:idle]
+         1797546601.633  2680  2680 I wm_on_destroy_called: [131663005,org.goairplane.rootlab.RootLab,performDestroy,0]
+         1797546603.105  1183  1183 D CarrierSvcBindHelper: onPackageModified: org.goairplane.rootlab
+         1797546603.298  1183  1183 D SatelliteController: packageStateChanged: package:org.goairplane.rootlab DefaultSmsPackageName:com.google.android.apps.messaging
+         1797546603.347  1183  1427 D ImsResolver: maybeAddedImsService, packageName: org.goairplane.rootlab
+         1797546603.348  1183  1427 V ImsResolver: searchForImsServices: package=org.goairplane.rootlab, users=[UserHandle{0}]
+         1797546603.417  1183  1427 V ImsResolver: searchForImsServices: package=org.goairplane.rootlab, users=[UserHandle{0}]
+         1797546603.509   591  1882 I wm_task_removed: [8,8,0,removeChild, last child = ActivityRecord{131663005 u0 org.goairplane.rootlab/.RootLab t-1 f}} in Task{53cfd12 #8 type=standard A=10216:org.goairplane.rootlab}]
+         1797546604.057  1013  1118 I viewroot_draw_event: [VRI[rootlab],Not drawing due to not visible. Reason=View.GONE]
+         1797546605.037   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{6b1c5ad com.google.android.googlequicksearchbox/10146} BLOCKED
+         1797546605.037   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{4ba10e2 com.google.android.partnersetup/10139} BLOCKED
+         1797546605.037   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{52a3c73 com.google.android.photopicker/10190} BLOCKED
+         1797546605.744   591   591 I notification_cancel_all: [1000,591,org.goairplane.rootlab,0,0,0,5,NULL]
+         1797546605.744   591   591 I notification_cancel_all: [1000,591,org.goairplane.rootlab,0,0,0,5,NULL]
+         1797546606.372   591   686 I am_proc_start: [0,2940,10216,org.goairplane.rootlab:anchor,broadcast,{org.goairplane.rootlab/org.goairplane.rootlab.RootLab$Anchor}]
+         1797546606.372   591   686 I ActivityManager: Start proc 2940:org.goairplane.rootlab:anchor/u0a216 for broadcast {org.goairplane.rootlab/org.goairplane.rootlab.RootLab$Anchor}
+         1797546606.444  2940  2940 I .rootlab:anchor: Late-enabling -Xcheck:jni
+         1797546606.498  2940  2940 I .rootlab:anchor: Using CollectorTypeCMC GC.
+         1797546606.499  2940  2940 W .rootlab:anchor: Unexpected CPU variant for x86: x86_64.
+         1797546606.499  2940  2940 W .rootlab:anchor: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+         1797546606.694   591  1866 I am_proc_bound: [0,2940,org.goairplane.rootlab:anchor]
+         1797546606.775  2940  2940 D nativeloader: Configuring clns-9 for other apk /data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/org.goairplane.rootlab
+         1797546606.793  2940  2940 I .rootlab:anchor: AssetManager2(0x7d82473d57b8) locale list changing from [] to [en-US]
+         1797546606.833  2940  2940 V GraphicsEnvironment: org.goairplane.rootlab is not listed in per-application setting
+         1797546606.833  2940  2940 V GraphicsEnvironment: org.goairplane.rootlab is not listed in ANGLE allowlist or settings, returning default
+         1797546606.963  2940  2940 I .rootlab:anchor: hiddenapi: Accessing hidden method Landroid/app/ActivityThread;->currentApplication()Landroid/app/Application; (runtime_flags=0, domain=platform, api=unsupported) from Lcom/topjohnwu/superuser/internal/Utils; (domain=app) using reflection: allowed
+         1797546606.986  2940  2940 I PHASE9  : 87613 up=87613 pid=2940 uid=10216 cpu=96 await_bootstrap
+         1797546607.324  3007  3007 I phase9-probe: Core platform API reporting enabled, enforcing=false
+         1797546607.324  3007  3007 I phase9-probe: Using CollectorTypeCMC GC.
+         1797546607.536  3007  3007 D phase9-probe: u_setTimeZoneFilesDirectory("/apex/com.android.tzdata/etc/tz/versioned/9/icu") succeeded.
+         1797546607.537  3007  3007 D phase9-probe: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt76l.dat
+         1797546607.555  3007  3007 W phase9-probe: Unexpected CPU variant for x86: x86_64.
+         1797546607.555  3007  3007 W phase9-probe: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, default
+         1797546607.904  3007  3007 I phase9-probe: AssetManager2(0x75c263b18c58) locale list changing from [] to [en-US]
+         1797546607.992  3007  3007 I phase9-probe: AssetManager2(0x75c263b17cb8) locale list changing from [] to [en-US]
+         1797546608.005  3007  3007 D nativeloader: Configuring clns-1 for other apk /data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~lWGwHY5ZekNubZU2pF_fdg==/org.goairplane.rootlab-c2GjurnXbqwQoEyOZV-1yQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/org.goairplane.rootlab
+         1797546608.032  3007  3007 I PHASE9  : 88659 up=88659 pid=3007 uid=0 cpu=275 ready radio=false
+         1797546608.034  3007  3007 I PHASE9  : 88660 up=88660 pid=3007 uid=0 cpu=275 edge=initial interactive=true locked=false setting=-1
+         1797546608.035  2940  2940 I PHASE9  : 88661 up=88661 pid=2940 uid=10216 cpu=303 connected
+         1797546608.259   591  1099 I ActivityManager: Process org.goairplane.rootlab (pid 2680) has died: cch CRE
+         1797546608.259   591  1099 I am_proc_died: [0,2680,org.goairplane.rootlab,900,18]
+         1797546608.364  1301  1327 D SessionCommitReceiver: Removing unneeded PromiseIcon for package: org.goairplane.rootlab, install reason: 0, alreadyAddedPromiseIcon: false
+         1797546609.706   591   643 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{6d2273f com.google.android.documentsui/10102} BLOCKED
+         1797546615.685   591  1714 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{b0ace67 com.google.android.dialer/10136} BLOCKED
+         1797546616.615   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{95167ef com.google.android.googlequicksearchbox/10146} BLOCKED
+         1797546616.616   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{72e42fc com.google.android.rkpdapp/10202} BLOCKED
+         1797546616.617   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{2037d85 com.google.android.cellbroadcastreceiver/10209} BLOCKED
+         1797546618.150   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{fe87306 com.google.android.dialer/10136} BLOCKED
+         1797546618.248   591   761 D ActivityManager: freezing 2940 org.goairplane.rootlab:anchor
+         1797546618.248   591   761 I am_freeze: [2940,org.goairplane.rootlab:anchor]
+         1797546618.468   591   761 I am_compact: [2940,org.goairplane.rootlab:anchor,ANON,118704,60160,53552,2048,-10112,0,-10112,10112,152,SOME,0,925,19,26536,-4420]
+         1797546619.955  1301  1327 D PackageUpdatedTask: Package updated: mOp=UPDATE packages=[org.goairplane.rootlab], user=UserHandle{0}
+         1797546619.959  1301  1327 W AllAppsList: updatePackage: no Activities matched updated package, removing any AppInfo with package=org.goairplane.rootlab, user=UserHandle{0}
+         1797546620.260   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{756e9e5 com.android.camera2/10153} BLOCKED
+         1797546620.716     0     0 I binder  : undelivered transaction 115488, process died.
+         1797546622.501   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{ed897e4 com.google.android.rkpdapp/10202} BLOCKED
+         1797546624.170   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{6b1aa7d com.google.android.dialer/10136} BLOCKED
+         1797546624.501   591  1873 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{aa005fa com.google.android.healthconnect.controller/10192} BLOCKED
+         1797546625.129     0     0 I binder  : undelivered transaction 132243, process died.
+         1797546625.317   205   205 I lowmemorykiller: Kill 'com.google.android.googlesdksetup' (1204), uid 10182, oom_score_adj 999 to free 113216kB rss, 10368kB swap; reason: low watermark is breached
+         1797546625.337   205   211 E lowmemorykiller: process_mrelease 1204 failed: No such process
+         1797546625.358   205   205 I lowmemorykiller: Kill 'com.android.localtransport' (2034), uid 1000, oom_score_adj 995 to free 101856kB rss, 7168kB swap; reason: low watermark is breached
+         1797546625.370   591  1685 I StatusBarManagerService: binder died for pkg=com.google.android.googlesdksetup
+         1797546625.514     0     0 I binder  : undelivered transaction 50283, process died.
+         1797546625.519     0     0 I binder  : undelivered transaction 62011, process died.
+         1797546625.520     0     0 I binder  : undelivered transaction 92305, process died.
+         1797546625.522     0     0 I binder  : undelivered transaction 131320, process died.
+         1797546625.523     0     0 I binder  : undelivered transaction 37755, process died.
+         1797546625.532     0     0 I binder  : undelivered transaction 37762, process died.
+         1797546625.537     0     0 I binder  : undelivered transaction 37769, process died.
+         1797546626.971   591  1386 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{d571113 com.google.android.settings.intelligence/10135} BLOCKED
+         1797546626.971   591  1879 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{cf83f50 com.google.android.settings.intelligence/10135} BLOCKED
+         1797546627.698     0     0 I binder  : undelivered transaction 138655, process died.
+         1797546628.674   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{5d76d12 com.google.android.settings.intelligence/10135} BLOCKED
+         1797546630.097   591   761 I am_compact: [2940,org.goairplane.rootlab:anchor,ANON,87600,59776,22832,32768,0,0,0,0,35,FULL,99094,965,19,90864,0]
+         1797546630.956   591  1873 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{fdaad7 com.google.android.apps.messaging/10145} BLOCKED
+         1797546630.969   591   643 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{2de4eee com.google.android.apps.safetyhub/10137} BLOCKED
+         1797546632.738   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{a53904c com.google.android.apps.messaging/10145} BLOCKED
+         1797546632.739   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{253c895 com.google.android.apps.safetyhub/10137} BLOCKED
+         1797546633.779   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{e9ade26 com.google.android.apps.messaging/10145} BLOCKED
+         1797546633.779   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{f045a67 com.google.android.apps.safetyhub/10137} BLOCKED
+         1797546637.109   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{a1d2596 com.google.android.apps.messaging/10145} BLOCKED
+         1797546644.644   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{3839db0 com.google.android.apps.messaging/10145} BLOCKED
+         1797546645.184  2691  2881 I HeterodyneSyncScheduler: Scheduling Phenotype for a PhenotypeSyncImmediately(16, com.google.android.platform.lmkd_native) one off with window [1, 2] in seconds [CONTEXT service_id=51 ]
+         1797546648.625   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{13ac934 com.google.android.apps.messaging/10145} BLOCKED
+         1797546651.881   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{bf52850 com.google.android.youtube/10154} BLOCKED
+         1797546651.882   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{31a589f com.google.android.apps.maps/10164} BLOCKED
+         1797546657.824   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{3243866 com.google.android.as/10144} BLOCKED
+         1797546659.091     0     0 I init    : processing action (persist.device_config.lmkd_native.thrashing_limit_critical=*) from (/system/etc/init/lmkd.rc:47)
+         1797546659.096     0     0 I init    : processing action (lmkd.reinit=1) from (/system/etc/init/lmkd.rc:10)
+         1797546659.097     0     0 I init    : starting service 'exec 22 (/system/bin/lmkd --reinit)'...
+         1797546659.120     0     0 I init    : ... started service 'exec 22 (/system/bin/lmkd --reinit)' has pid 4698
+         1797546658.976   205   205 I lowmemorykiller: lmkd data connection established
+         1797546659.009   205   205 I lowmemorykiller: Wakeup counter is reset from 760 to 0
+         1797546659.009   205   205 I lowmemorykiller: Using psi monitors for memory pressure detection
+         1797546659.009   205   205 I lowmemorykiller: Properties reinitilized
+         1797546659.009  4698  4698 I lowmemorykiller: lmkd updated properties successfully
+         1797546659.009   205   205 I lowmemorykiller: lmkd data connection dropped
+         1797546659.009   205   205 I lowmemorykiller: closing lmkd data connection
+         1797546659.169     0     0 I init    : Service 'exec 22 (/system/bin/lmkd --reinit)' (pid 4698) exited with status 0 oneshot service took 0.068000 seconds in background
+         1797546659.172     0     0 I init    : Sending signal 9 to service 'exec 22 (/system/bin/lmkd --reinit)' (pid 4698) process group...
+         1797546660.439   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{c28509c com.google.android.as/10144} BLOCKED
+         1797546660.439   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{a620aa5 com.google.android.photopicker/10190} BLOCKED
+         1797546705.863  1618  2130 I xyq     : processToken binder died, :search process likely died
+         1797546705.866   591  1890 W BinderNative: 	at com.android.server.appop.AppOpsService$$ExternalSyntheticLambda1.onInterfaceDied(R8$$SyntheticClass:0)
+         1797546705.866   591  1890 W BinderNative: 	at android.os.RemoteCallbackList$Builder$1.onCallbackDied(RemoteCallbackList.java:337)
+         1797546705.866   591  1890 W BinderNative: 	at android.os.RemoteCallbackList$Interface.binderDied(RemoteCallbackList.java:229)
+         1797546705.866   591  1890 W BinderNative: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:340)
+         1797546705.890   205   205 W lowmemorykiller: Failed to open /proc/4366/oom_score_adj; errno=2: process 4366 might have been killed
+         1797546705.894   591  1881 W ActivityManager: 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1526)
+         1797546705.894   591  1881 W ActivityManager: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:340)
+         1797546705.897   205   205 W lowmemorykiller: Failed to open /proc/4366/oom_score_adj; errno=2: process 4366 might have been killed
+         1797546705.899   205   205 W lowmemorykiller: Failed to open /proc/4415/oom_score_adj; errno=2: process 4415 might have been killed
+         1797546705.900   591  1839 W ActivityManager: 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1526)
+         1797546705.900   591  1839 W ActivityManager: 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:340)
+         1797546705.902   205   205 W lowmemorykiller: Failed to open /proc/4415/oom_score_adj; errno=2: process 4415 might have been killed
+         1797546710.612   591  1880 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{fb99cf7 com.google.android.settings.intelligence/10135} BLOCKED
+         1797546710.914     0     0 I binder  : undelivered transaction 280323, process died.
+         1797546720.683   591   761 I am_compact: [2940,org.goairplane.rootlab:anchor,ANON,68016,48000,18992,36608,0,0,0,0,3,FULL,110724,985,19,201240,0]
+         1797546801.229   591  1089 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{c92735a com.google.android.apps.photos/10159} BLOCKED
+         1797546802.381   591   710 I AppsFilter: interaction: PackageSetting{7158c93 org.goairplane.rootlab/10216} -> PackageSetting{bd8b8eb com.google.android.apps.photos/10159} BLOCKED
+         1797546825.404     0     0 I init    : processing action (persist.device_config.lmkd_native.thrashing_limit_critical=*) from (/system/etc/init/lmkd.rc:47)
+         1797546825.407     0     0 I init    : processing action (lmkd.reinit=1) from (/system/etc/init/lmkd.rc:10)
+         1797546825.411     0     0 I init    : starting service 'exec 23 (/system/bin/lmkd --reinit)'...
+         1797546825.431     0     0 I init    : ... started service 'exec 23 (/system/bin/lmkd --reinit)' has pid 5261
+         1797546825.305   205   205 I lowmemorykiller: lmkd data connection established
+         1797546825.341   205   205 I lowmemorykiller: Wakeup counter is reset from 79 to 0
+         1797546825.341   205   205 I lowmemorykiller: Using psi monitors for memory pressure detection
+         1797546825.341   205   205 I lowmemorykiller: Properties reinitilized
+         1797546825.341  5261  5261 I lowmemorykiller: lmkd updated properties successfully
+         1797546825.341   205   205 I lowmemorykiller: lmkd data connection dropped
+         1797546825.341   205   205 I lowmemorykiller: closing lmkd data connection
+         1797546825.500     0     0 I init    : Service 'exec 23 (/system/bin/lmkd --reinit)' (pid 5261) exited with status 0 oneshot service took 0.086000 seconds in background
+         1797546825.502     0     0 I init    : Sending signal 9 to service 'exec 23 (/system/bin/lmkd --reinit)' (pid 5261) process group...

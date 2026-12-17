@@ -1,0 +1,20 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.rootlab
+    Historical Process Exit for uid=10209
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 22:38:32.146 pid=4186 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab:anchor reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 22:38:30.460 pid=4165 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=15
+          importance=400 pss=0.00 rss=0.00 description=null state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-17 22:37:58.535 pid=2437 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab:anchor reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=125 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2779 state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-17 22:37:58.508 pid=2406 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2779 state=empty trace=null

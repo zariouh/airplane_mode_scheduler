@@ -1,0 +1,20 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 748
+Complete
+--------- beginning of main
+12-17 22:39:43.047  5609  5609 I PHASE9  : 143524 up=143524 pid=5609 uid=10209 cpu=129 start mode=service radio=false min=155524 end=208524
+12-17 22:39:43.580  5628  5628 I PHASE9  : 144057 up=144057 pid=5628 uid=10209 cpu=64 ready radio=false
+12-17 22:39:43.653  5628  5628 I PHASE9  : 144130 up=144130 pid=5628 uid=10209 cpu=84 edge=initial interactive=true locked=false setting=-1
+12-17 22:39:43.653  5628  5628 I PHASE9  : 144130 up=144130 pid=5628 uid=10209 cpu=84 before_min
+12-17 22:39:46.321  5628  5628 I PHASE9  : 146798 up=146798 pid=5628 uid=10209 cpu=220 edge=screen_off interactive=false locked=true setting=-1
+12-17 22:39:46.321  5628  5628 I PHASE9  : 146798 up=146798 pid=5628 uid=10209 cpu=220 before_min
+12-17 22:40:00.107  5628  5628 I PHASE9  : 160584 up=160584 pid=5628 uid=10209 cpu=222 edge=screen_off interactive=false locked=true setting=-1
+12-17 22:40:00.109  5628  5628 I PHASE9  : 160586 up=160586 pid=5628 uid=10209 cpu=222 sent
+12-17 22:40:00.110  5628  5628 I PHASE9  : 160587 up=160587 pid=5628 uid=10209 cpu=223 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:309)
+12-17 22:40:00.114  5628  5628 I PHASE9  : 160591 up=160591 pid=5628 uid=10209 cpu=223 destroyed
+12-17 22:40:00.214  5756  5756 I PHASE9  : 160691 up=160691 pid=5756 uid=10209 cpu=62 receipt valid=true rest=true accepted=true source=lock
+12-17 22:40:00.217  5756  5756 I PHASE9  : 160694 up=160694 pid=5756 uid=10209 cpu=66 removed_marker=true
+12-17 22:40:00.219  5756  5756 I PHASE9  : 160696 up=160696 pid=5756 uid=10209 cpu=68 invalidated

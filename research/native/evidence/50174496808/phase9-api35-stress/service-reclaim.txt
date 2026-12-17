@@ -1,0 +1,17 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1000
+Complete
+--------- beginning of main
+12-17 22:38:43.949  4491  4491 I PHASE9  : 84425 up=84425 pid=4491 uid=10209 cpu=107 start mode=service radio=false min=84425 end=149425
+12-17 22:38:44.663  4510  4510 I PHASE9  : 85140 up=85140 pid=4510 uid=10209 cpu=78 ready radio=false
+12-17 22:38:44.701  4510  4510 I PHASE9  : 85178 up=85178 pid=4510 uid=10209 cpu=81 edge=initial interactive=true locked=false setting=-1
+12-17 22:38:50.862  4510  4510 I PHASE9  : 91339 up=91339 pid=4510 uid=10209 cpu=253 edge=screen_off interactive=false locked=true setting=-1
+12-17 22:38:50.869  4510  4510 I PHASE9  : 91346 up=91346 pid=4510 uid=10209 cpu=255 sent
+12-17 22:38:50.882  4510  4510 I PHASE9  : 91360 up=91360 pid=4510 uid=10209 cpu=255 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:309)
+12-17 22:38:50.929  4510  4510 I PHASE9  : 91406 up=91406 pid=4510 uid=10209 cpu=259 destroyed
+12-17 22:38:51.086  4589  4589 I PHASE9  : 91552 up=91552 pid=4589 uid=10209 cpu=52 receipt valid=true rest=true accepted=true source=lock
+12-17 22:38:51.089  4589  4589 I PHASE9  : 91566 up=91566 pid=4589 uid=10209 cpu=56 removed_marker=true
+12-17 22:38:51.090  4589  4589 I PHASE9  : 91567 up=91567 pid=4589 uid=10209 cpu=57 invalidated

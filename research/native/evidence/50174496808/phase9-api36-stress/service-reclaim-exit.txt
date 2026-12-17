@@ -1,0 +1,24 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.rootlab
+    Historical Process Exit for uid=10216
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 22:39:41.745 pid=4345 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=15
+          importance=400 pss=0.00 rss=0.00 description=null state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 22:39:21.906 pid=3742 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab:anchor reason=10 (USER REQUESTED) subreason=24 (KILL BACKGROUND) status=0
+          importance=400 pss=0.00 rss=0.00 description=kill background state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-17 22:39:19.717 pid=3703 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=15
+          importance=400 pss=0.00 rss=0.00 description=null state=empty trace=null
+        ApplicationExitInfo #3:
+          timestamp=2026-12-17 22:38:45.061 pid=2323 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab:anchor reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=125 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2506 state=empty trace=null
+        ApplicationExitInfo #4:
+          timestamp=2026-12-17 22:38:45.017 pid=2278 realUid=10216 packageUid=10216 definingUid=10216 user=0
+          process=org.goairplane.rootlab reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2506 state=empty trace=null

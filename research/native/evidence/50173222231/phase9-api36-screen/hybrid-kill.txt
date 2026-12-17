@@ -1,0 +1,11 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 856
+Complete
+--------- beginning of main
+12-17 22:34:56.475  7525  7525 I PHASE9  : 267061 up=267061 pid=7525 uid=10216 cpu=154 start mode=hybrid radio=false min=267061 end=332061
+12-17 22:34:57.428  7542  7542 I PHASE9  : 268014 up=268014 pid=7542 uid=10216 cpu=197 ready radio=false
+12-17 22:34:57.434  7542  7542 I PHASE9  : 268020 up=268020 pid=7542 uid=10216 cpu=197 edge=initial interactive=true locked=false setting=-1
+12-17 22:34:57.434  7542  7542 I PHASE9  : 268020 up=268020 pid=7542 uid=10216 cpu=197 gate=0

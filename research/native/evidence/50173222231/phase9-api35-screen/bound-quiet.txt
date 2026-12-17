@@ -1,0 +1,24 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1301
+Complete
+--------- beginning of main
+12-17 22:32:09.048  4545  4545 I PHASE9  : 116788 up=116788 pid=4545 uid=10209 cpu=172 start mode=bound radio=false min=116788 end=181788
+12-17 22:32:09.321  4572  4572 I PHASE9  : 117062 up=117062 pid=4572 uid=10209 cpu=70 await_bootstrap
+12-17 22:32:11.010  4599  4599 I PHASE9  : 118750 up=118750 pid=4599 uid=0 cpu=214 ready radio=false
+12-17 22:32:11.010  4599  4599 I PHASE9  : 118751 up=118751 pid=4599 uid=0 cpu=214 edge=initial interactive=true locked=false setting=-1
+12-17 22:32:11.011  4572  4572 I PHASE9  : 118751 up=118751 pid=4572 uid=10209 cpu=266 connected
+12-17 22:32:30.182  4599  4599 I PHASE9  : 137922 up=137922 pid=4599 uid=0 cpu=215 edge=display interactive=false locked=false setting=-1
+12-17 22:32:30.187  4599  4599 I PHASE9  : 137927 up=137927 pid=4599 uid=0 cpu=215 edge=display interactive=false locked=false setting=-1
+12-17 22:32:30.214  4599  4599 I PHASE9  : 137954 up=137954 pid=4599 uid=0 cpu=215 edge=keyguard interactive=false locked=true setting=-1
+12-17 22:32:30.233  4599  4599 I PHASE9  : 137973 up=137973 pid=4599 uid=0 cpu=216 sent
+12-17 22:32:30.236  4599  4599 I PHASE9  : 137977 up=137977 pid=4599 uid=0 cpu=216 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:307)
+12-17 22:32:30.236  4599  4599 I PHASE9  : 137977 up=137977 pid=4599 uid=0 cpu=216 unbind
+12-17 22:32:30.236  4599  4599 I PHASE9  : 137977 up=137977 pid=4599 uid=0 cpu=216 destroyed
+12-17 22:32:30.423  4711  4711 I PHASE9  : 138163 up=138163 pid=4711 uid=10209 cpu=78 receipt valid=true rest=true accepted=true source=lock
+12-17 22:32:30.426  4711  4711 I PHASE9  : 138166 up=138166 pid=4711 uid=10209 cpu=80 removed_marker=true
+12-17 22:32:30.429  4711  4711 I PHASE9  : 138170 up=138170 pid=4711 uid=10209 cpu=81 invalidated
+12-17 22:32:30.434  4572  4572 I PHASE9  : 138174 up=138174 pid=4572 uid=10209 cpu=274 disconnected
+12-17 22:32:30.434  4572  4572 I PHASE9  : 138175 up=138175 pid=4572 uid=10209 cpu=275 unbound

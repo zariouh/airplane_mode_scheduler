@@ -1,0 +1,39 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1872
+Complete
+--------- beginning of main
+12-17 22:32:50.555  5025  5025 I PHASE9  : 141141 up=141141 pid=5025 uid=10216 cpu=127 start mode=bound radio=false min=141141 end=206141
+12-17 22:32:52.394  5049  5049 I PHASE9  : 142980 up=142980 pid=5049 uid=10216 cpu=181 await_bootstrap
+12-17 22:32:54.517  5095  5095 I PHASE9  : 145103 up=145103 pid=5095 uid=0 cpu=315 ready radio=false
+12-17 22:32:54.518  5095  5095 I PHASE9  : 145104 up=145104 pid=5095 uid=0 cpu=315 edge=initial interactive=true locked=false setting=-1
+12-17 22:32:54.518  5049  5049 I PHASE9  : 145104 up=145104 pid=5049 uid=10216 cpu=336 connected
+12-17 22:33:13.989  5095  5095 I PHASE9  : 164575 up=164575 pid=5095 uid=0 cpu=316 edge=display interactive=false locked=true setting=-1
+12-17 22:33:14.001  5095  5095 I PHASE9  : 164587 up=164587 pid=5095 uid=0 cpu=316 sent
+12-17 22:33:14.004  5095  5095 I PHASE9  : 164590 up=164590 pid=5095 uid=0 cpu=317 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:307)
+12-17 22:33:14.004  5095  5095 I PHASE9  : 164590 up=164590 pid=5095 uid=0 cpu=317 unbind
+12-17 22:33:14.004  5095  5095 I PHASE9  : 164590 up=164590 pid=5095 uid=0 cpu=317 destroyed
+12-17 22:33:14.222  5198  5198 I PHASE9  : 164808 up=164808 pid=5198 uid=10216 cpu=85 receipt valid=true rest=true accepted=true source=lock
+12-17 22:33:14.227  5198  5198 I PHASE9  : 164813 up=164813 pid=5198 uid=10216 cpu=89 removed_marker=true
+12-17 22:33:14.228  5198  5198 I PHASE9  : 164814 up=164814 pid=5198 uid=10216 cpu=89 invalidated
+12-17 22:33:14.233  5049  5049 D IPC     : android.os.DeadObjectException
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.os.BinderProxy.transactNative(Native Method)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.os.BinderProxy.transact(BinderProxy.java:592)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at com.topjohnwu.superuser.internal.IRootServiceManager$Stub$Proxy.unbind(IRootServiceManager.java:201)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at com.topjohnwu.superuser.internal.RootServiceManager.unbind(RootServiceManager.java:309)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at com.topjohnwu.superuser.ipc.RootService.unbind(RootService.java:157)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at org.goairplane.rootlab.RootLab$Anchor.onReceive(RootLab.java:178)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.app.ActivityThread.handleReceiver(ActivityThread.java:5029)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.app.ActivityThread.-$$Nest$mhandleReceiver(Unknown Source:0)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2577)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.os.Handler.dispatchMessage(Handler.java:110)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.os.Looper.loopOnce(Looper.java:248)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.os.Looper.loop(Looper.java:338)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at android.app.ActivityThread.main(ActivityThread.java:9067)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at java.lang.reflect.Method.invoke(Native Method)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:593)
+12-17 22:33:14.233  5049  5049 D IPC     : 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:932)
+12-17 22:33:14.233  5049  5049 I PHASE9  : 164819 up=164819 pid=5049 uid=10216 cpu=342 disconnected
+12-17 22:33:14.233  5049  5049 I PHASE9  : 164819 up=164819 pid=5049 uid=10216 cpu=342 unbound

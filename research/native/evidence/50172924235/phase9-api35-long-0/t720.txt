@@ -1,0 +1,44 @@
+781720
+0
+cat: /proc/pressure/memory: Permission denied
+MemAvailable:    1225280 kB
+SwapFree:        1333804 kB
+
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: org.goairplane.rootlab
+    Historical Process Exit for uid=10209
+        ApplicationExitInfo #0:
+          timestamp=2026-12-17 22:39:11.320 pid=2854 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab:anchor reason=13 (OTHER KILLS BY SYSTEM) subreason=3 (TOO MANY EMPTY PROCS) status=0
+          importance=400 pss=0.00 rss=0.00 description=too many empty state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-17 22:29:19.257 pid=2788 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab reason=2 (SIGNALED) subreason=0 (UNKNOWN) status=15
+          importance=400 pss=0.00 rss=0.00 description=null state=empty trace=null
+        ApplicationExitInfo #2:
+          timestamp=2026-12-17 22:29:08.046 pid=2142 realUid=10209 packageUid=10209 definingUid=10209 user=0
+          process=org.goairplane.rootlab reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+          importance=400 pss=0.00 rss=0.00 description=stop org.goairplane.rootlab due to from pid 2663 state=empty trace=null
+
+1797546530.696   573   659 I am_low_memory: 3
+         1797546540.184   573   573 I notification_cancel_all: [1000,573,org.goairplane.rootlab,0,0,0,5,NULL]
+         1797546540.923   573  1283 I wm_create_activity: [0,156408876,8,org.goairplane.rootlab/.RootLab,NULL,NULL,NULL,268435456]
+         1797546540.989   573   605 I am_proc_start: [0,2142,10209,org.goairplane.rootlab,next-top-activity,{org.goairplane.rootlab/org.goairplane.rootlab.RootLab}]
+         1797546541.262   925  1029 I viewroot_draw_event: [VRI[rootlab],reportDrawFinished seqId=0]
+         1797546541.396   573  1927 I am_proc_bound: [0,2142,org.goairplane.rootlab]
+         1797546541.578   573  1943 I wm_restart_activity: [0,156408876,8,org.goairplane.rootlab/.RootLab]
+         1797546541.581   573  1943 I wm_set_resumed_activity: [0,org.goairplane.rootlab/.RootLab,realStartActivityLocked - onActivityStateChanged]
+         1797546541.688   573   831 I wm_finish_activity: [0,156408876,8,org.goairplane.rootlab/.RootLab,app-request]
+         1797546541.693   573   831 I wm_pause_activity: [0,156408876,org.goairplane.rootlab/.RootLab,userLeaving=false,finish]
+         1797546541.725  2142  2142 I wm_on_create_called: [156408876,org.goairplane.rootlab.RootLab,performCreate,55]
+         1797546541.909   573   597 I sysui_multi_action: [757,1144,758,7,806,org.goairplane.rootlab,871,org.goairplane.rootlab.RootLab]
+         1797546542.106   573  1808 I wm_add_to_stopping: [0,156408876,org.goairplane.rootlab/.RootLab,completeFinishing]
+         1797546543.810   573   597 I wm_destroy_activity: [0,156408876,8,org.goairplane.rootlab/.RootLab,finish-imm:idle]
+         1797546543.812  2142  2142 I wm_on_destroy_called: [156408876,org.goairplane.rootlab.RootLab,performDestroy,0]
+         1797546543.822   573  1805 I wm_task_removed: [8,8,0,removeChild, last child = ActivityRecord{9529c2c u0 org.goairplane.rootlab/.RootLab t-1 f}} in Task{9ca16f5 #8 type=standard A=10209:org.goairplane.rootlab}]
+         1797546543.844   925  1029 I viewroot_draw_event: [VRI[rootlab],Not drawing due to not visible. Reason=View.GONE]
+         1797546548.046   573  1940 I am_kill : [0,2142,org.goairplane.rootlab,900,stop org.goairplane.rootlab due to from pid 2663,130384]
+         1797546548.653   573   573 I notification_cancel_all: [1000,573,org.goairplane.rootlab,0,0,0,5,NULL]
+         1797546548.653   573   573 I notification_cancel_all: [1000,573,org.goairplane.rootlab,0,0,0,5,NULL]
+Segmentation fault

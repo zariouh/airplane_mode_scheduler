@@ -1,0 +1,23 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1500
+Complete
+--------- beginning of main
+12-17 22:34:05.165  6668  6668 I PHASE9  : 215747 up=215751 pid=6668 uid=10216 cpu=86 start mode=bound radio=false min=215747 end=280747
+12-17 22:34:06.014  6686  6686 I PHASE9  : 216600 up=216600 pid=6686 uid=10216 cpu=85 await_bootstrap
+12-17 22:34:07.151  6714  6714 I PHASE9  : 217737 up=217737 pid=6714 uid=0 cpu=220 ready radio=false
+12-17 22:34:07.153  6714  6714 I PHASE9  : 217739 up=217739 pid=6714 uid=0 cpu=220 edge=initial interactive=true locked=false setting=-1
+12-17 22:34:07.154  6686  6686 I PHASE9  : 217740 up=217740 pid=6686 uid=10216 cpu=228 connected
+12-17 22:34:08.996  6714  6714 I PHASE9  : 219582 up=219582 pid=6714 uid=0 cpu=221 edge=display interactive=true locked=false setting=-1
+12-17 22:34:10.859  6714  6714 I PHASE9  : 221445 up=221445 pid=6714 uid=0 cpu=222 edge=keyguard interactive=false locked=true setting=-1
+12-17 22:34:10.958  6714  6714 I PHASE9  : 221543 up=221544 pid=6714 uid=0 cpu=223 sent
+12-17 22:34:10.961  6714  6714 I PHASE9  : 221547 up=221547 pid=6714 uid=0 cpu=223 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:307)
+12-17 22:34:10.961  6714  6714 I PHASE9  : 221547 up=221547 pid=6714 uid=0 cpu=223 unbind
+12-17 22:34:10.961  6714  6714 I PHASE9  : 221547 up=221547 pid=6714 uid=0 cpu=223 destroyed
+12-17 22:34:10.962  6686  6686 I PHASE9  : 221548 up=221548 pid=6686 uid=10216 cpu=335 disconnected
+12-17 22:34:11.098  6821  6821 I PHASE9  : 221683 up=221683 pid=6821 uid=10216 cpu=87 receipt valid=true rest=true accepted=true source=lock
+12-17 22:34:11.100  6821  6821 I PHASE9  : 221686 up=221686 pid=6821 uid=10216 cpu=90 removed_marker=true
+12-17 22:34:11.101  6821  6821 I PHASE9  : 221687 up=221687 pid=6821 uid=10216 cpu=92 invalidated
+12-17 22:34:11.103  6686  6686 I PHASE9  : 221689 up=221689 pid=6686 uid=10216 cpu=340 unbound

@@ -1,0 +1,13 @@
+Go Airplane 8bab59f Android production sources • offline :app:testReleaseUnitTest
+Suite Tests Failures Errors Skipped
+com.airplane.scheduler.AutomaticResumeTest 12 0 0 0
+com.airplane.scheduler.LaunchSetupStoreTest 3 0 0 0
+com.airplane.scheduler.NotificationAppearanceTest 4 0 0 0
+com.airplane.scheduler.NotificationStateTest 6 0 0 0
+com.airplane.scheduler.ObserverReliabilityTest 8 0 0 0
+com.airplane.scheduler.SchedulePlannerTest 14 0 0 0
+com.airplane.scheduler.SchedulePresetTest 3 0 0 0
+com.airplane.scheduler.SchedulerEngineTest 37 0 0 0
+com.airplane.scheduler.SessionObservationTest 5 0 0 0
+com.airplane.scheduler.TemporarySchedulesTest 9 0 0 0
+Total 101 0 0 0

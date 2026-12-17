@@ -1,0 +1,23 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 885
+Complete
+--------- beginning of main
+12-17 22:47:58.753  4561  4561 I PHASE9  : 112377 up=112377 pid=4561 uid=10209 cpu=72 start mode=bound radio=false min=112377 end=177377
+12-17 22:47:59.660  4587  4587 I PHASE9  : 113284 up=113284 pid=4587 uid=10209 cpu=142 await_bootstrap
+12-17 22:48:01.484  4615  4615 I PHASE9  : 115109 up=115109 pid=4615 uid=0 cpu=241 ready radio=false
+12-17 22:48:01.485  4615  4615 I PHASE9  : 115109 up=115109 pid=4615 uid=0 cpu=241 edge=initial interactive=true locked=false setting=-1
+12-17 22:48:01.485  4587  4587 I PHASE9  : 115109 up=115109 pid=4587 uid=10209 cpu=325 connected
+12-17 22:48:06.462  4615  4615 I PHASE9  : 120086 up=120086 pid=4615 uid=0 cpu=242 edge=display interactive=false locked=false setting=-1
+12-17 22:48:06.477  4615  4615 I PHASE9  : 120101 up=120101 pid=4615 uid=0 cpu=242 edge=keyguard interactive=false locked=true setting=-1
+12-17 22:48:06.498  4615  4615 I PHASE9  : 120122 up=120122 pid=4615 uid=0 cpu=243 sent
+12-17 22:48:06.503  4615  4615 I PHASE9  : 120127 up=120127 pid=4615 uid=0 cpu=243 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:307)
+12-17 22:48:06.503  4615  4615 I PHASE9  : 120127 up=120127 pid=4615 uid=0 cpu=243 unbind
+12-17 22:48:06.503  4615  4615 I PHASE9  : 120127 up=120127 pid=4615 uid=0 cpu=243 destroyed
+12-17 22:48:06.504  4587  4587 I PHASE9  : 120128 up=120128 pid=4587 uid=10209 cpu=331 disconnected
+12-17 22:48:06.686  4708  4708 I PHASE9  : 120310 up=120310 pid=4708 uid=10209 cpu=83 receipt valid=true rest=true accepted=true source=lock
+12-17 22:48:06.688  4708  4708 I PHASE9  : 120312 up=120312 pid=4708 uid=10209 cpu=86 removed_marker=true
+12-17 22:48:06.689  4708  4708 I PHASE9  : 120313 up=120313 pid=4708 uid=10209 cpu=87 invalidated
+12-17 22:48:06.689  4587  4587 I PHASE9  : 120313 up=120313 pid=4587 uid=10209 cpu=334 unbound

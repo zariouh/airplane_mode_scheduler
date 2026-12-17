@@ -1,0 +1,23 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1680
+Complete
+--------- beginning of main
+12-17 22:40:34.542  5638  5638 I PHASE9  : 176165 up=176165 pid=5638 uid=10216 cpu=158 start mode=hybrid radio=false min=188165 end=241165
+12-17 22:40:36.665  5684  5684 I PHASE9  : 178288 up=178288 pid=5684 uid=10216 cpu=151 ready radio=false
+12-17 22:40:36.689  5684  5684 I PHASE9  : 178312 up=178312 pid=5684 uid=10216 cpu=152 edge=initial interactive=true locked=false setting=-1
+12-17 22:40:36.689  5684  5684 I PHASE9  : 178312 up=178312 pid=5684 uid=10216 cpu=153 gate=0
+12-17 22:40:39.208  5684  5684 I PHASE9  : 180831 up=180831 pid=5684 uid=10216 cpu=387 edge=screen_off interactive=false locked=true setting=-1
+12-17 22:40:39.208  5684  5684 I PHASE9  : 180831 up=180831 pid=5684 uid=10216 cpu=387 gate=0
+12-17 22:40:53.831  5684  5684 I PHASE9  : 195453 up=195453 pid=5684 uid=10216 cpu=411 edge=screen_off interactive=false locked=false setting=-1
+12-17 22:40:53.831  5684  5684 I PHASE9  : 195454 up=195454 pid=5684 uid=10216 cpu=411 gate=2
+12-17 22:40:54.838  5684  5684 I PHASE9  : 196461 up=196461 pid=5684 uid=10216 cpu=413 edge=settle interactive=false locked=true setting=-1
+12-17 22:40:54.839  5684  5684 I PHASE9  : 196462 up=196462 pid=5684 uid=10216 cpu=413 gate=1
+12-17 22:40:54.846  5684  5684 I PHASE9  : 196469 up=196469 pid=5684 uid=10216 cpu=416 sent
+12-17 22:40:54.856  5684  5684 I PHASE9  : 196479 up=196479 pid=5684 uid=10216 cpu=421 closed source=org.goairplane.rootlab.RootLab$Probe.check(RootLab.java:309)
+12-17 22:40:54.875  5684  5684 I PHASE9  : 196498 up=196498 pid=5684 uid=10216 cpu=426 destroyed
+12-17 22:40:55.155  5996  5996 I PHASE9  : 196778 up=196778 pid=5996 uid=10216 cpu=147 receipt valid=true rest=true accepted=true source=lock
+12-17 22:40:55.161  5996  5996 I PHASE9  : 196784 up=196784 pid=5996 uid=10216 cpu=150 removed_marker=true
+12-17 22:40:55.163  5996  5996 I PHASE9  : 196786 up=196786 pid=5996 uid=10216 cpu=151 invalidated

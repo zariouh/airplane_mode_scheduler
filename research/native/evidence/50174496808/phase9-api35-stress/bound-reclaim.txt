@@ -1,0 +1,15 @@
+Starting: Intent { cmp=org.goairplane.rootlab/.RootLab (has extras) }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: org.goairplane.rootlab/.RootLab
+WaitTime: 1460
+Complete
+--------- beginning of main
+12-17 22:38:26.931  4165  4165 I PHASE9  : 67408 up=67408 pid=4165 uid=10209 cpu=203 start mode=bound radio=false min=67408 end=132408
+12-17 22:38:27.798  4186  4186 I PHASE9  : 68275 up=68275 pid=4186 uid=10209 cpu=99 await_bootstrap
+12-17 22:38:30.008  4229  4229 I PHASE9  : 70485 up=70485 pid=4229 uid=0 cpu=218 ready radio=false
+12-17 22:38:30.008  4229  4229 I PHASE9  : 70485 up=70485 pid=4229 uid=0 cpu=219 edge=initial interactive=true locked=false setting=-1
+12-17 22:38:30.009  4186  4186 I PHASE9  : 70486 up=70486 pid=4186 uid=10209 cpu=208 connected
+12-17 22:38:32.156  4229  4229 I PHASE9  : 72633 up=72633 pid=4229 uid=0 cpu=219 unbind
+12-17 22:38:32.158  4229  4229 I PHASE9  : 72635 up=72635 pid=4229 uid=0 cpu=219 closed source=org.goairplane.rootlab.RootLab$Watch.onDestroy(RootLab.java:220)
+12-17 22:38:32.158  4229  4229 I PHASE9  : 72635 up=72635 pid=4229 uid=0 cpu=220 destroyed
