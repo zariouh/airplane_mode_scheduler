@@ -54,12 +54,14 @@ if os.environ.get("PROFILE")=="protected":
                 check(due-request.getLong("detected")==300000L)
                 stamp("due=$due offWall=$deadline")
                 shell("dumpsys battery unplug")
+                stamp("quota="+shell("dumpsys alarm | grep allow_while_idle_quota"))
                 shell("input keyevent KEYCODE_SLEEP")
                 stamp(shell("cmd deviceidle force-idle"))
                 SystemClock.sleep((due-SystemClock.elapsedRealtime()-1000L).coerceAtLeast(0))
                 check(read()==0 && window().getInt("automaticAttempts")==0)
                 SystemClock.sleep(10000)
                 stamp("after minimum setting="+read()+" idle="+shell("cmd deviceidle get deep"))
+                stamp(shell("dumpsys alarm | grep -A3 'RTC_WAKEUP .*com.airplane.scheduler' | head -20"))
                 check(p.getLong("alarm.restore.at",0)==deadline)
                 // Ensure the restoration control actually has an ON setting if the
                 // minimum arrived with too little time left for automatic resume.
@@ -69,7 +71,8 @@ if os.environ.get("PROFILE")=="protected":
                     waitFor("manual ON",20) { read()==1 }
                 }
 ''')
-    swap(lab/'run.sh','failed=0','''adb shell device_config put alarm_manager allow_while_idle_quota 1
+    swap(lab/'run.sh','failed=0','''adb shell device_config override alarm_manager allow_while_idle_quota 1
+adb shell device_config put alarm_manager allow_while_idle_quota 1
 adb shell device_config get alarm_manager allow_while_idle_quota
 failed=0''')
     swap(native/'AlarmReceiver.kt','        SchedulerRuntime.get(context)', '''        android.util.Log.i("REAL_SESSION","alarm "+intent.data?.pathSegments?.take(2)+" wall="+System.currentTimeMillis())

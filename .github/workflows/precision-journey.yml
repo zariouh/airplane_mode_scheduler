@@ -1,4 +1,4 @@
-name: Repeat longer baseline and interrupted SDK setup
+name: Verify protected restoration under confirmed quota pressure
 on:
   push:
     branches: [experimental/auto-resume-alarm-precision]
@@ -14,10 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 35, mode: inexact, profile: baseline}
-          - {api: 36, mode: inexact, profile: baseline}
-          - {api: 36, mode: exact, profile: protected}
+        mode: [exact, inexact]
+        api: [35, 36]
     name: Scheduler journey ${{ matrix.mode }} API ${{ matrix.api }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -93,7 +91,7 @@ jobs:
       - name: Exercise delivered scheduler with research fixtures
         env:
           ANDROID_API: ${{ matrix.api }}
-          PROFILE: ${{ matrix.profile }}
+          PROFILE: protected
           MODE: ${{ matrix.mode }}
         run: |
           python3 research/precision/journey.py
