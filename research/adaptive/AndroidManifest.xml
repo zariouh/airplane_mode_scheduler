@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.goairplane.precision">
+ <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+ <application android:debuggable="true">
+  <activity android:name=".Probe" android:permission="android.permission.DUMP" android:exported="true"/>
+  <receiver android:name=".Probe$Tick" android:exported="false"/>
+ </application>
+</manifest>
