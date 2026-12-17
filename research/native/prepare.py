@@ -88,3 +88,12 @@ elif os.getenv('LONG_WAIT') == 'extended':
     time.sleep(25)
     trial('service-extended')
 elif os.getenv('LONG_WAIT') == 'deadline':""")])
+if sys.argv[-1]=='long':
+    copy(lab/'long.py',dst)
+    patch('RootLab.java',[
+        ('end=min+60000','end=start+126*60000L'),
+        ('deadline>now()+96*60000L','deadline>now()+(c instanceof Control ? 126 : 96)*60000L')])
+    patch('run.py',[("if os.getenv('LONG_WAIT') == 'screen':","""if os.getenv('LONG_WAIT') == 'long':
+    import long
+    long.observe(sys.modules[__name__])
+elif os.getenv('LONG_WAIT') == 'screen':""")])
