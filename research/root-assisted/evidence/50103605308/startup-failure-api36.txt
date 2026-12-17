@@ -1,0 +1,7 @@
+2026-12-17T16:41:56.5888167Z Traceback (most recent call last):
+2026-12-17T16:41:56.5918237Z   File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/root-assisted/run.py", line 199, in <module>
+2026-12-17T16:41:56.5919113Z     trial('bound-extended')
+2026-12-17T16:41:56.5948725Z   File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/root-assisted/run.py", line 114, in trial
+2026-12-17T16:41:56.5968366Z     assert result['ready'] and root and anchor and not result['mainBefore'], result
+2026-12-17T16:41:56.5980498Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-17T16:41:56.5981270Z AssertionError: {'name': 'bound-extended', 'start': 67980, 'ready': False, 'originalMain': 2870, 'mainBefore': None, 'before': [{'pid': 3806, 'ms': 106960, 'ticks': 20, 'pssKiB': 4519, 'state': 'S'}, None]}

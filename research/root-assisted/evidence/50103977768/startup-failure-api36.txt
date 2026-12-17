@@ -1,0 +1,7 @@
+2026-12-17T16:43:54.1670736Z Traceback (most recent call last):
+2026-12-17T16:43:54.1671977Z   File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/root-assisted/run.py", line 200, in <module>
+2026-12-17T16:43:54.1673099Z     compare(sys.modules[__name__])
+2026-12-17T16:43:54.1674135Z   File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/root-assisted/cold.py", line 31, in compare
+2026-12-17T16:43:54.1675953Z     assert lab.until('independent_alarm',30)
+2026-12-17T16:43:54.1676572Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-12-17T16:43:54.1677113Z AssertionError
