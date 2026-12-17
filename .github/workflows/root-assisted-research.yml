@@ -1,0 +1,38 @@
+name: Phase 9 bounded observation lab
+on:
+  push:
+    branches: [research/root-assisted-automation]
+    paths: [.github/workflows/root-assisted-research.yml, "research/root-assisted/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery-probe:
+    if: github.ref == 'refs/heads/research/root-assisted-automation'
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run delivery probe
+        env:
+          PROBE_ONLY: 1
+          ANDROID_API: ${{ matrix.api }}
+        run: bash research/root-assisted/emulator.sh
+      - name: Stage raw evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: phase9-api${{ matrix.api }}
+          path: ${{ runner.temp }}/lifetime-evidence
