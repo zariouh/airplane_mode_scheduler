@@ -1,0 +1,6 @@
+12-17 16:41:51.343  4601  4601 I PHASE9  : 114158 up=114158 pid=4601 uid=10209 cpu=153 start mode=bound radio=true min=114158 end=179158
+12-17 16:41:51.406  4601  4601 I PHASE9  : 114222 up=114222 pid=4601 uid=10209 cpu=174 job=1
+12-17 16:41:53.353  4624  4624 I PHASE9  : 116169 up=116169 pid=4624 uid=10209 cpu=104 await_bootstrap
+12-17 16:41:54.746  4677  4677 I PHASE9  : 117561 up=117561 pid=4677 uid=0 cpu=226 subscription_error SecurityException Failed to find PID 4677
+12-17 16:41:54.749  4677  4677 I PHASE9  : 117564 up=117564 pid=4677 uid=0 cpu=226 closed
+12-17 16:41:54.749  4677  4677 I PHASE9  : 117564 up=117564 pid=4677 uid=0 cpu=226 destroyed

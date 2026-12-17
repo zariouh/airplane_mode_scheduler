@@ -1,0 +1,8 @@
+12-17 16:41:38.302  4166  4166 I PHASE9  : 101117 up=101117 pid=4166 uid=10209 cpu=94 start mode=bound radio=true min=101117 end=166117
+12-17 16:41:38.404  4166  4166 I PHASE9  : 101219 up=101219 pid=4166 uid=10209 cpu=124 job=1
+12-17 16:41:40.420  4198  4198 I PHASE9  : 103234 up=103234 pid=4198 uid=10209 cpu=117 await_bootstrap
+12-17 16:41:42.237  4249  4249 I PHASE9  : 105053 up=105053 pid=4249 uid=0 cpu=286 ready radio=true
+12-17 16:41:42.258  4249  4249 I PHASE9  : 105074 up=105074 pid=4249 uid=0 cpu=290 read_error SecurityException
+12-17 16:41:42.258  4249  4249 I PHASE9  : 105074 up=105074 pid=4249 uid=0 cpu=290 edge=initial interactive=true locked=false setting=-1
+12-17 16:41:42.259  4198  4198 I PHASE9  : 105074 up=105074 pid=4198 uid=10209 cpu=358 connected
+12-17 16:41:46.630  4379  4379 I PHASE9  : 109445 up=109445 pid=4379 uid=10209 cpu=84 job_delivery setting=0

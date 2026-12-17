@@ -1,0 +1,7 @@
+12-17 16:34:14.207  5252  5252 I PHASE9  : 113940 up=113940 pid=5252 uid=10209 cpu=71 start mode=bound radio=false min=113940 end=178940
+12-17 16:34:14.783  5270  5270 I PHASE9  : 114516 up=114516 pid=5270 uid=10209 cpu=85 await_bootstrap
+12-17 16:34:15.966  5298  5298 I PHASE9  : 115699 up=115699 pid=5298 uid=0 cpu=208 ready radio=false
+12-17 16:34:15.966  5298  5298 I PHASE9  : 115699 up=115699 pid=5298 uid=0 cpu=208 edge=initial interactive=true locked=false setting=-1
+12-17 16:34:15.966  5270  5270 I PHASE9  : 115699 up=115699 pid=5270 uid=10209 cpu=230 connected
+12-17 16:34:17.399  5298  5298 I PHASE9  : 117132 up=117132 pid=5298 uid=0 cpu=208 closed
+12-17 16:34:17.399  5298  5298 I PHASE9  : 117132 up=117132 pid=5298 uid=0 cpu=209 destroyed

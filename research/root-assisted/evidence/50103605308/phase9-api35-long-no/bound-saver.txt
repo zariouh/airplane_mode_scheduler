@@ -1,0 +1,14 @@
+12-17 16:43:42.540  6610  6610 I PHASE9  : 225355 up=225355 pid=6610 uid=10209 cpu=159 start mode=bound radio=false min=225355 end=290355
+12-17 16:43:44.836  6651  6651 I PHASE9  : 227650 up=227651 pid=6651 uid=10209 cpu=254 await_bootstrap
+12-17 16:43:46.314  6706  6706 I PHASE9  : 229130 up=229130 pid=6706 uid=0 cpu=258 ready radio=false
+12-17 16:43:46.315  6706  6706 I PHASE9  : 229130 up=229130 pid=6706 uid=0 cpu=258 edge=initial interactive=true locked=false setting=-1
+12-17 16:43:46.315  6651  6651 I PHASE9  : 229131 up=229131 pid=6651 uid=10209 cpu=353 connected
+12-17 16:43:47.803  6706  6706 I PHASE9  : 230618 up=230618 pid=6706 uid=0 cpu=258 edge=display interactive=true locked=false setting=-1
+12-17 16:43:50.691  6706  6706 I PHASE9  : 233506 up=233506 pid=6706 uid=0 cpu=259 edge=display interactive=false locked=false setting=-1
+12-17 16:43:50.703  6706  6706 I PHASE9  : 233519 up=233519 pid=6706 uid=0 cpu=259 edge=display interactive=false locked=false setting=-1
+12-17 16:43:50.726  6706  6706 I PHASE9  : 233542 up=233542 pid=6706 uid=0 cpu=261 edge=keyguard interactive=false locked=true setting=-1
+12-17 16:43:50.735  6706  6706 I PHASE9  : 233551 up=233551 pid=6706 uid=0 cpu=262 sent
+12-17 16:43:50.736  6706  6706 I PHASE9  : 233551 up=233551 pid=6706 uid=0 cpu=262 closed
+12-17 16:43:50.736  6706  6706 I PHASE9  : 233552 up=233552 pid=6706 uid=0 cpu=262 destroyed
+12-17 16:43:50.737  6651  6651 I PHASE9  : 233552 up=233552 pid=6651 uid=10209 cpu=360 disconnected
+12-17 16:43:50.953  6826  6826 I PHASE9  : 233769 up=233769 pid=6826 uid=10209 cpu=116 receipt valid=true rest=true accepted=true

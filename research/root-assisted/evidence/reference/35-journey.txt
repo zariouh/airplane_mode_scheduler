@@ -1,0 +1,35 @@
+12-17 15:15:38.658  2320  2555 I REAL_SESSION: swipe lock verified elapsed=44156 setting=0
+12-17 15:15:40.754  2320  2555 I REAL_SESSION: launcher unlocked elapsed=46252 setting=0
+12-17 15:16:00.029  2320  3900 I REAL_SESSION: journey dispatch target=true elapsed=65527 pid=2320 cpuMs=764
+12-17 15:16:00.690  2320  2555 I REAL_SESSION: scheduled ON confirmed elapsed=66189 setting=1
+12-17 15:16:00.705  2320  2555 I REAL_SESSION: ordinary content observation registered elapsed=66204 setting=1
+12-17 15:16:03.507  2320  2555 I REAL_SESSION: interruption 1 detected elapsed=69005 setting=0
+12-17 15:16:04.009  2320  2555 I REAL_SESSION: observer 1 active elapsed=69508 setting=0
+12-17 15:16:06.642  2320  2555 I REAL_SESSION: early lock observed elapsed=72140 setting=0
+12-17 15:16:09.018  2320  2555 I REAL_SESSION: wake omitted from edge reducer elapsed=74516 setting=0
+12-17 15:16:16.152  2320  2555 I REAL_SESSION: lock 1 elapsed=81651 deadline=1797521280000
+12-17 15:16:17.596  2320  3900 I REAL_SESSION: journey dispatch target=true elapsed=83094 pid=2320 cpuMs=1053
+12-17 15:16:17.699  2320  2555 I REAL_SESSION: automatic ON 1 confirmed elapsed=83198 setting=1
+12-17 15:16:21.002  2320  2555 I REAL_SESSION: observer stopped and content observation rearmed elapsed=86501 setting=1
+12-17 15:16:23.289  2320  2555 I REAL_SESSION: interruption 2 detected elapsed=88788 setting=0
+12-17 15:16:23.805  2320  2555 I REAL_SESSION: observer 2 active elapsed=89303 setting=0
+12-17 15:16:36.202  2320  2555 I REAL_SESSION: interactive check 2 retained idle job elapsed=101701 setting=0
+12-17 15:16:36.203  2320  2555 I REAL_SESSION: lock 2 elapsed=101701 deadline=1797521280000
+12-17 15:16:38.306  2320  3900 I REAL_SESSION: journey dispatch target=true elapsed=103803 pid=2320 cpuMs=1226
+12-17 15:16:38.495  2320  2555 I REAL_SESSION: automatic ON 2 confirmed elapsed=103993 setting=1
+12-17 15:16:41.502  2320  2555 I REAL_SESSION: observer stopped and content observation rearmed elapsed=107001 setting=1
+12-17 15:16:41.503  2320  2555 I REAL_SESSION: conditional settling confirmed after interactive first alarm
+12-17 15:16:43.734  2320  2555 I REAL_SESSION: interruption 3 detected elapsed=109233 setting=0
+12-17 15:16:44.246  2320  2555 I REAL_SESSION: observer 3 active elapsed=109744 setting=0
+12-17 15:16:56.413  2320  2555 I REAL_SESSION: interactive check 3 retained idle job elapsed=121912 setting=0
+12-17 15:16:56.415  2320  2555 I REAL_SESSION: observer loss elapsed=121913 setting=0
+12-17 15:16:56.424  2320  2555 I REAL_SESSION: lock 3 elapsed=121923 deadline=1797521280000
+12-17 15:16:57.778  2320  3900 I REAL_SESSION: journey dispatch target=true elapsed=123277 pid=2320 cpuMs=1393
+12-17 15:16:57.951  2320  2555 I REAL_SESSION: automatic ON 3 confirmed elapsed=123449 setting=1
+12-17 15:17:00.960  2320  2555 I REAL_SESSION: observer stopped and content observation rearmed elapsed=126458 setting=1
+12-17 15:17:02.877  2320  2555 I REAL_SESSION: fourth interruption manual only elapsed=128376 setting=0
+12-17 15:17:03.714  2320  3900 I REAL_SESSION: journey dispatch target=true elapsed=129213 pid=2320 cpuMs=1492
+12-17 15:17:07.053  2320  2555 I REAL_SESSION: manual ON and detection restored elapsed=132551 setting=1
+12-17 15:28:00.356  2320  3900 I REAL_SESSION: journey dispatch target=false elapsed=137916 pid=2320 cpuMs=1604
+12-17 15:28:03.587  2320  2555 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=141147 setting=0
+12-17 15:28:03.588  2320  2555 I REAL_SESSION: final setting=0 restore=1798126080000

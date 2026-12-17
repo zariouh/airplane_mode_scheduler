@@ -1,0 +1,20 @@
+12-17 16:09:05.525  7928  7941 I REAL_SESSION: swipe lock verified elapsed=454656 setting=0
+12-17 16:09:07.103  7928  7941 I REAL_SESSION: launcher unlocked elapsed=456237 setting=0
+12-17 16:10:00.022  7928  8071 I REAL_SESSION: observer dispatch target=true elapsed=509156 pid=7928 cpuMs=1117
+12-17 16:10:00.379  7928  7941 I REAL_SESSION: scheduled ON confirmed elapsed=509513 setting=1
+12-17 16:10:00.648  7928  7941 I REAL_SESSION: ordinary content observation registered elapsed=509782 setting=1
+12-17 16:10:04.661  7928  7941 I REAL_SESSION: observer interrupt elapsed=513794 pid=7928 cpuMs=1369
+12-17 16:10:05.925  7928  7941 I REAL_SESSION: pause recorded elapsed=515059 setting=0
+12-17 16:10:05.925  7928  7941 I REAL_SESSION: observer detected=514822 elapsed=515059 pid=7928 cpuMs=1431
+12-17 16:10:08.445  7928  7941 I REAL_SESSION: observer sample pid=7928 userTicks=123 kernelTicks=20 VmRSS:	  147288 kB elapsed=517578 pid=7928 cpuMs=1442
+12-17 16:10:08.459  7928  7941 I REAL_SESSION: observer sample pid=8204 userTicks=43 kernelTicks=9 VmRSS:	  116028 kB elapsed=517593 pid=7928 cpuMs=1443
+12-17 16:10:13.477  7928  7941 I REAL_SESSION: observer sample pid=7928 userTicks=124 kernelTicks=20 VmRSS:	  146968 kB elapsed=522611 pid=7928 cpuMs=1456
+12-17 16:10:13.493  7928  7941 I REAL_SESSION: observer sample pid=8204 userTicks=43 kernelTicks=9 VmRSS:	  116412 kB elapsed=522627 pid=7928 cpuMs=1457
+12-17 16:10:17.840  7928  7941 I REAL_SESSION: interactive check elapsed=526974 setting=0
+12-17 16:10:18.492  7928  7941 I REAL_SESSION: observer lock elapsed=527625 pid=7928 cpuMs=1508
+12-17 16:10:19.549  7928  8071 I REAL_SESSION: observer dispatch target=true elapsed=528683 pid=7928 cpuMs=1541
+12-17 16:10:19.774  7928  7941 I REAL_SESSION: automatic ON confirmed elapsed=528908 setting=1
+12-17 16:10:19.775  7928  7941 I REAL_SESSION: cleanup elapsed=528909 setting=1
+12-17 16:22:00.041  7928  8071 I REAL_SESSION: observer dispatch target=false elapsed=537366 pid=7928 cpuMs=1671
+12-17 16:22:03.265  7928  7941 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=540590 setting=0
+12-17 16:22:03.265  7928  7941 I REAL_SESSION: final setting=0 restore=1798129320000

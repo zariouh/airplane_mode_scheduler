@@ -1,0 +1,6 @@
+12-17 16:42:38.086  5335  5335 I PHASE9  : 153803 up=153803 pid=5335 uid=10216 cpu=206 start mode=bound radio=true min=153803 end=218803
+12-17 16:42:38.143  5335  5335 I PHASE9  : 153860 up=153860 pid=5335 uid=10216 cpu=222 job=1
+12-17 16:42:40.624  5360  5360 I PHASE9  : 156341 up=156341 pid=5360 uid=10216 cpu=103 await_bootstrap
+12-17 16:42:41.685  5412  5412 I PHASE9  : 157402 up=157402 pid=5412 uid=0 cpu=229 subscription_error SecurityException Failed to find PID 5412
+12-17 16:42:41.686  5412  5412 I PHASE9  : 157403 up=157403 pid=5412 uid=0 cpu=229 closed
+12-17 16:42:41.686  5412  5412 I PHASE9  : 157403 up=157403 pid=5412 uid=0 cpu=229 destroyed

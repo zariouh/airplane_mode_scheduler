@@ -1,0 +1,8 @@
+12-17 15:28:06.964  5227  5239 I REAL_SESSION: swipe lock verified elapsed=144519 setting=0
+12-17 15:28:07.557  5227  5239 I REAL_SESSION: launcher unlocked elapsed=145116 setting=0
+12-17 15:29:00.014  5227  5375 I REAL_SESSION: uninterrupted dispatch target=true elapsed=197573 pid=5227 cpuMs=707
+12-17 15:29:00.301  5227  5239 I REAL_SESSION: scheduled ON confirmed elapsed=197860 setting=1
+12-17 15:29:00.309  5227  5239 I REAL_SESSION: ordinary content observation registered elapsed=197868 setting=1
+12-17 15:41:00.012  5227  5375 I REAL_SESSION: uninterrupted dispatch target=false elapsed=207890 pid=5227 cpuMs=919
+12-17 15:41:03.512  5227  5239 I REAL_SESSION: protected OFF confirmed and ownership released elapsed=211390 setting=0
+12-17 15:41:03.512  5227  5239 I REAL_SESSION: final setting=0 restore=1798126860000

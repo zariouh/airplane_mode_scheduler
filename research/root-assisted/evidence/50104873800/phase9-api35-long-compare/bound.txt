@@ -1,0 +1,25 @@
+12-17 16:50:49.357  6634  6634 I PHASE9  : 283814 up=283814 pid=6634 uid=10209 cpu=113 cold_armed result=1
+12-17 16:50:53.108  6751  6751 I PHASE9  : 287566 up=287566 pid=6751 uid=10209 cpu=124 cold_off arm=bound min=587565
+12-17 16:50:53.203  6751  6751 I PHASE9  : 287660 up=287660 pid=6751 uid=10209 cpu=153 independent_alarm
+12-17 16:50:53.381  6781  6781 I PHASE9  : 287839 up=287839 pid=6781 uid=10209 cpu=52 await_bootstrap
+12-17 16:50:53.973  6828  6828 I PHASE9  : 288430 up=288430 pid=6828 uid=0 cpu=128 ready radio=false
+12-17 16:50:53.973  6828  6828 I PHASE9  : 288430 up=288430 pid=6828 uid=0 cpu=128 edge=initial interactive=true locked=false setting=-1
+12-17 16:50:53.973  6828  6828 I PHASE9  : 288430 up=288430 pid=6828 uid=0 cpu=128 before_min
+12-17 16:50:53.973  6781  6781 I PHASE9  : 288430 up=288430 pid=6781 uid=10209 cpu=166 connected
+12-17 16:50:56.424  6828  6828 I PHASE9  : 290882 up=290882 pid=6828 uid=0 cpu=129 edge=display interactive=false locked=false setting=-1
+12-17 16:50:56.424  6828  6828 I PHASE9  : 290882 up=290882 pid=6828 uid=0 cpu=129 before_min
+12-17 16:50:56.444  6828  6828 I PHASE9  : 290901 up=290901 pid=6828 uid=0 cpu=130 edge=keyguard interactive=false locked=true setting=-1
+12-17 16:50:56.444  6828  6828 I PHASE9  : 290902 up=290902 pid=6828 uid=0 cpu=130 before_min
+12-17 16:50:58.560  6828  6828 I PHASE9  : 293018 up=293018 pid=6828 uid=0 cpu=130 edge=display interactive=true locked=true setting=-1
+12-17 16:50:58.560  6828  6828 I PHASE9  : 293018 up=293018 pid=6828 uid=0 cpu=130 before_min
+12-17 16:50:59.385  6828  6828 I PHASE9  : 293842 up=293842 pid=6828 uid=0 cpu=130 edge=keyguard interactive=true locked=false setting=-1
+12-17 16:50:59.385  6828  6828 I PHASE9  : 293842 up=293842 pid=6828 uid=0 cpu=130 before_min
+12-17 16:55:57.551  6828  6828 I PHASE9  : 592008 up=592008 pid=6828 uid=0 cpu=130 edge=display interactive=false locked=false setting=-1
+12-17 16:55:57.602  6828  6828 I PHASE9  : 592059 up=592059 pid=6828 uid=0 cpu=130 edge=keyguard interactive=false locked=true setting=-1
+12-17 16:55:57.613  6828  6828 I PHASE9  : 592070 up=592070 pid=6828 uid=0 cpu=131 sent
+12-17 16:55:57.614  6828  6828 I PHASE9  : 592071 up=592071 pid=6828 uid=0 cpu=131 closed
+12-17 16:55:57.614  6828  6828 I PHASE9  : 592071 up=592071 pid=6828 uid=0 cpu=131 destroyed
+12-17 16:55:57.762  7002  7002 I PHASE9  : 592219 up=592219 pid=7002 uid=10209 cpu=49 receipt valid=true rest=true accepted=true source=lock
+12-17 16:55:57.764  7002  7002 I PHASE9  : 592222 up=592222 pid=7002 uid=10209 cpu=52 invalidated
+12-17 16:55:57.783  6781  6781 I PHASE9  : 592240 up=592240 pid=6781 uid=10209 cpu=178 disconnected
+12-17 16:55:57.784  6781  6781 I PHASE9  : 592241 up=592241 pid=6781 uid=10209 cpu=179 unbound

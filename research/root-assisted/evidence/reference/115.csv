@@ -1,0 +1,7 @@
+image,method,result,detection_ms,input_to_authorized_ms,input_to_submitted_ms,input_to_test_write_ms,input_to_success_ms,evaluations,resume_alarm_registrations,deferred_jobs,main_screen_registrations,observer_registrations,observer_off_events,observer_ms,observer_edge_to_cleanup_ms,observer_cpu_tick_delta,instrumented_span_ms,observer_fallbacks,command_wake_locks,wake_lock_trace_interval_ms,main_sample_interval_ms,main_cpu_delta_ms,rss_samples_kib,fixture_writes
+api35,scheduled,ON and OFF,1026,7110,7117,7119,7289,2,2,0,0,0,0,,,,90874,0,1,166,5009,1,141328 141188,3
+api35,managed,ON and OFF,1021,861,895,907,1095,2,1,1,1,0,0,,,,86016,0,1,182,5010,1,140920 140920,3
+api35,observer,ON and OFF,1017,1186,1195,1199,1379,2,1,1,0,1,1,14027,98,0,86599,0,1,176,5025,2,141712 109724 141840 110108,3
+api36,scheduled,ON and OFF,1029,7113,7135,7139,7331,2,2,0,0,0,0,,,,90375,0,1,185,5019,2,146972 146844,3
+api36,managed,ON and OFF,1037,983,1046,1051,1283,2,1,1,1,0,0,,,,86086,0,1,195,5018,2,146688 146688,3
+api36,observer,ON and OFF,1028,1031,1051,1058,1317,2,1,1,0,1,1,13378,164,0,85934,0,1,194,5049,15,147288 116028 146968 116412,3

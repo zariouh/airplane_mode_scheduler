@@ -1,0 +1,3 @@
+12-17 16:45:08.169  7147  7147 I PHASE9  : 310984 up=310984 pid=7147 uid=10209 cpu=196 start mode=exact radio=false min=325984 end=375984
+12-17 16:45:08.185  7147  7147 I PHASE9  : 311001 up=311001 pid=7147 uid=10209 cpu=215 alarm_registered
+12-17 16:45:23.266  7315  7315 I PHASE9  : 326081 up=326081 pid=7315 uid=10209 cpu=112 receipt valid=true rest=true accepted=true

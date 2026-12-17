@@ -1,0 +1,9 @@
+12-17 16:50:58.849  4226  4226 I PHASE9  : 106492 up=106492 pid=4226 uid=10209 cpu=529 start mode=service radio=false min=106492 end=171492
+12-17 16:51:00.169  4020  4020 I PHASE9  : 107812 up=107812 pid=4020 uid=10209 cpu=377 ready radio=false
+12-17 16:51:00.174  4020  4020 I PHASE9  : 107817 up=107817 pid=4020 uid=10209 cpu=378 edge=initial interactive=true locked=false setting=-1
+12-17 16:51:05.365  4020  4020 I PHASE9  : 113008 up=113008 pid=4020 uid=10209 cpu=392 edge=screen_off interactive=false locked=true setting=-1
+12-17 16:51:05.392  4020  4020 I PHASE9  : 113035 up=113035 pid=4020 uid=10209 cpu=393 sent
+12-17 16:51:05.411  4020  4020 I PHASE9  : 113054 up=113054 pid=4020 uid=10209 cpu=393 closed
+12-17 16:51:05.420  4020  4020 I PHASE9  : 113063 up=113063 pid=4020 uid=10209 cpu=393 destroyed
+12-17 16:51:05.715  4431  4431 I PHASE9  : 113358 up=113358 pid=4431 uid=10209 cpu=71 receipt valid=true rest=true accepted=true source=lock
+12-17 16:51:05.730  4431  4431 I PHASE9  : 113373 up=113373 pid=4431 uid=10209 cpu=75 invalidated

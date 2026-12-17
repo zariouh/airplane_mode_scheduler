@@ -1,0 +1,4 @@
+2026-12-17T15:25:52.994Z Detection recovery delivered episode=5d1a3dfc-57b6-4f88-bba9-fe897031e21f requested=456922 actual=482744
+2026-12-17T15:25:53.012Z Auto-resume requested policy=timed earliestElapsed=1382766 off=2026-12-17T20:24:00Z detectedElapsed=482766 selected=standard requested=standard remaining=3
+2026-12-17T15:25:53.096Z Detection recovery result setting=false armed=false interruption=cad47418-018f-4745-8b3d-f0640ca329cc protectedOff=2026-12-17T20:24:00Z
+Recovered OFF, no automatic command, wait starts at detection, protected end 1797539040000

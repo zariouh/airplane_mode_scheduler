@@ -1,0 +1,6 @@
+12-17 16:48:29.179  4617  4617 I PHASE9  : 143636 up=143636 pid=4617 uid=10209 cpu=150 cold_armed result=1
+12-17 16:48:32.456  4716  4716 I PHASE9  : 146913 up=146913 pid=4716 uid=10209 cpu=78 cold_off arm=service min=162913
+12-17 16:48:32.464  4716  4716 I PHASE9  : 146921 up=146921 pid=4716 uid=10209 cpu=82 independent_alarm
+12-17 16:48:32.467  4716  4716 I PHASE9  : 146924 up=146924 pid=4716 uid=10209 cpu=83 admission_error ForegroundServiceStartNotAllowedException
+12-17 16:49:00.554  4999  4999 I PHASE9  : 175011 up=175011 pid=4999 uid=10209 cpu=89 receipt valid=true rest=true accepted=true source=wait
+12-17 16:49:00.556  4999  4999 I PHASE9  : 175013 up=175013 pid=4999 uid=10209 cpu=91 invalidated

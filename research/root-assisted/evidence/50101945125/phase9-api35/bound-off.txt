@@ -1,0 +1,6 @@
+12-17 16:33:28.711  3970  3970 I PHASE9  : 68444 up=68444 pid=3970 uid=10209 cpu=141 start mode=bound radio=true min=68444 end=133444
+12-17 16:33:28.724  3970  3970 I PHASE9  : 68457 up=68457 pid=3970 uid=10209 cpu=157 job=1
+12-17 16:33:30.046  4014  4014 I PHASE9  : 69778 up=69778 pid=4014 uid=10209 cpu=80 await_bootstrap
+12-17 16:33:31.975  4049  4049 I PHASE9  : 71708 up=71708 pid=4049 uid=0 cpu=231 subscription_error SecurityException
+12-17 16:33:31.976  4049  4049 I PHASE9  : 71709 up=71709 pid=4049 uid=0 cpu=231 closed
+12-17 16:33:31.976  4049  4049 I PHASE9  : 71709 up=71709 pid=4049 uid=0 cpu=231 destroyed

@@ -1,0 +1,4 @@
+12-17 16:51:19.589  4576  4576 I PHASE9  : 127232 up=127232 pid=4576 uid=10209 cpu=483 start mode=service radio=false min=127232 end=192232
+12-17 16:51:19.942  4020  4020 I PHASE9  : 127584 up=127584 pid=4020 uid=10209 cpu=410 ready radio=false
+12-17 16:51:19.958  4020  4020 I PHASE9  : 127601 up=127601 pid=4020 uid=10209 cpu=411 edge=initial interactive=true locked=false setting=-1
+12-17 16:51:22.584  4020  4020 I PHASE9  : 130227 up=130227 pid=4020 uid=10209 cpu=412 edge=screen_off interactive=true locked=true setting=-1

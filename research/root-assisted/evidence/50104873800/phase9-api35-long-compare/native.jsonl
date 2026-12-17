@@ -1,0 +1,1 @@
+{"start":915530,"ready":"ready pid=7564 elapsedMs=915545 cpuUs=6293","before":{"pid":7564,"ms":915570,"ticks":0,"pssKiB":597,"state":"S"},"preEvent":{"pid":7564,"ms":932600,"ticks":0,"pssKiB":585,"state":"S"},"event":932610,"result":"synthetic pid=7564 elapsedMs=932634 cpuUs=6319","exit":0}
