@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.util.Log;
 import android.view.Display;
 import com.topjohnwu.superuser.ipc.RootService;
+import java.io.File;
 import java.util.UUID;
 
 public class RootLab extends Activity {
@@ -28,6 +29,12 @@ public class RootLab extends Activity {
     static int setting(Context c) {
         try { return Settings.Global.getInt(c.getContentResolver(),Settings.Global.AIRPLANE_MODE_ON,-1); }
         catch(RuntimeException e){mark("read_error "+e.getClass().getSimpleName());return -1;}
+    }
+    // Only a fixed, empty app-created file for this random capability.
+    // No directory watch or arbitrary path. Only the app creates or deletes it.
+    static File marker(Context c, String id) {
+        String name = UUID.fromString(id).toString();
+        return new File(c.getApplicationInfo().dataDir, "files/phase9-"+name);
     }
     static Uri uri(){return Settings.Global.getUriFor(Settings.Global.AIRPLANE_MODE_ON);}
     @Override public void onCreate(Bundle saved) {
@@ -53,9 +60,15 @@ public class RootLab extends Activity {
         boolean early=getIntent().getBooleanExtra("early",false);
         boolean extended=getIntent().getBooleanExtra("extended",false);
         long start=now(), end=start+(extended?96*60000L:65000L), min=start+(early?(getIntent().getBooleanExtra("real",false)?300000:15000):0);
+        boolean guarded=getIntent().getBooleanExtra("identified",false);
+        if(early && getIntent().getBooleanExtra("real",false))end=min+180000L;
         mark("start mode="+mode+" radio="+radio+" min="+min+" end="+end);
         try {
-            getSharedPreferences("lab",0).edit().putString("id",id).putLong("end",end)
+            if(guarded){
+                getFilesDir();
+                if(!marker(this,id).createNewFile())throw new IllegalStateException();
+            }
+            getSharedPreferences("lab",0).edit().putBoolean("guarded",guarded).putString("id",id).putLong("end",end)
                 .putLong("min",min).putLong("revision",revision(this)).putInt("boot",boot(this)).commit();
             PendingIntent pi=PendingIntent.getBroadcast(this,0,new Intent(this,Result.class)
                 .setData(Uri.parse("lab://"+(radio?"off":"lock")+"/"+id)),
@@ -77,7 +90,7 @@ public class RootLab extends Activity {
             } else if(!"none".equals(mode)) {
                 sendBroadcast(new Intent(this,Anchor.class).putExtra("ticket",pi).putExtra("end",end)
                     .putExtra("revision",revision(this)).putExtra("radio",radio).putExtra("public","public".equals(mode))
-                    .putExtra("identity",getIntent().getBooleanExtra("identified",false)?id:(String)null)
+                    .putExtra("guarded",guarded).putExtra("identity",guarded?id:(String)null)
                     .putExtra("broadcast",getIntent().getBooleanExtra("broadcast",false)));
             }
         } catch(Exception e){mark("setup_error "+e.getClass().getSimpleName());}
@@ -88,6 +101,7 @@ public class RootLab extends Activity {
         String old=p.getString("id",null);
         if(old==null)return;
         p.edit().remove("id").commit();
+        if(p.getBoolean("guarded",false))mark("removed_marker="+marker(c,old).delete());
         for(String name:new String[]{"lock","wait"}){
             PendingIntent pi=PendingIntent.getBroadcast(c,0,new Intent(c,Result.class)
                 .setData(Uri.parse("lab://"+name+"/"+old)),
@@ -205,6 +219,8 @@ public class RootLab extends Activity {
         PendingIntent pi;
         long deadline,version,minimum;
         boolean radio,closed,broadcast;
+        File grantFile;
+        FileObserver revoke;
         Probe(Context c){this.c=c;}
         final BroadcastReceiver off=new BroadcastReceiver(){
             public void onReceive(Context ctx,Intent intent){check(broadcast?"airplane":"screen_off");}
@@ -222,6 +238,16 @@ public class RootLab extends Activity {
             }
             h.postDelayed(this::close,deadline-now());
             try{
+                if(i.getBooleanExtra("guarded",false)){
+                    grantFile=marker(c,i.getStringExtra("identity"));
+                    revoke=new FileObserver(grantFile,FileObserver.DELETE_SELF|FileObserver.MOVE_SELF){
+                        public void onEvent(int event,String ignored){
+                            h.post(()->{if(!closed){mark("marker_revoked");close();}});
+                        }
+                    };
+                    revoke.startWatching();
+                    if(!grantFile.isFile()){mark("no_marker");close();return;}
+                }
                 if(broadcast)c.registerReceiver(off,new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED), Context.RECEIVER_EXPORTED);
                 else if(radio)c.getContentResolver().registerContentObserver(uri(),false,change);
                 else if(c instanceof Control)c.registerReceiver(off,new IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED);
@@ -239,7 +265,7 @@ public class RootLab extends Activity {
         void check(String src){
             if(closed)return;
             try{
-                if(now()>=deadline){close();return;}
+                if(now()>=deadline || (grantFile!=null && !grantFile.isFile())){close();return;}
                 boolean interactive=c.getSystemService(PowerManager.class).isInteractive();
                 boolean locked=c.getSystemService(KeyguardManager.class).isKeyguardLocked();
                 int value=radio?setting(c):-1;
@@ -262,6 +288,7 @@ public class RootLab extends Activity {
             if(closed)return;
             closed=true;h.removeCallbacksAndMessages(null);
             try{
+                if(revoke!=null)revoke.stopWatching();
                 if(broadcast)c.unregisterReceiver(off);
                 else if(radio)c.getContentResolver().unregisterContentObserver(change);
                 else if(c instanceof Control)c.unregisterReceiver(off);
