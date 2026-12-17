@@ -15,7 +15,7 @@ def section(path,a,b,body):
 section(lab/'prepare.py','# The disposable fixture','# Instrumentation','')
 swap(lab/'run.sh','journey uninterrupted scheduled managed observer','journey')
 p=lab/'RealSession.kt'
-swap(p,'start.plusMinutes(12)','start.plusMinutes(24)')
+swap(p,'start.plusMinutes(12)','start.plusMinutes(30)')
 section(p,'                    check(req.getLong("earliest")','                    waitFor("automatic ON $attempt', '''                    val due = req.getLong("earliest")
                     check(due-req.getLong("detected")==300000L)
                     stamp("pause=$attempt due=$due offWall=$deadline")
@@ -30,7 +30,7 @@ section(p,'                    check(req.getLong("earliest")','                 
                         check(read()==0)
                     }
 ''')
-swap(p,'automatic ON $attempt confirmed",15','automatic ON $attempt confirmed",150')
+swap(p,'automatic ON $attempt confirmed",15','automatic ON $attempt confirmed",390')
 section(p,'                    if (attempt == 2)', '                    check(session ==','')
 section(p,'                check("observer lock accepted"', '                check("session automatic','')
 section(p,'            // Advance','            check(read()==1)', '''            stamp("waiting original OFF wall="+System.currentTimeMillis())
@@ -44,7 +44,7 @@ swap(native/'SchedulerRuntime.kt','if (monitor.validResumeAlarm(path[0], path[1]
 if os.environ['MODE']=='exact':
     swap(native/'SessionMonitor.kt','alarms.setAndAllowWhileIdle(', 'alarms.setExactAndAllowWhileIdle(')
 if os.environ.get("PROFILE")=="protected":
-    swap(p,'start.plusMinutes(24)','start.plusMinutes(11)')
+    swap(p,'start.plusMinutes(30)','start.plusMinutes(11)')
     swap(p,'ResumePolicy.SMART.wire','ResumePolicy.TIMED.wire')
     swap(p,'shell("cmd deviceidle whitelist +${ctx.packageName}")','shell("cmd deviceidle whitelist -${ctx.packageName}")')
     section(p,'                val tokens =','            } else if (variant != "uninterrupted")', '''                shell("cmd connectivity airplane-mode disable")
