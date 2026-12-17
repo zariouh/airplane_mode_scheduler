@@ -1,0 +1,14 @@
+12-17 17:07:00.356  4363  4363 I PHASE9  : 118010 up=118010 pid=4363 uid=10209 cpu=363 start mode=bound radio=false min=118010 end=183010
+12-17 17:07:01.652  4396  4396 I PHASE9  : 119305 up=119306 pid=4396 uid=10209 cpu=103 await_bootstrap
+12-17 17:07:02.322  4425  4425 I PHASE9  : 119976 up=119976 pid=4425 uid=0 cpu=205 ready radio=false
+12-17 17:07:02.322  4425  4425 I PHASE9  : 119976 up=119976 pid=4425 uid=0 cpu=205 edge=initial interactive=true locked=false setting=-1
+12-17 17:07:02.322  4396  4396 I PHASE9  : 119976 up=119976 pid=4396 uid=10209 cpu=205 connected
+12-17 17:07:09.892  4583  4583 I PHASE9  : 127545 up=127545 pid=4583 uid=10209 cpu=189 invalidated
+12-17 17:07:13.952  4425  4425 I PHASE9  : 131606 up=131606 pid=4425 uid=0 cpu=205 edge=display interactive=false locked=false setting=-1
+12-17 17:07:13.983  4425  4425 I PHASE9  : 131637 up=131637 pid=4425 uid=0 cpu=206 edge=display interactive=false locked=false setting=-1
+12-17 17:07:14.087  4425  4425 I PHASE9  : 131740 up=131740 pid=4425 uid=0 cpu=206 edge=keyguard interactive=false locked=true setting=-1
+12-17 17:07:14.099  4425  4425 I PHASE9  : 131753 up=131753 pid=4425 uid=0 cpu=207 failed CanceledException
+12-17 17:07:14.112  4425  4425 I PHASE9  : 131766 up=131766 pid=4425 uid=0 cpu=207 closed
+12-17 17:07:14.112  4425  4425 I PHASE9  : 131766 up=131766 pid=4425 uid=0 cpu=207 destroyed
+12-17 17:07:16.495  4396  4396 I PHASE9  : 134148 up=134148 pid=4396 uid=10209 cpu=342 disconnected
+12-17 17:07:16.500  4396  4396 I PHASE9  : 134153 up=134153 pid=4396 uid=10209 cpu=345 unbound

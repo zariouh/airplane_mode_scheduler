@@ -1,0 +1,2 @@
+12-17 17:23:40.889  3964  3964 I PHASE9  : 111632 up=111632 pid=3964 uid=10209 cpu=92 start mode=inexact radio=false min=411632 end=591632
+12-17 17:23:41.339  3964  3964 I PHASE9  : 112081 up=112081 pid=3964 uid=10209 cpu=116 alarm_registered

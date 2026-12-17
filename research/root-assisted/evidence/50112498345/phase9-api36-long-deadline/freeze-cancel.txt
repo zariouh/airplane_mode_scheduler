@@ -1,0 +1,12 @@
+12-17 17:24:20.875  4593  4593 I PHASE9  : 132520 up=132520 pid=4593 uid=10216 cpu=168 start mode=bound radio=false min=132520 end=197520
+12-17 17:24:23.264  4621  4621 I PHASE9  : 134909 up=134909 pid=4621 uid=10216 cpu=138 await_bootstrap
+12-17 17:24:25.008  4657  4657 I PHASE9  : 136653 up=136653 pid=4657 uid=0 cpu=318 ready radio=false
+12-17 17:24:25.037  4657  4657 I PHASE9  : 136682 up=136682 pid=4657 uid=0 cpu=318 edge=initial interactive=true locked=false setting=-1
+12-17 17:24:25.111  4621  4621 I PHASE9  : 136756 up=136756 pid=4621 uid=10216 cpu=429 connected
+12-17 17:24:32.537  4657  4657 I PHASE9  : 144182 up=144182 pid=4657 uid=0 cpu=318 marker_revoked
+12-17 17:24:32.538  4884  4884 I PHASE9  : 144183 up=144183 pid=4884 uid=10216 cpu=109 removed_marker=true
+12-17 17:24:32.554  4657  4657 I PHASE9  : 144199 up=144199 pid=4657 uid=0 cpu=318 closed
+12-17 17:24:32.554  4657  4657 I PHASE9  : 144199 up=144199 pid=4657 uid=0 cpu=319 destroyed
+12-17 17:24:32.585  4884  4884 I PHASE9  : 144229 up=144229 pid=4884 uid=10216 cpu=119 invalidated
+12-17 17:24:39.389  4621  4621 I PHASE9  : 151022 up=151022 pid=4621 uid=10216 cpu=437 disconnected
+12-17 17:24:39.389  4621  4621 I PHASE9  : 151034 up=151034 pid=4621 uid=10216 cpu=437 unbound

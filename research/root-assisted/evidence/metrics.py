@@ -50,14 +50,14 @@ for folder in sorted(root.glob('50*/phase9-*')):
                       'after-min',delta(at('accepted=true'),int(target[1]) if target else None),
                       samples(row.get('quietStart'),row.get('quietEnd')))
                 continue
-            mode,case,*_ = name.split('-')
+            mode,case,*_ = (name+'-').split('-')
             if file.stem=='records' and case in ('lock','quiet','saver'):
                 group = groups.setdefault(mode,[])
                 group.append(delta(receipt,event) if row['ready'] else 'no-start')
             print(name, 'launch-to-ready',delta(ready,row['start']), 'event-to-send/receipt/job',
                   delta(at(' sent'),event),delta(receipt,event),delta(at('job_delivery'),event),
                   'accepted',row.get('accepted'), 'closed-after',delta(at('closed'),row.get('stopAt',event)),
-                  'after-target',delta(receipt,int(target[1])) if target and case in ('idle','early') else '-',
+                  'after-target',delta(receipt,int(target[1])) if target and mode in ('exact','inexact') else '-',
                   samples(row.get('before'),row.get('preEvent')))
     for label, group in groups.items():
         latencies = sorted(x for x in group if isinstance(x,int))
