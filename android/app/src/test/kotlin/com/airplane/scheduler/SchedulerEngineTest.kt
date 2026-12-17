@@ -539,8 +539,8 @@ class SchedulerEngineTest {
             val endAt = now.plusSeconds(9 * 3600L)
             val plan = active.copy(nextOff = endAt)
             val resumeAt = now.plusSeconds(minutes * 60)
-            val watch = ObservationWindow.start("session", now, 0, 3, plan)
-                .advance(minutes * 60_000, resumeAt.toEpochMilli(), 3).copy(interruption = "pause")
+            val watch = ObservationWindow.start("session", now, 3, plan)
+                .onBoot(3).copy(interruption = "pause")
             val paused = SessionState(owned = true, observed = false, manualUntil = endAt, overrideReason = OverrideReason.ANDROID_OFF)
             assertTrue(watch.accepts("session", "pause", paused, plan, resumeAt))
             val port = FakePort().apply { delayCommands = true }
@@ -554,8 +554,8 @@ class SchedulerEngineTest {
                 Operation(Outcome.SUCCESS, observed = true), plan, resumeAt.plusSeconds(5))
             engine.reconcile(confirmed, ended, endAt, true)
             assertEquals(listOf("toggle:true", "toggle:false"), port.actions.filter { it.startsWith("toggle:") })
-            assertEquals(CONTINUOUS_MS, watch.cutoff)
-            assertEquals(minutes >= 90, watch.periodic)
+            assertNull(watch.repair.due)
+            assertEquals(0, watch.repair.used)
         }
     }
 

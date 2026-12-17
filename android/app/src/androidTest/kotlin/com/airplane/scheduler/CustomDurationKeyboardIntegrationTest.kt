@@ -191,7 +191,7 @@ class CustomDurationKeyboardIntegrationTest {
             val end = sampleAt.plusSeconds(3600L)
             val sample = SchedulePlan(setOf("navigation-fixture"), emptyList(), null, end)
             ScheduleNotifications(context, prefs) {}.render(SessionState(owned = true, observed = true),
-                ObservationWindow.start("navigation-fixture", sampleAt, SystemClock.elapsedRealtime(), 1, sample),
+                ObservationWindow.start("navigation-fixture", sampleAt, 1, sample),
                 sample, end, sampleAt, true, true, ResumePolicy.MANUAL, fresh = true)
             val manager = context.getSystemService(NotificationManager::class.java)!!
             await("notification body action") { manager.activeNotifications.firstOrNull {

@@ -10,11 +10,25 @@ class NotificationStateTest {
     private val plan = SchedulePlan(setOf("sleep"), emptyList(), null, end)
     private val active = SessionState(owned = true, observed = true)
     private val paused = active.copy(observed = false, manualUntil = end, overrideReason = OverrideReason.ANDROID_OFF)
-    private val window = ObservationWindow.start("sleep", now, 100L, 1, plan)
+    private val window = ObservationWindow.start("sleep", now, 1, plan)
         .copy(interruption = "pause")
     private fun project(state: SessionState, metadata: ObservationWindow = window, at: Instant = now,
         elapsed: Long = 200L, access: Boolean = true, policy: ResumePolicy = ResumePolicy.SMART,
         protectedOff: Instant? = end) = sessionNotice(state, metadata, end, protectedOff, at, elapsed, access, policy)
+
+    @Test fun detectionAlertsOnlyAfterFailureAndOnlyWhenRelevant() {
+        val pending = window.copy(interruption = null,
+            repair = DetectionRepair().failed("one", "registration rejected", 1000L, true))
+        assertNull(pending.detectionProblem(ResumePolicy.SMART))
+        val failed = pending.copy(repair = pending.repair.invalidate())
+        assertEquals("one", failed.detectionProblem(ResumePolicy.SMART))
+        assertEquals("one", failed.detectionProblem(ResumePolicy.TIMED))
+        assertNull(failed.detectionProblem(ResumePolicy.MANUAL))
+        assertNull(failed.copy(stayPaused = true).detectionProblem(ResumePolicy.SMART))
+        assertNull(failed.copy(automaticAttempts = 3).detectionProblem(ResumePolicy.SMART))
+        assertNull(failed.copy(interruption = "pause").detectionProblem(ResumePolicy.SMART))
+        assertNull(failed.copy(repair = failed.repair.restored()).detectionProblem(ResumePolicy.SMART))
+    }
 
     @Test fun successOutranksAnObsoletePauseThroughoutTheSettlementFence() {
         val request = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 1, 100, 5))

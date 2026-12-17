@@ -38,9 +38,8 @@ class RealSession {
             android.util.Log.i("REAL_SESSION", "$label elapsed=${SystemClock.elapsedRealtime()} setting=${read()}")
         }
         val variant = InstrumentationRegistry.getArguments().getString("variant") ?: "journey"
-        val detection = if (variant == "standard") DetectionMode.STANDARD else DetectionMode.ANDROID_MANAGED
         val follow = when (variant) {
-            "standard", "scheduled" -> SmartFollowUp.STANDARD
+            "scheduled" -> SmartFollowUp.STANDARD
             "managed" -> SmartFollowUp.ANDROID_MANAGED
             else -> SmartFollowUp.ON_DEMAND
         }
@@ -74,7 +73,6 @@ class RealSession {
         shell("cmd connectivity airplane-mode disable")
         check(p.edit().putBoolean("rootAllowed",true).putString("switchingCapability","supported")
             .putBoolean("sessionControls",true).putString("interruptionPolicy",ResumePolicy.SMART.wire)
-            .putString("interruptionDetection", detection.wire)
             .putString("smartResumeFollowUp", follow.wire).putInt("interruptionDelay",5).commit())
         LabTransport.write = { on ->
             stamp("dispatch target=$on")
@@ -98,10 +96,10 @@ class RealSession {
             call("saveSchedule",mapOf("name" to "Research","enableTime" to time(start),"disableTime" to time(end),"daysOfWeek" to days))
             waitFor("scheduled ON confirmed",90) { read()==1 && window().has("id") && p.getBoolean("owned",false) }
             check(!SmartResumeObserver.running(ctx))
-            if (detection == DetectionMode.STANDARD) {
-                waitFor("standard service", 12) { "Observer service entry" in trace() }
-            } else waitFor("ordinary content observation registered", 10) { window().optBoolean("contentArmed") }
+            waitFor("ordinary content observation registered", 10) { window().optBoolean("contentArmed") }
             check(p.getLong("alarm.restore.at",0)==deadline)
+            check(!window().has("repairDue") && window().getInt("repairUsed") == 0)
+            check(!p.contains("monitorAlarmId"))
             val session = window().getString("id")
             if (variant == "journey") {
                 val tokens = mutableSetOf<String>()

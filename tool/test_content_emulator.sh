@@ -70,8 +70,39 @@ content_tests() {
     run_tests "content-$api.txt" -e managedFixture true \
         -e class "$observer#realContentChangeRearmsAndCanPauseWithoutOwningTheOffDeadline"
     prepare_content_fixture
+    run_tests "content-missing-$api.txt" -e managedFixture true -e class "$observer#seedConfirmedLossForColdRepair"
+    # Confirmed loss at the end of the first test armed a real one-shot repair.
+    # No app calls between process exit and delivery. ADB reads only persisted data.
+    local evidence="$RUNNER_TEMP/content-recovery-$api.txt"
+    "$adb" shell am kill com.airplane.scheduler
+    "$adb" shell dumpsys alarm | grep -F 'com.airplane.scheduler.DETECTION_REPAIR' > "$evidence" || true
+    "$adb" shell cmd connectivity airplane-mode disable
+    for _ in {1..75}; do
+        if read_content_trace | grep -Fq 'Detection recovery result'; then break; fi
+        sleep 2
+    done
+    read_content_trace >> "$evidence"
+    read_native_preferences > "$RUNNER_TEMP/repair-state.xml"
+    python3 - "$RUNNER_TEMP/repair-state.xml" <<'RECOVERY' | tee -a "$evidence"
+import json, sys, xml.etree.ElementTree as ET
+p = {x.get("name"): x.get("value", x.text) for x in ET.parse(sys.argv[1]).getroot()}
+w = json.loads(p["observationWindow"])
+assert int(p["alarm.restore.at"]) == w["end"] and w["repairUsed"] == 1
+assert w["automaticAttempts"] == 0
+if "repairDue" in w:
+    print("Recovery still pending at observation limit")
+else:
+    trace = p["boundedDiagnosticTrace"]
+    assert trace.count("Detection recovery delivered") == 1
+    assert trace.count("Interruption detected") == 1  # only the missed OFF
+    req = w["resumeRequest"]
+    assert req["earliest"] - req["detected"] == 900000
+    assert req["pause"] == w["pause"]
+    print("Recovered OFF, no automatic command, wait starts at detection, protected end", w["end"])
+RECOVERY
+    prepare_content_fixture
     run_tests "content-rejection-$api.txt" -e managedFixture true \
-        -e class "$observer#registrationAndRearmRejectionLatchStandardWithoutResettingItsBudget"
+        -e class "$observer#registrationAndRearmRejectionAreBounded"
 
     prepare_content_fixture
     run_tests "content-compatibility-$api.txt" -e managedFixture true \

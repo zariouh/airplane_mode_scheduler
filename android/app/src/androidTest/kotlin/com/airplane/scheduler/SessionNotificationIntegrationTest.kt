@@ -21,7 +21,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Explicitly opt in on a fresh emulator. Seed a confirmed session near cutoff, then use
+/** Explicitly opt in on a fresh emulator. Seed a confirmed session with content observation, then use
  * real Android broadcasts, service, alarms, notification manager and immutable action. */
 @RunWith(AndroidJUnit4::class)
 class SessionNotificationIntegrationTest {
@@ -59,14 +59,9 @@ class SessionNotificationIntegrationTest {
             shell("cmd connectivity airplane-mode enable")
             waitFor("Android ON") { Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1 }
             monitor.confirmed("fixture", plan, now.toInstant())
-            val cutoff = SystemClock.elapsedRealtime() + 40_000L
-            val window = JSONObject(prefs.getString("observationWindow", null)!!).put("cutoff", cutoff)
-                .put("at", System.currentTimeMillis() - CONTINUOUS_MS + 40_000L).put("next", cutoff + PERIOD_MS)
-            check(prefs.edit().putString("observationWindow", window.toString()).putBoolean("owned", true)
+            check(prefs.edit().putBoolean("owned", true)
                 .putBoolean("observed", true).putBoolean("rootAllowed", true).putBoolean("sessionControls", true)
                 .putString("interruptionPolicy", "smart").commit())
-            // Foreground launch supplies a supported service-start opportunity. Return
-            // to the launcher before the external OFF, then use only native actions.
             shell("am start -W -n com.airplane.scheduler/.MainActivity")
             val runtime = SchedulerRuntime.get(context)
             fun call(method: String): Map<String, Any?> {
@@ -75,16 +70,12 @@ class SessionNotificationIntegrationTest {
                 return future.get(8, TimeUnit.SECONDS)
             }
             call("snapshot")
-            val am = requireNotNull(context.getSystemService(android.app.ActivityManager::class.java))
-            @Suppress("DEPRECATION")
-            fun monitoringService() = am.getRunningServices(64).any {
-                it.service.className == SessionObservationService::class.java.name && it.foreground
+            waitFor("content observation") {
+                JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("contentArmed")
             }
-            waitFor("promoted service and native receiver") { monitoringService() &&
-                prefs.getString("boundedDiagnosticTrace", "")!!.contains("Observer registered=true") }
             shell("input keyevent KEYCODE_HOME")
             instrument.waitForIdleSync()
-            assertTrue(monitoringService())
+            assertNull(notice(31))
             shell("cmd connectivity airplane-mode disable")
             waitFor("native Resume and Stay paused actions") { notice(SessionMonitor.SESSION_NOTICE)?.actions?.size == 2 }
             val paused = requireNotNull(notice(SessionMonitor.SESSION_NOTICE))
@@ -106,14 +97,8 @@ class SessionNotificationIntegrationTest {
                     "Auto-resume is off for this session."
             }
             shell("cmd statusbar collapse")
-            waitFor("cutoff and service cleanup") {
-                JSONObject(prefs.getString("observationWindow", null)!!).getBoolean("periodic") &&
-                    notice(SessionMonitor.SERVICE_NOTICE) == null && !monitoringService()
-            }
-            // The phase is committed before the final sample and AlarmManager handoff.
-            // Queue behind the receiver on the real worker, then inspect the finished handoff.
-            val handoff = call("diagnosticReport")["report"] as String
-            assertEquals(handoff, cutoff + PERIOD_MS, prefs.getLong("monitorAlarmAt", 0))
+            assertFalse(prefs.contains("monitorAlarmAt"))
+            assertNull(notice(31))
             assertNotNull(notice(SessionMonitor.SESSION_NOTICE))
             // Exercise the receiver-side lock guard independently of SystemUI's action flag.
             val pin = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
@@ -153,7 +138,7 @@ class SessionNotificationIntegrationTest {
                 prefs.getString("boundedDiagnosticTrace", "")!!.lines().count { "Resume rejected" in it } > beforeRepeat
             }
             assertEquals(until, alarms.nextAlarmClock.triggerTime)
-            assertNull(notice(SessionMonitor.SERVICE_NOTICE))
+            assertNull(notice(31))
             val report = call("diagnosticReport")["report"] as String
             assertTrue(report.contains("root switching jobs=0"))
             File(dir, "session-evidence.txt").writeText("API ${Build.VERSION.SDK_INT} disposable emulator, seeded confirmed session.\n$report\n")

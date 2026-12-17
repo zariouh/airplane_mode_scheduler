@@ -34,7 +34,7 @@ class NotificationThemeIntegrationTest {
         val now = Instant.now()
         val end = now.plusSeconds(600)
         val plan = SchedulePlan(setOf("cold-theme"), emptyList(), null, end)
-        val window = ObservationWindow.start("cold-theme", now, SystemClock.elapsedRealtime(), 1, plan)
+        val window = ObservationWindow.start("cold-theme", now, 1, plan)
         try {
             ScheduleNotifications(context, saved) {}.render(SessionState(owned = true, observed = true), window,
                 plan, end, now, true, true, ResumePolicy.MANUAL, fresh = true)
@@ -75,7 +75,7 @@ class NotificationThemeIntegrationTest {
         val clock = DateFormat.getTimeFormat(context).format(Date.from(end))
         val plan = SchedulePlan(setOf("private-overnight"), emptyList(), null, end)
         val done = SchedulePlan(emptySet(), emptyList(), null, null)
-        val pausedWindow = ObservationWindow.start("theme-fixture", now, SystemClock.elapsedRealtime(), 1, plan)
+        val pausedWindow = ObservationWindow.start("theme-fixture", now, 1, plan)
             .copy(interruption = "theme-pause", resumeRequest = ResumeRequest.create(ResumePolicy.SMART, "theme-pause", 1,
                 SystemClock.elapsedRealtime() - 6 * RESUME_MINUTE, 5))
         val active = SessionState(owned = true, observed = true)
