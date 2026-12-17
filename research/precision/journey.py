@@ -43,3 +43,34 @@ swap(native/'SchedulerRuntime.kt','if (monitor.validResumeAlarm(path[0], path[1]
                                     android.util.Log.i("REAL_SESSION","validate elapsed="+SystemClock.elapsedRealtime())''')
 if os.environ['MODE']=='exact':
     swap(native/'SessionMonitor.kt','alarms.setAndAllowWhileIdle(', 'alarms.setExactAndAllowWhileIdle(')
+if os.environ.get("PROFILE")=="protected":
+    swap(p,'start.plusMinutes(24)','start.plusMinutes(11)')
+    swap(p,'ResumePolicy.SMART.wire','ResumePolicy.TIMED.wire')
+    swap(p,'shell("cmd deviceidle whitelist +${ctx.packageName}")','shell("cmd deviceidle whitelist -${ctx.packageName}")')
+    section(p,'                val tokens =','            } else if (variant != "uninterrupted")', '''                shell("cmd connectivity airplane-mode disable")
+                waitFor("pause detected",30) { window().has("resumeRequest") }
+                val request=window().getJSONObject("resumeRequest")
+                val due=request.getLong("earliest")
+                check(due-request.getLong("detected")==300000L)
+                stamp("due=$due offWall=$deadline")
+                shell("dumpsys battery unplug")
+                shell("input keyevent KEYCODE_SLEEP")
+                stamp(shell("cmd deviceidle force-idle"))
+                SystemClock.sleep((due-SystemClock.elapsedRealtime()-1000L).coerceAtLeast(0))
+                check(read()==0 && window().getInt("automaticAttempts")==0)
+                SystemClock.sleep(10000)
+                stamp("after minimum setting="+read()+" idle="+shell("cmd deviceidle get deep"))
+                check(p.getLong("alarm.restore.at",0)==deadline)
+                // Ensure the restoration control actually has an ON setting if the
+                // minimum arrived with too little time left for automatic resume.
+                if(read()==0) {
+                    stamp("late window, manual resume")
+                    call("resumeAutomation")
+                    waitFor("manual ON",20) { read()==1 }
+                }
+''')
+    swap(lab/'run.sh','failed=0','''adb shell device_config put alarm_manager allow_while_idle_quota 1
+adb shell device_config get alarm_manager allow_while_idle_quota
+failed=0''')
+    swap(native/'AlarmReceiver.kt','        SchedulerRuntime.get(context)', '''        android.util.Log.i("REAL_SESSION","alarm "+intent.data?.pathSegments?.take(2)+" wall="+System.currentTimeMillis())
+        SchedulerRuntime.get(context)''')

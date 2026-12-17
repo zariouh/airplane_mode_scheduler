@@ -1,4 +1,4 @@
-name: Real waits with original protected OFF
+name: Restricted quota with actual protected restoration
 on:
   push:
     branches: [experimental/auto-resume-alarm-precision]
@@ -91,6 +91,7 @@ jobs:
       - name: Exercise delivered scheduler with research fixtures
         env:
           ANDROID_API: ${{ matrix.api }}
+          PROFILE: protected
           MODE: ${{ matrix.mode }}
         run: |
           python3 research/precision/journey.py
