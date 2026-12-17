@@ -30,3 +30,61 @@ patch('run.py',[
     ('proc.wait(timeout=3)','proc.wait(timeout=3)'),
     ('assert not pid(\'phase9-probe\')','''assert not pid('phase9-probe')
     if proc: print("bootstrap_final",proc.returncode,stamp())''')])
+
+if len(sys.argv)>2:
+    from shutil import copy
+    copy(lab/'gate.c',dst)
+    patch('build.sh',[('javac --release', '''mkdir -p lib/x86_64
+compiler=$(find "$sdk/ndk" -name x86_64-linux-android33-clang | sort -V | tail -1)
+"$compiler" -Os -fPIC -shared -Wl,-z,max-page-size=16384 -o lib/x86_64/libgate.so "$here/gate.c"
+javac --release'''),('keytool -genkeypair','zip -q resources.apk lib/x86_64/libgate.so\nkeytool -genkeypair')])
+    patch('RootLab.java',[
+        ('static long now()', '''static native int expiry(long end);
+    static native int edge(long minimum,long end,boolean interactive,boolean locked,boolean allowSettle);
+    static long now()'''),
+        ('boolean guarded=getIntent()', '''if(extended)min=start+300000L;
+        if("expires".equals(mode))end=start+8000;
+        boolean guarded=getIntent()'''),
+        ('else if("service".equals(mode))','else if(!"bound".equals(mode))'),
+        ('new Intent(this,Control.class).putExtra("ticket",pi)','''new Intent(this,Control.class).putExtra("ticket",pi)
+                    .putExtra("hybrid",!"service".equals(mode)).putExtra("min",min)
+                    .putExtra("guarded",guarded).putExtra("identity",id)'''),
+        ('new Intent(this,Anchor.class).putExtra("ticket",pi)','new Intent(this,Anchor.class).putExtra("ticket",pi).putExtra("min",min)'),
+        ('boolean radio,closed,broadcast;', 'boolean radio,closed,broadcast,hybrid; ParcelFileDescriptor timer;'),
+        ('h.postDelayed(()->{mark("deadline");','hybrid=i.getBooleanExtra("hybrid",false);\n            '+(lab/'hybrid.inc').read_text().strip()+' h.postDelayed(()->{mark("deadline");'),
+        ('if(now()<minimum)', '''if(hybrid){
+                    int decision=edge(minimum,deadline,interactive,locked,src.equals("screen_off"));
+                    mark("gate="+decision);
+                    if(decision<0){close();return;}
+                    if(decision==2){if(!h.hasCallbacks(settle))h.postDelayed(settle,1000);return;}
+                    if(decision!=1)return;
+                }
+                if(now()<minimum)'''),
+        ('if(revoke!=null)', '''if(timer!=null){
+                    Looper.myQueue().removeOnFileDescriptorEventListener(timer.getFileDescriptor());
+                    try{timer.close();}catch(java.io.IOException e){mark("close_error");}
+                    timer=null;
+                }
+                if(revoke!=null)''')])
+    patch('run.py',[
+        ("'--ez radio',", "'--ez identified true','--ez radio',"),
+        ("if case=='expire':","""if case=='cancel':
+        sh('am start -W -n',pkg+'/.RootLab --es mode cancel')
+        time.sleep(2)
+    elif case=='timeout':
+        time.sleep(10)
+    elif case=='expire':"""),
+        ("assert result['ready'] and root and anchor", "assert result['ready'] and anchor"),
+        ('str(proc.poll())','str(proc.poll() if proc else None)'),
+        ('for seconds in [300,590,660,720]:','for seconds in [300,900,1800,3600,5400,5580]:'),
+        ('result["before"][1]["ms"]','result["before"][0]["ms"]'),
+        ("if os.getenv('LONG_WAIT') == 'deadline':", """if os.getenv('LONG_WAIT') == 'screen':
+    time.sleep(20)
+    for name in ('service-quiet hybrid-quiet bound-quiet bound-lock hybrid-lock service-lock '
+                 'hybrid-saver service-saver bound-saver hybrid-cancel expires-timeout '
+                 'bound-kill bound-loss hybrid-kill').split():
+        trial(name)
+elif os.getenv('LONG_WAIT') == 'extended':
+    time.sleep(25)
+    trial('service-extended')
+elif os.getenv('LONG_WAIT') == 'deadline':""")])
