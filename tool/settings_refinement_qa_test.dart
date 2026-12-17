@@ -124,8 +124,6 @@ void main() {
                         'notificationsAllowed': !problem,
                         'problemNotifications': true,
                         'smartResumeFollowUp': 'android_managed',
-                        'detectionFallback': true,
-                        'interruptionDetection': 'android_managed',
                         ...values,
                       }, version),
                     ),
@@ -160,7 +158,7 @@ void main() {
                   .position;
               list.jumpTo(list.maxScrollExtent);
               await tester.pumpAndSettle();
-              final header = find.text('Advanced options');
+              final header = find.text('How automatic resume works');
               await capture('$scenario-0');
               await tester.tap(header);
               await tester.pump();
@@ -171,7 +169,10 @@ void main() {
               if (scenario == 'rapid') {
                 await tester.tap(header);
                 await tester.pumpAndSettle();
-                if (find.text('Detecting changes').evaluate().isNotEmpty) {
+                if (find
+                    .text('3 automatic attempts per session')
+                    .evaluate()
+                    .isNotEmpty) {
                   await tester.tap(header);
                   await tester.pump();
                 }
@@ -197,16 +198,11 @@ void main() {
               String? dialog,
             }) async {
               await mount(
-                values: {
-                  'detectionFallback': false,
-                  'smartResumeFollowUp': 'on_demand',
-                  ...values,
-                },
+                values: {'smartResumeFollowUp': 'on_demand', ...values},
               );
               await open('Automatic resume');
               if (advanced) {
-                await open('Advanced options');
-                await show(narrow ? 'Checking again' : 'Detecting changes');
+                await show('Checking again');
               }
               if (scenario == 'rules') {
                 await open('How automatic resume works');
@@ -243,7 +239,7 @@ void main() {
             await automation('rules', {}, advanced: false);
             await automation('picker', {}, dialog: 'Checking again');
             await automation('advanced', {});
-            await automation('saved', {'interruptionDetection': 'standard'});
+            await automation('scheduled', {'smartResumeFollowUp': 'standard'});
             await automation('fallback', {
               'observerFallback': true,
               'observerBatteryAccess': true,
@@ -270,12 +266,12 @@ void main() {
                 advanced: false,
                 dialog: 'Wait at least',
               );
-              await automation('detection', {}, dialog: 'Detecting changes');
               await automation('follow', {}, dialog: 'Checking again');
-              await automation('restricted', {
-                'interruptionDetection': 'standard',
-              }, dialog: 'Checking again');
-              await automation('session', {'detectionFallback': true});
+              await automation('expired', {
+                'observerFallback': true,
+                'observerReason': 'expired',
+                'observerBatteryAccess': true,
+              });
               await automation('job', {
                 'autoResumePolicy': 'smart',
                 'smartResumeFollowUpEffective': 'standard',
@@ -314,8 +310,7 @@ void main() {
           );
           expect(title.didExceedMaxLines, isFalse, reason: '$name page title');
           await capture('resume');
-          await open('Advanced options');
-          await show('Detecting changes');
+          await show('Checking again');
           await capture('advanced');
           if (narrow) {
             await show('Checking again');

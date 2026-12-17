@@ -33,31 +33,12 @@ enum InterruptionPolicy {
       values.where((policy) => policy.name == raw).firstOrNull;
 }
 
-enum InterruptionDetection {
-  standard(
-    'standard',
-    'Standard',
-    'Watches for changes for up to 90 minutes, then checks about every 2 hours.',
-  ),
-  androidManaged(
-    'android_managed',
-    'Android-managed',
-    'Android reports changes to Go Airplane. Detection may take longer.',
-  );
-
-  const InterruptionDetection(this.wire, this.label, this.description);
-  final String wire;
-  final String label;
-  final String description;
-
-  static InterruptionDetection read(Object? raw) =>
-      values.where((mode) => mode.wire == raw).firstOrNull ?? standard;
-}
+enum ObserverReason { expired, lost, denied }
 
 enum SmartResumeFollowUp {
   standard(
     'standard',
-    'Standard',
+    'Scheduled checks',
     'Checks again after 15 minutes, then 30 minutes later. Android may delay these checks.',
   ),
   androidManaged(
@@ -139,10 +120,12 @@ class SchedulerSnapshot {
           (data['sessionNotificationsAllowed'] ??
               data['notificationsAllowed']) ==
           true,
-      interruptionDetection = InterruptionDetection.read(
-        data['interruptionDetection'],
-      ),
-      detectionFallback = data['detectionFallback'] == true,
+      detectionUnavailable = data['detectionUnavailable'] == true,
+      detectionChangeNotice = data['detectionChangeNotice'] == true,
+      stayPaused = data['stayPaused'] == true,
+      observerReason = ObserverReason.values
+          .where((r) => r.name == data['observerReason'])
+          .firstOrNull,
       interruptionPolicy =
           InterruptionPolicy.read(data['interruptionPolicy']) ??
           InterruptionPolicy.manual,
@@ -154,7 +137,6 @@ class SchedulerSnapshot {
         data['smartResumeFollowUpEffective'],
       ),
       smartResumeFollowUpFallback = data['smartResumeFollowUpFallback'] == true,
-      _observerAvailable = data['observerAvailable'] as bool?,
       observerBatteryAccess = data['observerBatteryAccess'] == true,
       observerFallback = data['observerFallback'] == true,
       observerStarting = data['observerStarting'] == true,
@@ -199,19 +181,15 @@ class SchedulerSnapshot {
   final String switchingCapability;
   final bool sessionControls;
   final bool sessionNotificationsAllowed;
-  final InterruptionDetection interruptionDetection;
-  final bool detectionFallback;
-  bool get androidManagedDetection =>
-      interruptionDetection == InterruptionDetection.androidManaged &&
-      !detectionFallback;
+  final bool detectionUnavailable;
+  final bool detectionChangeNotice;
+  final bool stayPaused;
+  final ObserverReason? observerReason;
   final InterruptionPolicy interruptionPolicy;
   final int interruptionDelay;
   final SmartResumeFollowUp smartResumeFollowUp;
   final SmartResumeFollowUp? smartResumeFollowUpEffective;
   final bool smartResumeFollowUpFallback;
-  final bool? _observerAvailable;
-  bool get observerAvailable =>
-      androidManagedDetection && (_observerAvailable ?? true);
   final bool observerBatteryAccess;
   final bool observerFallback;
   final bool observerStarting;

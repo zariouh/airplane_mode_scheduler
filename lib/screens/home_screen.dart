@@ -34,6 +34,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _busy = false;
   bool _setupOpen = false;
 
+  bool _noticeRequested = false;
+
+  Future<void> _showDetectionChange() async {
+    final result = await ref
+        .read(schedulerServiceProvider)
+        .call('detectionNotice');
+    if (!mounted || result['show'] != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 8),
+        content: Text(
+          'Background detection has changed\nAndroid now reports airplane mode changes to Go Airplane. Detection may take longer.',
+        ),
+      ),
+    );
+  }
+
   void _refresh() {
     unawaited(ref.read(scheduleProvider.notifier).refresh());
   }
@@ -57,6 +74,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final snapshot = ref.watch(scheduleProvider);
+    if (!_noticeRequested &&
+        snapshot.valueOrNull?.detectionChangeNotice == true) {
+      _noticeRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_showDetectionChange());
+      });
+    }
     return Scaffold(
       appBar: _tab == 2
           ? null
@@ -145,6 +169,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return PageList(
       children: [
         _status(snapshot),
+        if (snapshot.detectionUnavailable) ...[
+          const SizedBox(height: Space.row),
+          const Panel(
+            child: AlignedRow(
+              icon: Icons.info_outline,
+              title: 'Background detection unavailable',
+              subtitle:
+                  'Go Airplane can’t detect changes in the background. Check your session here.',
+            ),
+          ),
+        ],
         if (snapshot.restorationFailed) ...[
           const SizedBox(height: Space.row),
           _recovery(snapshot),
@@ -328,7 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               (snapshot.overrideReason == 'manual_on' ||
                   snapshot.overrideReason == 'manual_off') =>
         'You paused scheduling',
-      _ when until != null => 'Scheduling paused',
+      _ when until != null => 'Session paused',
       _ when snapshot.statuses.containsValue('failed') =>
         'A schedule needs attention',
       _ when observed == null => null,
@@ -482,19 +517,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final time = TimeOfDay.fromDateTime(until).format(context);
     final automatic = snapshot.autoResumePolicy;
     final earliest = snapshot.autoResumeAt;
-    final condition = automatic == InterruptionPolicy.smart
-        ? ' when your phone is locked and resting'
-        : '';
+    final smart = automatic == InterruptionPolicy.smart;
     final autoStatus = earliest != null && earliest.isAfter(now)
-        ? 'Auto-resume after ${formatTransition(context, earliest, relative: true)}$condition.'
-        : snapshot.autoResumeWait == 'android_opportunity'
-        ? 'Waiting for an Android-managed opportunity$condition.'
-        : snapshot.autoResumeWait == 'observation' ||
-              snapshot.autoResumeWait == null &&
-                  snapshot.androidManagedDetection &&
-                  earliest == null
-        ? 'Waiting for another observation$condition.'
-        : 'Waiting for a background check$condition.';
+        ? '${smart ? 'Smart Resume available after' : 'Auto-resume no earlier than'} ${formatTransition(context, earliest, relative: true)}.'
+        : !smart
+        ? 'Waiting to resume. Android may delay the check.'
+        : snapshot.autoResumeWait == 'android_opportunity' &&
+              snapshot.smartResumeFollowUpEffective !=
+                  SmartResumeFollowUp.onDemand
+        ? 'Smart Resume is waiting. Android may delay the check.'
+        : 'Waiting for your phone to lock with the screen off.';
     return [
       Wrap(
         spacing: Space.sm,
@@ -517,7 +549,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (resumesWindow && automatic == null) ...[
         const SizedBox(height: Space.xs),
         Text(
-          snapshot.autoResumeLimitReached
+          snapshot.stayPaused
+              ? 'Auto-resume is off for this session.'
+              : snapshot.autoResumeLimitReached
               ? 'Auto-resume limit reached. You can still resume manually.'
               : 'Resuming now turns airplane mode back on.',
           style: AppTypography.body.copyWith(color: muted),
