@@ -15,17 +15,14 @@ enum AirplaneControlAccess {
 }
 
 enum InterruptionPolicy {
-  manual(
-    'Manually',
-    'Turn airplane mode back on yourself, or leave the session paused until it ends.',
-  ),
+  manual('Manually', 'Airplane mode stays off until you resume it.'),
   timed(
     'After a delay',
-    'Automatically turn airplane mode back on after the wait, even while you’re using your phone.',
+    'Turns back on after the wait, even if you’re using your phone.',
   ),
   smart(
     'When locked',
-    'Automatically turn airplane mode back on after the wait, only when your phone is locked and the screen is off.',
+    'Turns back on after the wait, once your phone is locked and the screen is off.',
   );
 
   const InterruptionPolicy(this.label, this.description);
@@ -40,12 +37,12 @@ enum InterruptionDetection {
   standard(
     'standard',
     'Standard',
-    'Watches for changes for up to 90 minutes, then checks about every two hours.',
+    'Watches for changes for up to 90 minutes, then checks about every 2 hours.',
   ),
   androidManaged(
     'android_managed',
-    'Android-managed · Experimental',
-    'Lets Android report changes without continuous monitoring. Detection may be delayed.',
+    'Android-managed',
+    'Android reports changes to Go Airplane. Detection may take longer.',
   );
 
   const InterruptionDetection(this.wire, this.label, this.description);
@@ -61,17 +58,17 @@ enum SmartResumeFollowUp {
   standard(
     'standard',
     'Standard',
-    'Checks again after 15 minutes, then 30 minutes after that check. Android may deliver either check later.',
+    'Checks again after 15 minutes, then 30 minutes later. Android may delay these checks.',
   ),
   androidManaged(
     'android_managed',
-    'Android-managed · Experimental',
-    'Checks when Android considers your phone idle. This can take longer.',
+    'Android-managed',
+    'Checks when Android considers your phone idle or when Go Airplane detects it locking.',
   ),
   onDemand(
     'on_demand',
-    'On-demand observer · Experimental',
-    'Can notice when you lock your phone for up to 90 minutes after a pause, even with the app closed.',
+    'On-demand observer',
+    'Can watch for your phone to lock for up to 90 minutes after each pause, even with the app closed.',
   );
 
   const SmartResumeFollowUp(this.wire, this.label, this.description);
