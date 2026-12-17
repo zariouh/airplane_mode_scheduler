@@ -1,0 +1,40 @@
+name: Isolated resume alarm comparison
+on:
+  push:
+    branches: [experimental/auto-resume-alarm-precision]
+    paths: [.github/workflows/alarm-precision.yml, "research/precision/*.java", "research/precision/*.sh"]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+        mode: [exact, inexact]
+        profile: [normal, restricted, repeat, saver]
+        include:
+          - {api: 35, mode: plain, profile: normal}
+          - {api: 36, mode: plain, profile: normal}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run delivery probe
+        env:
+          MODE: ${{ matrix.mode }}
+          PROFILE: ${{ matrix.profile }}
+          ANDROID_API: ${{ matrix.api }}
+        run: bash research/precision/lab.sh
+      - name: Stage raw evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: api${{ matrix.api }}-${{ matrix.mode }}-${{ matrix.profile }}
+          path: ${{ runner.temp }}/evidence
