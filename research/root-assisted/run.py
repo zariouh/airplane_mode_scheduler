@@ -116,6 +116,10 @@ def trial(name):
         # Wall-time test, no host keepalive, polling, app alarms or wake locks.
         print("start long interval",result)
         time.sleep(91*60)
+    if case == 'frozen' and anchor:
+        result['freeze'] = sh('am freeze --sticky',anchor)
+        time.sleep(2)
+        result['frozen'] = sh("dumpsys activity processes | grep -E 'Frozen processes|frozen=true|org.goairplane.rootlab' | head -30")
     if case in ['quiet','frozen']:
         time.sleep(17)
     if case == 'saver':
@@ -162,6 +166,8 @@ def trial(name):
     result['after'] = [sample(anchor),sample(root)]
     result['mainAfter'] = pid(pkg)
     events = trace()
+    if case=='frozen' and anchor and pid(pkg+':anchor') == anchor:
+        result['thaw'] = sh('am unfreeze',anchor)
     if case=='idle':
         result['idleState'] = sh('cmd deviceidle get deep')
     if extended:
@@ -196,7 +202,15 @@ wake()
 sh('am start -W -n',pkg+'/.RootLab --es mode none')
 time.sleep(6)
 sh('am force-stop',pkg)
-if os.getenv('LONG_WAIT') == 'cold':
+if os.getenv('LONG_WAIT') == 'compare':
+    import floor_probe
+    from cold import compare
+    time.sleep(45)
+    trial('bound-frozen')
+    trial('public-frozen')
+    compare(sys.modules[__name__])
+    floor_probe.run(sys.modules[__name__])
+elif os.getenv('LONG_WAIT') == 'cold':
     from cold import compare
     compare(sys.modules[__name__])
 elif os.getenv('LONG_WAIT') == 'yes':

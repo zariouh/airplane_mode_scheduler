@@ -7,7 +7,7 @@ on:
     inputs:
       experiment:
         type: choice
-        options: ['cold', 'no', 'yes']
+        options: ['compare', 'cold', 'no', 'yes']
         default: 'cold'
 
 permissions:
@@ -19,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36]
-        extended: ["${{ inputs.experiment || 'yes' }}"]
+        api: [35, 36]
+        extended: ["${{ inputs.experiment || 'compare' }}"]
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:

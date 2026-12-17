@@ -15,6 +15,7 @@ def compare(lab):
         sh('am force-stop', pkg)
         sh('cmd deviceidle whitelist', ('+' if exempt else '-')+pkg)
         sh('cmd connectivity airplane-mode enable')
+        time.sleep(2)
         sh('logcat -c')
         sh('am start -W -n', pkg+'/.RootLab --es mode cold --es arm',
            'service' if control else 'bound', '--ez real',str(real).lower())
@@ -28,7 +29,12 @@ def compare(lab):
             return pid(pkg)
         result = dict(case=case, exempt=exempt, preOff=kill_main(), off=lab.stamp())
         sh('cmd connectivity airplane-mode disable')
-        assert lab.until('independent_alarm',30)
+        if not lab.until('independent_alarm',60):
+            result['pending']=True
+            (lab.out/(case+'.txt')).write_text(lab.trace())
+            with (lab.out/'cold.jsonl').open('a') as f:
+                print(json.dumps(result),file=f)
+            continue
         proc = None
         if not control and lab.until('await_bootstrap',15):
             result['launch']=lab.stamp()
