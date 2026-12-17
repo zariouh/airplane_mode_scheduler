@@ -55,11 +55,11 @@ start "$MODE"
 sleep 2
 adb shell run-as "$pkg" kill -15 "$(adb shell pidof "$pkg")"
 adb shell input keyevent KEYCODE_SLEEP
-adb shell cmd deviceidle force-idle
+adb shell cmd deviceidle force-idle || echo "idle refused rc=$?"
 snapshot
 sleep 39
 snapshot
-adb shell cmd deviceidle force-idle
+adb shell cmd deviceidle force-idle || echo "idle refused rc=$?"
 sleep 51
 snapshot
 adb shell logcat -d -s DualOff:I
