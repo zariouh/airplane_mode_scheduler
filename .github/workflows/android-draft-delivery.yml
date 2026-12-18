@@ -4,7 +4,7 @@ run-name: Build and verify the permanently signed ARM64 draft APK
 on:
   workflow_dispatch:
   push:
-    branches: [experimental/adaptive-observation]
+    branches: [experimental/external-resumption]
     paths:
       - .github/workflows/android-draft-delivery.yml
       - .github/actions/experimental-android-tools/action.yml
@@ -20,21 +20,21 @@ concurrency:
 
 env:
   SOURCE_COMMIT: ${{ github.sha }}
-  ON_DEMAND_QA: regression
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.16.0'
-  ARM64_VERSION_CODE: '2038'
-  # Public certificate fingerprint verified from the delivered 1.15.0 APK.
+  VERSION_NAME: '1.16.1'
+  ARM64_VERSION_CODE: '2039'
+  # Public certificate fingerprint verified from the delivered 1.16.0 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/adaptive-observation'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/external-resumption'
     strategy:
       fail-fast: false
       matrix:
         api: [35, 36]
+        suite: [observer, content]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -46,6 +46,7 @@ jobs:
       - uses: ./.github/actions/experimental-android-tools
       - name: Exercise Resume and content observation
         env:
+          ON_DEMAND_QA: ${{ matrix.suite }}
           DETECTION_EMULATOR_API: ${{ matrix.api }}
         run: |
           flutter precache --android
@@ -58,7 +59,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: on-demand-android-api${{ matrix.api }}
+          name: on-demand-android-api${{ matrix.api }}-${{ matrix.suite }}
           path: |
             ${{ runner.temp }}/on-demand-*.txt
             ${{ runner.temp }}/hybrid-evidence-*.txt
@@ -68,7 +69,7 @@ jobs:
 
   build-and-deliver:
     needs: android-integration
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/adaptive-observation'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/external-resumption'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -103,7 +104,7 @@ jobs:
           timeout --kill-after=10s 540s python3 tool/test_migration.py
           timeout --kill-after=10s 540s python3 tool/test_android_delivery.py
 
-      - name: Download both passing Android integration reports
+      - name: Download passing observer and content reports for both Android versions
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: on-demand-android-api*

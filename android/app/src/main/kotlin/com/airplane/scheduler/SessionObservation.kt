@@ -107,3 +107,21 @@ internal fun ObservationWindow.evaluationBlock(request: ResumeRequest?, policy: 
     state.pendingOn || state.command != null || state.retryCount != 0 -> "command or recovery already pending"
     else -> null
 }
+
+// A confirmed scheduler window is essential. A scheduled OFF alone can also
+// exist for independently enabled airplane mode. Manual OFF releases ownership
+// after settlement but keeps that same window and its protected deadline.
+internal fun ObservationWindow.watchesForResume(state: SessionState) =
+    eligible && interruption != null && !resumed && state.interrupted() &&
+        state.manualUntil?.toEpochMilli() == end && !state.keepOn && !state.pendingOn &&
+        state.command == null && state.retryCount == 0 && state.retryAt == null &&
+        (state.owned || state.overrideReason == OverrideReason.MANUAL_OFF &&
+            state.scheduledOffAt?.toEpochMilli() == end)
+
+internal fun ObservationWindow.canResumePause(state: SessionState, plan: SchedulePlan, now: Instant,
+    currentBoot: Int, protectedEnd: Instant?): Boolean =
+    watchesForResume(state) && currentBoot >= 0 && currentBoot == boot && continues(plan, now) &&
+        state.manualUntil == plan.nextOff && protectedEnd != null && protectedEnd == plan.nextOff && now < protectedEnd
+
+internal fun SessionState.resumeConfirmedOn(): SessionState? =
+    if (observed == true && interrupted()) copy(owned = true, manualUntil = null, overrideReason = null) else null

@@ -160,6 +160,35 @@ assert prefs.find(".//string[@name=\"resumeAlarmToken\"]") is None
 print("One legacy attempt retained and unwritten second reservation released; original OFF is independently registered.")
 '
         fi
+        if [[ "$enabled" == admitted || "$enabled" == expiry ]]; then
+            # Require a cold scheduler on the return edge. Leave the observer
+            # alone, and never force-stop or open the app to obtain the sample.
+            "$adb" shell input keyevent KEYCODE_WAKEUP
+            main_pid=$("$adb" shell pidof "$package" | tr -d '\r' || true)
+            if [[ -n "$main_pid" ]]; then "$adb" shell run-as "$package" kill -9 "$main_pid"; fi
+            for _ in {1..20}; do
+                if ! "$adb" shell pidof "$package" >/dev/null; then break; fi
+                sleep 0.15
+            done
+            if "$adb" shell pidof "$package"; then return 1; fi
+            "$adb" shell cmd connectivity airplane-mode enable
+            for _ in {1..60}; do
+                read_content_trace > "$trace"
+                if grep -Fq 'External resume confirmed' "$trace" && ! observer_running; then break; fi
+                sleep 0.5
+            done
+            if observer_running; then return 1; fi
+            read_native_preferences | python3 -c '
+import json, sys, xml.etree.ElementTree as ET
+p = {e.attrib["name"]: e.get("value", e.text) for e in ET.parse(sys.stdin).getroot()}
+w = json.loads(p["observationWindow"])
+assert p["boundedDiagnosticTrace"].count("External resume confirmed") == 1
+assert p["owned"] == "true" and p["manualUntil"] == "0"
+assert not p.get("resumeAlarmToken") and "pause" not in w and "resumeRequest" not in w
+assert w["automaticAttempts"] == 0 and w["contentArmed"] and p["alarm.restore.at"] == str(w["end"])
+print("Cold external ON confirmed; observer stopped, no charge, original OFF retained")
+' | tee -a "$output"
+        fi
         printf '\n--- %s ---\n' "$enabled" >> "$output"
         read_content_trace >> "$output"
         if [[ "$enabled" != denied ]]; then

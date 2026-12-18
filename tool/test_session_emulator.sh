@@ -155,12 +155,12 @@ fi
 source tool/test_content_emulator.sh
 source tool/test_smart_follow_up_emulator.sh
 source tool/test_on_demand_emulator.sh
-if [[ "${ON_DEMAND_QA:-}" == 1 ]]; then
+if [[ "${ON_DEMAND_QA:-}" == 1 || "${ON_DEMAND_QA:-}" == observer ]]; then
     on_demand_observer_tests
     exit 0
 fi
-if [[ "${ON_DEMAND_QA:-}" == regression ]]; then
-    on_demand_observer_tests
+if [[ "${ON_DEMAND_QA:-}" == regression || "${ON_DEMAND_QA:-}" == content ]]; then
+    if [[ "$ON_DEMAND_QA" == regression ]]; then on_demand_observer_tests; fi
     content_tests without-reboot
     smart_follow_up_tests first-checks
     exit 0

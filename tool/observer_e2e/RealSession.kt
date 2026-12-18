@@ -74,7 +74,9 @@ class RealSession {
         check(p.edit().putBoolean("rootAllowed",true).putString("switchingCapability","supported")
             .putBoolean("sessionControls",true).putString("interruptionPolicy",ResumePolicy.SMART.wire)
             .putString("smartResumeFollowUp", follow.wire).putInt("interruptionDelay",5).commit())
+        val writes = java.util.concurrent.atomic.AtomicInteger()
         LabTransport.write = { on ->
+            writes.incrementAndGet()
             stamp("dispatch target=$on")
             val result = shell(if (on) "su 0 /system/bin/cmd connectivity airplane-mode enable"
                 else "su 0 /system/bin/cmd connectivity airplane-mode disable")
@@ -86,6 +88,9 @@ class RealSession {
             runtime.call(method,args) { f.complete(it) }
             return f.get(15, TimeUnit.SECONDS).also { check("error" !in it) { it.toString() } }
         }
+        // Align the disposable test clock before registration to avoid up to
+        // a minute of startup waiting for each independent schedule.
+        shell("su 0 cmd alarm set-time ${System.currentTimeMillis() / 60000 * 60000 + 45000}")
         val start = ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
         val end = start.plusMinutes(12)
         val deadline = end.toInstant().toEpochMilli()
@@ -103,6 +108,26 @@ class RealSession {
             val session = window().getString("id")
             if (variant == "journey") {
                 val tokens = mutableSetOf<String>()
+                // The first pause returns through the system setting before
+                // the lock check. The next returns at an eligible lock.
+                repeat(2) { cycle ->
+                    shell("cmd connectivity airplane-mode disable")
+                    waitFor("external pause $cycle", 35) { window().has("resumeRequest") && SmartResumeObserver.running(ctx) }
+                    val request = window().getJSONObject("resumeRequest")
+                    check(tokens.add(request.getString("pause")))
+                    if (cycle == 1) {
+                        SystemClock.sleep((request.getLong("earliest") - SystemClock.elapsedRealtime()).coerceAtLeast(0) + 250)
+                    }
+                    shell("cmd connectivity airplane-mode enable")
+                    if (cycle == 1) shell("input keyevent KEYCODE_SLEEP")
+                    waitFor("external resume $cycle without command", 35) {
+                        !window().has("pause") && !window().has("resumeRequest") && !SmartResumeObserver.running(ctx)
+                    }
+                    check(writes.get() == 1 && window().getInt("automaticAttempts") == 0)
+                    check(p.getLong("alarm.restore.at",0)==deadline && window().optBoolean("contentArmed"))
+                    shell("input keyevent KEYCODE_WAKEUP")
+                    shell("wm dismiss-keyguard")
+                }
                 for (attempt in 1..3) {
                     shell("cmd connectivity airplane-mode disable")
                     waitFor("interruption $attempt detected",40) { window().optJSONObject("resumeRequest") != null && read()==0 }
@@ -176,6 +201,11 @@ class RealSession {
                 val report = call("diagnosticReport")["report"].toString()
                 check("observer lock accepted" in report && "Listener removed" in report && "Ticket sent" in report)
                 check("session automatic attempt limit reached" in report)
+                shell("cmd connectivity airplane-mode enable")
+                waitFor("external ON with exhausted budget", 35) { !window().has("pause") && window().optBoolean("contentArmed") }
+                check(writes.get() == 4 && window().getInt("automaticAttempts")==3)
+                shell("cmd connectivity airplane-mode disable")
+                waitFor("manual only again", 35) { window().has("pause") && !window().has("resumeRequest") }
                 call("resumeAutomation")
                 waitFor("manual ON and detection restored",15) { read()==1 && window().optBoolean("contentArmed") }
                 check(window().getInt("automaticAttempts")==3 && p.getLong("alarm.restore.at",0)==deadline)
