@@ -131,7 +131,7 @@ class ContentObservationIntegrationTest {
 
         val beforeOff = SystemClock.elapsedRealtime()
         shell("cmd connectivity airplane-mode disable")
-        await("managed interruption and pause token") { prefs.getLong("manualUntil", 0) == end && ticket() == null }
+        await("managed interruption and pause token") { prefs.getLong("manualUntil", 0) == end && ticket()?.let { it != current } == true }
         val paused = call("diagnosticReport")["report"].toString()
         assertTrue(paused.contains("classification=ANDROID_OFF resumeCreated=true"))
         assertTrue(paused.contains("root switching jobs=0"))
@@ -156,8 +156,24 @@ class ContentObservationIntegrationTest {
         call("stayPaused", mapOf("session" to "content-fixture", "pause" to pause))
         assertFalse(window().has("resumeRequest"))
         shell("cmd connectivity airplane-mode enable")
+        await("external ON after Stay paused") {
+            ticket() != null && !window().has("pause") && prefs.getLong("manualUntil", 0) == 0L
+        }
+        assertTrue(window().getBoolean("stayPaused"))
+        assertTrue(trace().contains("External resume confirmed"))
+        assertContentOnly(end)
+        shell("cmd connectivity airplane-mode disable")
+        await("new suppressed interruption") { window().has("pause") }
+        val next = window().getString("pause")
+        assertNotEquals(pause, next)
         notice.actions.first().actionIntent.send()
-        await("notification Resume rearmed") { ticket() != null && !window().has("pause") }
+        val report = call("diagnosticReport")["report"].toString()
+        assertEquals(next, window().getString("pause"))
+        assertFalse(window().has("resumeRequest"))
+        assertTrue(report.contains("root switching jobs=0"))
+        shell("cmd connectivity airplane-mode enable")
+        await("second external resume") { ticket() != null && !window().has("pause") }
+        assertEquals(0, window().getInt("automaticAttempts"))
         assertContentOnly(end)
 
     }
@@ -323,7 +339,7 @@ class ContentObservationIntegrationTest {
         jobs.cancel(SessionContentJob.ID)
         shell("cmd connectivity airplane-mode disable")
         val elapsed = SystemClock.elapsedRealtime()
-        val json = window()
+        val json = window().put("contentArmed", false) // Fixture deliberately cancelled it above.
         json.remove("sessionStart") // 1.15.0 stored the confirmation and original grant only.
         val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
         // Simulate a 1.13.5 upgrade after a successful first interruption. A new

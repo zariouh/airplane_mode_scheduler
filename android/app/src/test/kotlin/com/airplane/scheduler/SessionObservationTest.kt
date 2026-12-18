@@ -90,4 +90,63 @@ class SessionObservationTest {
         assertFalse(w.continues(plan.copy(active = setOf("replacement")), at(30), edit = true))
         assertFalse(w.continues(plan, end))
     }
+
+    private val paused = owned.copy(manualUntil = end, overrideReason = OverrideReason.ANDROID_OFF)
+    private val interrupted = w.copy(interruption = "pause")
+
+    @Test fun onlyEstablishedPausesWithMatchingProtectionCanResumeExternally() {
+        fun valid(state: SessionState = paused, window: ObservationWindow = interrupted) =
+            window.canResumePause(state, plan, at(10), boot, end)
+        assertTrue(valid())
+        assertTrue(valid(paused.copy(owned = false, overrideReason = OverrideReason.MANUAL_OFF, scheduledOffAt = end)))
+        assertFalse(valid(paused.copy(owned = false)))
+        assertFalse(valid(paused.copy(owned = false, overrideReason = OverrideReason.MANUAL_OFF)))
+        for (s in listOf(owned, paused.copy(keepOn = true), paused.copy(manualUntil = at(30)),
+            paused.copy(overrideReason = OverrideReason.RECOVERY), paused.copy(pendingOn = true),
+            paused.copy(retryAt = at(15)), paused.copy(retryCount = 1))) assertFalse(valid(s))
+        for (phase in CommandPhase.values()) {
+            assertFalse(valid(paused.copy(command = ModeCommand("pending", true, start, phase))))
+        }
+        for (window in listOf(w, interrupted.copy(eligible = false), interrupted.copy(resumed = true),
+            interrupted.copy(boot = boot - 1), interrupted.copy(end = at(12).toEpochMilli()))) {
+            assertFalse(valid(window = window))
+        }
+        for (deadline in listOf(null, at(30))) {
+            assertFalse(interrupted.canResumePause(paused, plan, at(10), boot, deadline))
+        }
+        assertFalse(interrupted.canResumePause(paused, plan, end, boot, end))
+        assertTrue(interrupted.canResumePause(paused, plan, end.minusMillis(1), boot, end))
+    }
+
+    @Test fun confirmedSettingNeedsNoWriteAndLeavesOffAndAttemptsIntact() {
+        val port = SchedulerEngineTest.FakePort(true)
+        val engine = SchedulerEngine(port)
+        assertNull(paused.copy(observed = false).resumeConfirmedOn())
+        assertNull(paused.copy(observed = null).resumeConfirmedOn())
+        for (minute in listOf(1, 5, 6, 480, 539)) {
+            val window = interrupted.copy(stayPaused = true, automaticAttempts = 3, dismissed = true)
+            val reading = engine.reconcile(paused, plan, at(minute), false, observationOnly = true)
+            assertTrue(window.canResumePause(reading, plan, at(minute), boot, end))
+            val resumed = requireNotNull(reading.resumeConfirmedOn())
+            assertEquals(owned, resumed)
+            assertNull(resumed.resumeConfirmedOn())
+            assertFalse(window.watchesForResume(resumed))
+            assertEquals(0, window.remainingAttempts)
+        }
+        assertTrue(port.actions.isEmpty())
+        engine.reconcile(owned, SchedulePlan(emptySet(), emptyList(), null, null), end, true)
+        assertEquals(listOf("toggle:false"), port.actions)
+    }
+
+    @Test fun externalOnDuringManualOffSettlementWaitsForCommandFence() {
+        val port = SchedulerEngineTest.FakePort(true)
+        val engine = SchedulerEngine(port)
+        val during = engine.manual(owned, plan, start, false).first
+        port.actual = true
+        assertFalse(interrupted.watchesForResume(during))
+        val settled = engine.reconcile(during, plan, at(1), true, confirmedWindow = true)
+        assertTrue(interrupted.canResumePause(settled, plan, at(1), boot, end))
+        assertEquals(owned, settled.resumeConfirmedOn())
+        assertEquals(listOf("toggle:false"), port.actions)
+    }
 }

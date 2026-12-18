@@ -54,7 +54,7 @@ class PeriodicSessionIntegrationTest {
         assertEquals(end, paused.manualUntil)
         assertTrue(paused.owned)
         assertFalse(monitor.enabled())
-        assertFalse(monitor.window!!.contentArmed)
+        assertTrue(monitor.window!!.contentArmed)
         assertFalse(prefs.contains("monitorAlarmId"))
         assertFalse(manager.activeNotifications.any { it.id == SessionMonitor.SESSION_NOTICE })
     }
