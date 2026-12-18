@@ -10,15 +10,19 @@ export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 mkdir -p "$out" "$ANDROID_AVD_HOME"
 manager=$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' | sort | tail -1)
 image="system-images;android-$api;google_apis;x86_64"
-"$manager" --install 'platforms;android-36' 'build-tools;36.0.0' emulator "$image"
-echo no | "$(dirname "$manager")/avdmanager" create avd -f -n "$name" -k "$image" --device pixel_6
-sudo chmod a+rw /dev/kvm
-python3 tool/observer_e2e/prepare.py
-flutter precache --android
-flutter pub get --enforce-lockfile
-flutter build apk --debug --target-platform android-x64 --no-pub
-(cd android && ./gradlew --console=plain :app:assembleDebugAndroidTest -Ptarget-platform=android-x64)
-(cd android && ./gradlew --stop)
+# Build and provision first. Bound the entire emulator experiment, including boot.
+if [[ ${1:-} != --run-fixture ]]; then
+    "$manager" --install 'platforms;android-36' 'build-tools;36.0.0' emulator "$image"
+    echo no | "$(dirname "$manager")/avdmanager" create avd -f -n "$name" -k "$image" --device pixel_6
+    sudo chmod a+rw /dev/kvm
+    python3 tool/observer_e2e/prepare.py
+    flutter precache --android
+    flutter pub get --enforce-lockfile
+    flutter build apk --debug --target-platform android-x64 --no-pub
+    (cd android && ./gradlew --console=plain :app:assembleDebugAndroidTest -Ptarget-platform=android-x64)
+    (cd android && ./gradlew --stop)
+    exec timeout --kill-after=10s 540s bash "$0" --run-fixture
+fi
 "$sdk/emulator/emulator" -avd "$name" -port 5554 -no-window -no-audio -no-boot-anim \
   -no-snapshot -no-metrics -memory 2048 -cores 2 -gpu swiftshader_indirect > "$out/emulator.log" 2>&1 &
 emu=$!

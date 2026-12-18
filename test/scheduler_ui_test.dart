@@ -284,7 +284,7 @@ void main() {
       expect(
         find.textContaining(
           reason == 'expired'
-              ? '90-minute observation period'
+              ? 'Observation has ended'
               : 'Using Android-managed checks for this pause.',
         ),
         findsOneWidget,

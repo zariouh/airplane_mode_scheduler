@@ -9,7 +9,6 @@ import org.json.JSONObject
 
 internal const val RESUME_MINUTE = 60_000L
 internal const val MINIMUM_REMAINING = 5 * RESUME_MINUTE
-internal const val ON_DEMAND_OBSERVER_LIMIT = 90 * RESUME_MINUTE
 internal const val MAX_LIVE_OPPORTUNITIES = 3
 internal const val KEYGUARD_SETTLE_MS = 1_000L
 internal const val LIVE_CHECK_VALID_MS = 3_000L
@@ -62,6 +61,24 @@ internal data class ResumeRequest(
     val observerState: String? = null,
     val lastObserverEvent: Long = -1,
 ) {
+    // Project the effective session's wall cutoff onto this boot exactly once per pause.
+    // Keep an existing grant (including a 1.15.0 grant) immutable on reconciliation.
+    fun withObservationWindow(window: ObservationWindow, wallNow: Long): ResumeRequest {
+        if (followUp != SmartFollowUp.ON_DEMAND || observerUntil != null || observerState != null) return this
+        val start = window.sessionStart
+        if (start < 0 || wallNow < start || window.end <= wallNow || detectedElapsed < 0)
+            return copy(observerState = "invalid session window")
+        val duration = window.end - start
+        // Round the reserve up to a millisecond, never extending a fractional cutoff.
+        val reserve = ((duration - 1) / 5 + 1).coerceIn(MINIMUM_REMAINING, 60 * RESUME_MINUTE)
+        val remaining = window.end - reserve - wallNow
+        if (remaining <= 0 || remaining > Long.MAX_VALUE - detectedElapsed)
+            return copy(observerState = "lease expired")
+        val until = detectedElapsed + remaining
+        return if (earliest < until) copy(observerUntil = until)
+        else copy(observerState = "minimum wait reaches cutoff")
+    }
+
     val managed get() = followUp != SmartFollowUp.STANDARD && fallback == null
     private val waiting get() = managed && evaluations > 0
     val alarmAt get() = next.takeUnless { waiting }

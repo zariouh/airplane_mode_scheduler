@@ -106,6 +106,16 @@ print("The service expired and the original minimum alarm remained registered.")
                 done
                 grep -F 'Smart Resume observer pid=' "$trace" | grep -F 'listener registered'
                 "$adb" shell pidof "$package:smart_resume"
+                read_native_preferences | python3 -c '
+import json, sys, xml.etree.ElementTree as ET
+w = json.loads(ET.parse(sys.stdin).findtext(".//string[@name=\"observationWindow\"]"))
+r = w["resumeRequest"]
+reserve = max(300000, min(3600000, (w["end"] - w["sessionStart"] + 4) // 5))
+expected = w["end"] - reserve - w["detected"]
+actual = r["observerUntil"] - r["detected"]
+assert abs(expected - actual) < 5000 and actual > 90 * 60000, (expected, actual)
+print("Verified adaptive elapsed grant (ms)", actual)
+' | tee -a "$output"
                 "$adb" shell input keyevent KEYCODE_SLEEP
                 sleep 2
                 read_content_trace > "$trace"

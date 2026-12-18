@@ -4,7 +4,7 @@ run-name: Build and verify the permanently signed ARM64 draft APK
 on:
   workflow_dispatch:
   push:
-    branches: [pre-release/retire-standard-detection]
+    branches: [experimental/adaptive-observation]
     paths:
       - .github/workflows/android-draft-delivery.yml
       - .github/actions/experimental-android-tools/action.yml
@@ -23,14 +23,14 @@ env:
   ON_DEMAND_QA: regression
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.15.0'
-  ARM64_VERSION_CODE: '2037'
-  # Public certificate fingerprint verified from the delivered 1.14.1 APK.
+  VERSION_NAME: '1.16.0'
+  ARM64_VERSION_CODE: '2038'
+  # Public certificate fingerprint verified from the delivered 1.15.0 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/retire-standard-detection'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/adaptive-observation'
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +68,7 @@ jobs:
 
   build-and-deliver:
     needs: android-integration
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/retire-standard-detection'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/adaptive-observation'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -98,10 +98,10 @@ jobs:
           flutter --version
           flutter precache --android
           flutter pub get --enforce-lockfile
-          flutter analyze --no-pub
-          flutter test --no-pub --reporter expanded
-          python3 tool/test_migration.py
-          python3 tool/test_android_delivery.py
+          timeout --kill-after=10s 540s flutter analyze --no-pub
+          timeout --kill-after=10s 540s flutter test --no-pub --reporter expanded
+          timeout --kill-after=10s 540s python3 tool/test_migration.py
+          timeout --kill-after=10s 540s python3 tool/test_android_delivery.py
 
       - name: Download both passing Android integration reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -123,7 +123,7 @@ jobs:
           python3 tool/android_delivery.py prepare "$key" android/key.properties
           unset TEST_SIGNING_KEYSTORE_BASE64 TEST_SIGNING_PASSWORD
           flutter build apk --release --split-per-abi --target-platform android-arm64 --no-pub
-          (cd android && ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
+          (cd android && timeout --kill-after=10s 540s ./gradlew --console=plain --continue :app:testReleaseUnitTest :app:lintRelease :app:assembleDebugAndroidTest)
 
       - name: Verify the signed APK
         env:

@@ -324,6 +324,7 @@ class ContentObservationIntegrationTest {
         shell("cmd connectivity airplane-mode disable")
         val elapsed = SystemClock.elapsedRealtime()
         val json = window()
+        json.remove("sessionStart") // 1.15.0 stored the confirmation and original grant only.
         val expires = InstrumentationRegistry.getArguments().getString("observerExpiry") == "true"
         // Simulate a 1.13.5 upgrade after a successful first interruption. A new
         // process must retain one charge and still be able to use the next slot.
@@ -343,6 +344,8 @@ class ContentObservationIntegrationTest {
         val paused = SessionState(owned = true, observed = false, manualUntil = end,
             overrideReason = OverrideReason.ANDROID_OFF)
         isolated.update(paused, plan, Instant.now(), "accelerated observer fixture", false)
+        assertEquals(request.observerUntil, isolated.window?.resumeRequest?.observerUntil)
+        assertEquals(plan.activeSince?.toEpochMilli(), isolated.window?.sessionStart)
         assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
         fun fixtureAlarm(action: String, delay: Long) {
             val intent = Intent(action).setClassName(context, "com.airplane.scheduler.OnDemandFixtureReceiver")

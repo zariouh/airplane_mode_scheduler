@@ -5,6 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ObserverReliabilityTest {
+    private val legacyAllowance = 90 * RESUME_MINUTE // persisted 1.15.0 grant
     private val now = Instant.parse("2026-12-13T23:00:00Z")
     private val end = now.plusSeconds(9 * 3600)
     private val plan = SchedulePlan(setOf("sleep"), emptyList(), null, end)
@@ -52,7 +53,7 @@ class ObserverReliabilityTest {
 
     @Test fun firstAlarmStillCoversLockBeforeMinimumAndLaterLockAfterInteractiveCheck() {
         val initial = ResumeRequest.create(ResumePolicy.SMART, "a", 4, 0, 5, SmartFollowUp.ON_DEMAND)!!
-            .copy(observerUntil = ON_DEMAND_OBSERVER_LIMIT)
+            .copy(observerUntil = legacyAllowance)
         val edges = LockEdges()
         for (time in 1L..9L) {
             assertEquals(LockEdges.Decision.EARLY, edges.receive(true, false, time, initial.earliest))
@@ -128,7 +129,7 @@ class ObserverReliabilityTest {
 
     @Test fun retiringObserverDropsItsGrantWithoutRenewingOrCancellingThePause() {
         val before = ResumeRequest.create(ResumePolicy.SMART, "pause", 4, 0, 5, SmartFollowUp.ON_DEMAND)!!
-            .copy(observerUntil = ON_DEMAND_OBSERVER_LIMIT, observerState = "active")
+            .copy(observerUntil = legacyAllowance, observerState = "active")
         for (active in listOf(before, before.evaluated(before.earliest).copy(deferredRegistered = true))) {
             val managed = active.withoutObserver()
             assertEquals(managed, managed.withoutObserver())
@@ -149,14 +150,14 @@ class ObserverReliabilityTest {
         val detected = 30 * RESUME_MINUTE
         for (minutes in ResumePolicy.delays) {
             val req = ResumeRequest.create(ResumePolicy.SMART, "pause", 4, detected, minutes, SmartFollowUp.ON_DEMAND)!!
-                .copy(observerUntil = detected + ON_DEMAND_OBSERVER_LIMIT)
+                .copy(observerUntil = detected + legacyAllowance)
             val waiting = req.evaluated(req.earliest)
             for (delta in listOf(5, 15, 30, 60, 90, 120).map { it * RESUME_MINUTE } +
-                listOf(ON_DEMAND_OBSERVER_LIMIT - 1, ON_DEMAND_OBSERVER_LIMIT + 1)) {
+                listOf(legacyAllowance - 1, legacyAllowance + 1)) {
                 val at = detected + delta
                 val due = at >= req.earliest
                 assertEquals(due, req.due(at, false))
-                assertEquals(due && delta < ON_DEMAND_OBSERVER_LIMIT, req.acceptsObserverEvent(at, at))
+                assertEquals(due && delta < legacyAllowance, req.acceptsObserverEvent(at, at))
                 assertEquals(due, waiting.canUseOpportunity(at))
                 assertNotNull(waiting.deferredGeneration)
                 assertEquals(req.earliest, req.alarmAt)
