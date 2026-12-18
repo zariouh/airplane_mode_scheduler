@@ -1,0 +1,20 @@
+name: Publish verified 1.16.1 development build
+on:
+  push:
+    branches: [delivery/v1.16.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          file=Go-Airplane-1.16.1-arm64.apk
+          gh api -H 'Accept: application/octet-stream' repos/zariouh/airplane_mode_scheduler/releases/assets/900966064 > "$file"
+          echo "b32e59261d4f3969fee0990622836643cbbc9a011de1d945d35125f316f24bd1  $file" > "$file.sha256"
+          sha256sum -c "$file.sha256"
+          gh release create v1.16.1 -R zariouh/airplane_mode_scheduler --target 6b494760402a78eb8c1cb8497cbddf3795d4f30f --prerelease --title 'Go Airplane 1.16.1 — External resumption' --notes 'Signed ARM64 development build for rooted Android devices. Resume an interrupted session through Quick Settings while keeping the original scheduled end time.' "$file" "$file.sha256"
