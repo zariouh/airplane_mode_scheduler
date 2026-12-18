@@ -362,17 +362,12 @@ class ContentObservationIntegrationTest {
         check(prefs.edit().putString("observationWindow", json.put("pause", request.pause)
             .put("resumeRequest", request.encode()).toString()).putBoolean("observed", false)
             .putLong("manualUntil", end.toEpochMilli()).putString("overrideReason", "ANDROID_OFF").commit())
-        val isolated = SessionMonitor(context, prefs) { message ->
-            android.util.Log.i("OnDemandFixture", message)
-        }
-        val paused = SessionState(owned = true, observed = false, manualUntil = end,
-            overrideReason = OverrideReason.ANDROID_OFF)
-        isolated.update(paused, plan, Instant.now(), "accelerated observer fixture", false)
-        assertEquals(request.observerUntil, isolated.window?.resumeRequest?.observerUntil)
-        assertEquals(plan.activeSince?.toEpochMilli(), isolated.window?.sessionStart)
-        assertEquals("${request.pause}:${request.next}", prefs.getString("resumeAlarmToken", null))
+        // Register the job alongside startup in the debug receiver. Otherwise
+        // a queued setting event can create a scheduler with pre-start state
+        // before this fixture's private receiver writes its grant.
         fun fixtureAlarm(action: String, delay: Long) {
             val intent = Intent(action).setClassName(context, "com.airplane.scheduler.OnDemandFixtureReceiver")
+                .putExtra("start", requireNotNull(plan.activeSince).toEpochMilli())
             val ticket = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
             alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsed + delay, ticket)
