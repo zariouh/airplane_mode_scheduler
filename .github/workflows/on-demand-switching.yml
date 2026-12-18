@@ -1,7 +1,7 @@
 name: On-demand Smart Resume setting and original OFF verification
 on:
   push:
-    branches: [experimental/adaptive-observation]
+    branches: [experimental/external-resumption]
     paths: [.github/workflows/on-demand-switching.yml]
   workflow_dispatch:
 
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   baseline:
-    if: github.ref == 'refs/heads/experimental/adaptive-observation'
+    if: github.ref == 'refs/heads/experimental/external-resumption'
     strategy:
       fail-fast: false
       matrix:
