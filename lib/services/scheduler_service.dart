@@ -49,7 +49,7 @@ enum SmartResumeFollowUp {
   onDemand(
     'on_demand',
     'On-demand observer',
-    'Can watch for your phone to lock for up to 90 minutes after each pause, even with the app closed.',
+    'Watches for your phone to lock after a pause, even when the app is closed.',
   );
 
   const SmartResumeFollowUp(this.wire, this.label, this.description);

@@ -18,9 +18,9 @@ The scheduler separately verifies compatibility, including when the picker is st
 
 ## Timing and energy boundaries
 
-On each eligible interruption the original wait alarm remains armed until consumed or cancelled. A separate observer may win after the minimum even before this alarm. Standard detection's 90 minutes begin at the original confirmed scheduled ON. The separate observer's 90 minutes begin at detection of each eligible interruption and can be cut short to leave at least five minutes at session end. The timer runs in process and can be delayed by suspension. Elapsed-time checks still reject an expired event. A service may leave a cached process behind.
+On each eligible interruption the original wait alarm remains armed until consumed or cancelled. A separate observer may win after the minimum even before this alarm. From 1.16 the separate observer uses the [session cutoff](adaptive-observation.md). The timer runs in process and can be delayed by suspension. Elapsed-time checks still reject an expired event. A service may leave a cached process behind.
 
-The clock-controlled suite covers 5, 15, 30, 60, just before 90, exactly 90, just after 90 and 120 minutes, across all minimum choices. At 90 minutes the separate grant has expired. The original wait and idle path remain independent. After an unsuitable initial check a live process can still take an Android-managed opportunity. Android does not equate lock with idle. Inexact checks, Doze, app standby and manufacturer restrictions can delay delivery. No new long-duration experiment was needed.
+The clock-controlled suite covers 5, 15, 30, 60, just before 90, exactly 90, just after 90 and 120 minutes, across all minimum choices. The 90-minute boundary remains covered for existing 1.15 grants. The original wait and idle path remain independent. After an unsuitable initial check a live process can still take an Android-managed opportunity. Android does not equate lock with idle. Inexact checks, Doze, app standby and manufacturer restrictions can delay delivery. No new long-duration experiment was needed.
 
 Read-only probes from [earlier work](https://github.com/zariouh/airplane_mode_scheduler/blob/cade6f7/research/optimal/REPORT.md) reached eligibility on 6/6 first locks after loss of the main PID with a split observer and 0/6 with a same-process observer. These are historical controls. They are excluded from current success counts.
 
@@ -29,7 +29,7 @@ A dormant process can reside in memory without holding a wake lock. Registration
 ## Daily acceptance check
 
 1. Choose **When locked**, your usual minimum, **Android-managed** detection and **On-demand observer**. Check Android battery access if your phone restricts background starts. Swipe-only lock is sufficient.
-2. During an ordinary scheduled session, turn airplane mode off. Continue using the phone. After the minimum measured from detection, press power once and leave it locked without reopening the app. If you lock earlier, expect Android's later check. Beyond 90 minutes expect best-effort fallback rather than immediate lock delivery.
+2. During an ordinary scheduled session, turn airplane mode off. Continue using the phone. After the minimum measured from detection, press power once and leave it locked without reopening the app. If you lock earlier, expect Android's later check. After the session cutoff expect best-effort Android-managed follow-up.
 3. If you interrupt again, expect a new wait. After three automatic attempts, use **Resume now**. **Stay paused** suppresses automatic resume for that session. Check the airplane-mode setting at the original end.
 4. If something fails, note the time of the interruption and lock, whether the app was reopened and whether Battery Saver was active. Copy **Settings → Help & about → Copy diagnostic report** soon afterward. The local trace can distinguish admission, registration, event delivery, eligibility, command and setting result. A missing broadcast is not proof that Android killed a process.
 

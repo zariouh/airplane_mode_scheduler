@@ -185,7 +185,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     }
     if (snapshot.observerFallback) {
       return snapshot.observerReason == ObserverReason.expired
-          ? 'The 90-minute observation period has ended. Android-managed checks are still available.'
+          ? 'Observation has ended. Android-managed checks are still available.'
           : 'Using Android-managed checks for this pause.';
     }
     if (current != null && current != saved) {
