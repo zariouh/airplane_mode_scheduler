@@ -17,6 +17,50 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
+  testWidgets(
+    'Enable commits Smart with the previous wait and updates Settings',
+    (tester) async {
+      final service = FakeService({...snapshotData, 'interruptionDelay': 5});
+      await openAutomaticResume(tester, service);
+      await tester.tap(find.text('When locked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enable auto-resume?'), findsOneWidget);
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      final row = tester.widget<AlignedRow>(
+        find.byWidgetPredicate(
+          (widget) => widget is AlignedRow && widget.title == 'When locked',
+        ),
+      );
+      expect(row.icon, Icons.radio_button_checked);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('When locked · Wait at least 5 minutes'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'unconfirmed preference write keeps the selection and explains failure',
+    (tester) async {
+      await openAutomaticResume(
+        tester,
+        FakeService()..rejectPreferences = true,
+      );
+      await tester.tap(find.text('When locked'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enable'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Couldn’t save your automatic resume settings'),
+        findsOneWidget,
+      );
+      expect(find.text('Wait at least'), findsNothing);
+    },
+  );
+
   for (final mode in ['manual', 'smart', 'timed']) {
     testWidgets('Settings headers and explanation for $mode', (tester) async {
       await openApp(
@@ -70,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Turning airplane mode back on can interrupt calls and downloads, even when your phone is locked.',
+        'Airplane mode can interrupt calls and downloads, even while your phone is locked.',
       ),
       findsOneWidget,
     );
@@ -1483,6 +1527,7 @@ class FakeService extends SchedulerService {
     : initial = initial ?? snapshotData;
 
   Map<Object?, Object?> initial;
+  bool rejectPreferences = false;
   final presetRequest = Completer<Map<Object?, Object?>>();
   final opened = <String>[];
   final requestArguments = <String, Map<String, Object?>?>{};
@@ -1515,6 +1560,7 @@ class FakeService extends SchedulerService {
     }
     if (method == 'setEnabled') return initial;
     if (method == 'interruptionPreferences') {
+      if (rejectPreferences) return initial;
       return initial = {
         ...initial,
         'interruptionPolicy': arguments?['policy'],

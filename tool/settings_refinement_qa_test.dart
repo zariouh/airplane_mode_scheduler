@@ -137,6 +137,14 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          if (Platform.environment['CONSENT_QA'] == '1') {
+            await mount(values: {'interruptionPolicy': 'manual'});
+            await open('Automatic resume');
+            await open('When locked');
+            await capture('consent');
+            return;
+          }
+
           if (Platform.environment['EXPANSION_QA'] == '1') {
             if (name != 'violet-light') return;
             for (final scenario in [

@@ -7,13 +7,12 @@ import '../widgets/product_layout.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_picker.dart';
 
-const _delays = [5, 10, 15, 30, 60];
 const _followUpHelp =
     'How Go Airplane checks whether your phone is locked if you’re still using it when the wait ends.';
 const _cancellation =
     'Changing this will cancel the current automatic resume. You can still resume manually.';
 const _consent =
-    'Turning airplane mode back on can interrupt calls and downloads, even when your phone is locked.';
+    'Airplane mode can interrupt calls and downloads, even while your phone is locked.';
 
 class AutomaticResumeScreen extends ConsumerStatefulWidget {
   const AutomaticResumeScreen({super.key});
@@ -49,8 +48,34 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         context: context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: Text(title),
-          content: Text(body),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          title: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontSize: 21,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Divider(height: 1),
+              const SizedBox(height: 16),
+              Text(
+                body,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(fontSize: 16, height: 1.45),
+              ),
+            ],
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -105,7 +130,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         if (consentNeeded) _consent,
       ].join('\n\n');
       if (!await _confirm(
-        consentNeeded ? 'Enable automatic resume?' : 'Change automatic resume?',
+        consentNeeded ? 'Enable auto-resume?' : 'Change automatic resume?',
         warning,
         consentNeeded ? 'Enable' : 'Save change',
       )) {
@@ -123,7 +148,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
         icon: Icons.timer_outlined,
         title: 'Wait at least',
         selected: snapshot.interruptionDelay,
-        options: _delays,
+        options: interruptionDelays,
         label: (value) => '$value minutes',
       ),
     );
