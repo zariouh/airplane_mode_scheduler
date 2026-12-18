@@ -25,7 +25,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     private val log: (String) -> Unit) {
     private val alarms = context.getSystemService(AlarmManager::class.java)!!
     private val notificationPreferences = NotificationPreferences(context, prefs)
-    private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     var window: ObservationWindow? = prefs.getString(KEY, null)?.let { raw ->
         runCatching { read(JSONObject(raw)) }.onFailure { log("Invalid optional observation metadata") }.getOrNull()
     }
@@ -601,7 +601,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     }
 
     private fun wantsContent(w: ObservationWindow, state: SessionState) =
-        w.eligible && w.interruption == null &&
+        w.watchesForResume(state) || w.eligible && w.interruption == null &&
             state.owned && !state.interrupted() && !state.pendingOn &&
             state.overrideReason != OverrideReason.RECOVERY && state.retryCount == 0 &&
             state.command?.waiting != true

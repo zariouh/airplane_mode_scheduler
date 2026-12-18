@@ -150,6 +150,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
                     plan, now, alarmsReady, scheduleEdited,
                 )
             }
+            if (observed == true && confirmedWindow && command.purpose == CommandPurpose.MANUAL &&
+                state.overrideReason == OverrideReason.MANUAL_OFF && state.retryCount == 0) {
+                // A confirmed manual OFF was reversed during its settlement window.
+                port.armRetry(null)
+                return state.copy(retryAt = null).also(port::save)
+            }
             port.trace("OFF settlement did not confirm setting=$observed; restoration retained")
         }
         if (previous.pendingOn || previous.owned &&

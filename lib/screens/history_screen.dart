@@ -182,6 +182,7 @@ class _HistoryEntryState extends State<_HistoryEntry> {
     final source = switch (entry['source']) {
       'alarm' => 'Scheduled change',
       'manual' => 'Manual change',
+      'external resume' => 'Session resumed',
       'restoration alarm' || 'restoration retry' => 'Automatic restoration',
       _ => 'Schedule check',
     };

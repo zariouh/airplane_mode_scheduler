@@ -760,6 +760,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "delayMs=${autoDeliveryElapsed - auto.detectedElapsed} interactive=${rest.interactive} " +
                 "keyguard=${rest.keyguard} doze=${rest.doze} remainingMs=${plan.nextOff?.toEpochMilli()?.minus(checkAt.toEpochMilli())}")
             when {
+                sample == true -> diagnostics.add("Auto-resume decision=already ON submitted=false")
                 reason == "deferred job interrupted" -> diagnostics.add("Auto-resume decision=$reason submitted=false")
                 live != null && reason == null && rest.interactive == true -> {
                     diagnostics.add("Smart Resume stale observer edge: interactive, no opportunity spent")
@@ -772,19 +773,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     diagnostics.add("Auto-resume decision=$reason submitted=false")
                     monitor.cancelResume(reason)
                 }
-                suitability != null && !(auto.managed && sample == true) -> {
+                suitability != null -> {
                     val settle = trigger == ResumeTrigger.OPPORTUNITY && live != null && rest.keyguardMayBeSettling &&
                         hasResumeTime(plan.nextOff, checkAt.plusMillis(KEYGUARD_SETTLE_MS)) &&
                         currentOpportunity(live, SystemClock.elapsedRealtime() + KEYGUARD_SETTLE_MS)
                     monitor.evaluated(auto, launched = false, reason = suitability, trigger = trigger,
                         settlingPending = settle || pendingResumeSettling != null, separateEvent = separateEvent)
                     if (settle && monitor.liveRequest(live.ticket, live.separate) != null) scheduleResumeSettling(live)
-                }
-                sample == true -> {
-                    monitor.evaluated(auto, launched = false, reason = "already ON", trigger = trigger, finished = true)
-                    checkedSetting = true
-                    resumeNow = true
-                    readOnly = false
                 }
                 !port(source, null).armRestoration(plan.nextOff) -> {
                     diagnostics.add("Auto-resume decision=protected OFF unavailable submitted=false")
@@ -964,6 +959,23 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return updated
     }
 
+    private fun resumablePause(state: SessionState, plan: SchedulePlan, now: Instant) =
+        state.interrupted() && !mode.busy() && monitor.window?.canResumePause(state, plan, now,
+            monitor.boot, alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at) == true
+
+    // All samples pass through the serialized scheduler. Treat the Android event
+    // as a reason to read, never as proof of the writer or the direction.
+    private fun reconcileExternalOn(state: SessionState, plan: SchedulePlan, now: Instant, source: String): SessionState {
+        val active = state.resumeConfirmedOn() ?: return state
+        if (!resumablePause(state, plan, now)) return state
+        automaticFence.incrementAndGet()
+        saveSession(active)
+        diagnostics.add("External resume confirmed source=$source pause=${monitor.window?.interruption} " +
+            "remaining=${monitor.window?.remainingAttempts} submitted=false protectedOff=${plan.nextOff}")
+        record("external resume", null, true, Operation(Outcome.SUCCESS, "Android confirmed airplane mode is on.", true))
+        return active
+    }
+
     private fun updateMonitor(
         state: SessionState,
         plan: SchedulePlan,
@@ -982,18 +994,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 opening = false
                 SessionMonitor.OPEN_SOURCE
             } else source
-            monitor.update(state, plan, now, entry, state.observed, fresh, content)
+            if (fresh) reconciled = reconcileExternalOn(state, plan, now, source)
+            monitor.update(reconciled, plan, now, entry, reconciled.observed, fresh, content)
             // Close the read/register gap once, on the same serialized worker.
-            if (monitor.registeredNow && monitor.window?.interruption == null) {
+            if (monitor.registeredNow) {
                 val value = mode.observe()
                 val at = Instant.now()
-                if (value != true && monitor.window?.continues(plan, at) == true) {
+                if (value != (monitor.window?.interruption == null) && monitor.window?.continues(plan, at) == true) {
                     monitor.sampled(at, value, "registration verification")
-                    if (value == false) {
+                    if (value != null) {
                         val latest = SchedulerEngine(port(source, null, value, hasSample = true)).reconcile(
-                            state, plan, at, alarmsReady = false, confirmedWindow = true, observationOnly = true)
-                        reconciled = latest
-                        monitor.update(latest, plan, at, "registration verification", value)
+                            reconciled, plan, at, alarmsReady = false, confirmedWindow = true, observationOnly = true)
+                        reconciled = reconcileExternalOn(latest, plan, at, "registration verification")
+                        monitor.update(reconciled, plan, at, "registration verification", value)
                     }
                 }
             }
@@ -1013,8 +1026,12 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun manual(enable: Boolean, takeOver: Boolean = false, recover: Boolean = false): Map<String, Any?> {
         val now = Instant.now()
         val plan = temporaryPlan(db.schedules(), now).plan()
+        val state = loadSession()
+        if (enable && !takeOver && !recover && resumablePause(state, plan, now)) {
+            return reconcile("manual", resume = true, adoptObservedOn = !state.owned)
+        }
         val (after, operation) = SchedulerEngine(port("manual", null))
-            .manual(loadSession(), plan, now, enable, takeOver, recover)
+            .manual(state, plan, now, enable, takeOver, recover)
         diagnostics.add("Manual action target=$enable handover=$takeOver recovery=$recover result=${operation.outcome}")
         if ((recover || takeOver) && (operation.outcome == Outcome.SUCCESS ||
                 after.command?.purpose == CommandPurpose.RESTORE && operation.pending)) {
