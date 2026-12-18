@@ -47,6 +47,8 @@ internal data class ObservationWindow(
     val repair: DetectionRepair = DetectionRepair(),
     val attemptedPause: String? = null,
     val automaticCommand: String? = null,
+    // Retain the beginning even after the first member of an overlap ends.
+    val sessionStart: Long = confirmedAt,
 ) {
     val remainingAttempts get() = MAX_AUTOMATIC_ATTEMPTS - automaticAttempts
     val attemptAvailable get() = remainingAttempts > 0 && (interruption == null || attemptedPause != interruption)
@@ -73,7 +75,8 @@ internal data class ObservationWindow(
 
     companion object {
         fun start(id: String, now: Instant, boot: Int, plan: SchedulePlan) =
-            ObservationWindow(id, now.toEpochMilli(), boot, requireNotNull(plan.nextOff).toEpochMilli(), plan.active)
+            ObservationWindow(id, now.toEpochMilli(), boot, requireNotNull(plan.nextOff).toEpochMilli(), plan.active,
+                sessionStart = plan.activeSince?.toEpochMilli() ?: now.toEpochMilli())
     }
 }
 

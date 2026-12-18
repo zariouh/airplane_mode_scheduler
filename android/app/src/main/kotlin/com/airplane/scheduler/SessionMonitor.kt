@@ -165,7 +165,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         val canObserve = w != null && lease != null && request != null && request.managed &&
             request.followUp == SmartFollowUp.ON_DEMAND && request.pause == w.interruption &&
             request.boot == boot && request.policy == policy() && followUp() == SmartFollowUp.ON_DEMAND &&
-            w.eligible && !w.stayPaused && w.attemptAvailable && now < lease.until &&
+            w.eligible && !w.stayPaused && w.attemptAvailable && lease.earliest < lease.until && now < lease.until &&
             w.end - System.currentTimeMillis() >= MINIMUM_REMAINING && prefs.getBoolean("rootAllowed", false) &&
             (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) &&
             (request.liveOpportunities < MAX_LIVE_OPPORTUNITIES || settling)
@@ -457,6 +457,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             return
         }
         val json = value?.let { w -> JSONObject().put("id", w.id).put("at", w.confirmedAt)
+            .put("sessionStart", w.sessionStart)
             .put("boot", w.boot).put("end", w.end).put("members", JSONArray(w.members.toList()))
             .put("pause", w.interruption).put("dismissed", w.dismissed).put("detected", w.detectedAt)
             .put("resumed", w.resumed)
@@ -483,7 +484,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 j.optInt("repairUsed").takeIf { it in 0..MAX_REPAIRS } ?: MAX_REPAIRS,
                 j.optString("repairEpisode").ifEmpty { null }, j.optString("repairReason").ifEmpty { null },
                 j.optLong("repairDue").takeIf { it > 0 }, j.optLong("retryAfter")),
-            j.optString("attemptedPause").ifEmpty { null }, j.optString("automaticCommand").ifEmpty { null })
+            j.optString("attemptedPause").ifEmpty { null }, j.optString("automaticCommand").ifEmpty { null },
+            j.optLong("sessionStart", j.getLong("at")))
     }
 
     fun confirmed(id: String, plan: SchedulePlan, now: Instant) {
@@ -513,7 +515,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
 
     fun projectQuickClock(id: String, shift: Long) {
         val current = window?.takeIf { id in it.members } ?: return
-        save(current.copy(confirmedAt = current.confirmedAt + shift, end = current.end + shift))
+        save(current.copy(confirmedAt = current.confirmedAt + shift, sessionStart = current.sessionStart + shift,
+            end = current.end + shift))
     }
 
     fun sampled(now: Instant, value: Boolean?, source: String) {
@@ -532,7 +535,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         }
         window?.let { save(it.onBoot(boot)) }
         window?.let { current ->
-            var next = current.copy(end = requireNotNull(plan.nextOff).toEpochMilli(), members = plan.active)
+            var next = current.copy(end = requireNotNull(plan.nextOff).toEpochMilli(), members = plan.active,
+                sessionStart = minOf(current.sessionStart, plan.activeSince?.toEpochMilli() ?: current.sessionStart))
             if (!state.owned && !state.interrupted() && !state.pendingOn) next = next.copy(eligible = false)
             if (next.resumeRequest != null && (!next.eligible || next.end != current.end ||
                     state.overrideReason == OverrideReason.RECOVERY || state.retryCount != 0 ||
@@ -557,11 +561,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
                 }
                 val request = if (blocked == null) {
                     val detected = SystemClock.elapsedRealtime()
-                    ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())?.let {
-                        if (it.followUp == SmartFollowUp.ON_DEMAND) it.copy(observerUntil = detected +
-                            minOf(ON_DEMAND_OBSERVER_LIMIT, next.end - now.toEpochMilli() - MINIMUM_REMAINING))
-                        else it
-                    }
+                    ResumeRequest.create(policy(), token, boot, detected, delay(), followUp())
+                        ?.withObservationWindow(next, System.currentTimeMillis())
                 } else null
                 next = next.copy(interruption = token, detectedAt = now.toEpochMilli(),
                     dismissed = false, resumed = false, resumeRequest = request)
@@ -755,7 +756,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "foregroundAvailable=${pid != null} pid=$pid listenerRegistered=$registered grant=$grant " +
             "batteryAccess=${context.observerBatteryAccess} lease=${ticket.takeIf { request?.observerUntil != null }} untilElapsed=${request?.observerUntil} " +
             "elapsed=$now lifetimeMs=$lifetime lastEvaluatedEvent=${request?.lastObserverEvent}\n" +
-            "Observation session=${w?.id} confirmedWall=${w?.confirmedAt} detectedWall=${w?.detectedAt} " +
+            "Observation session=${w?.id} startWall=${w?.sessionStart} confirmedWall=${w?.confirmedAt} detectedWall=${w?.detectedAt} " +
             "processSamples=$samples lastSampleAt=${prefs.getLong("sessionReadAt", 0)} " +
             "lastSetting=${prefs.getString("sessionReadValue", null)}\n" +
             "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +

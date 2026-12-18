@@ -40,6 +40,7 @@ internal data class SchedulePlan(
     val nextOn: Instant?,
     val nextOff: Instant?,
     val nextSessionEnd: Instant? = null,
+    val activeSince: Instant? = null,
 ) {
     val nextBoundary: Instant? get() = nextEdges.minOfOrNull { it.at }
 }
@@ -66,9 +67,9 @@ internal class SchedulePlanner(private val clock: Clock) {
         val transitions = windows.flatMap { listOf(it.first, it.second) }
             .filter { it.at > now }
             .sortedWith(compareBy({ it.at }, { it.rule.id }, { it.edge }))
-        val active = windows.filter { (start, end) -> start.at <= now && now < end.at }
-            .mapTo(mutableSetOf()) { it.first.rule.id }
-        var activeCount = windows.count { (start, end) -> start.at <= now && now < end.at }
+        val current = windows.filter { (start, end) -> start.at <= now && now < end.at }
+        val active = current.mapTo(mutableSetOf()) { it.first.rule.id }
+        var activeCount = current.size
         var nextOn: Instant? = null
         var nextOff: Instant? = null
         var nextSessionEnd: Instant? = null
@@ -84,7 +85,8 @@ internal class SchedulePlanner(private val clock: Clock) {
                 if (nextOn != null && nextSessionEnd == null) nextSessionEnd = instant
             }
         }
-        return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff, nextSessionEnd)
+        return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff, nextSessionEnd,
+            current.minOfOrNull { it.first.at })
     }
 
     fun nextOccurrence(rule: ScheduleRule, now: Instant): ScheduleOccurrence? =
