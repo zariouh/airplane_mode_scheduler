@@ -14,6 +14,8 @@ enum AirplaneControlAccess {
   unverified,
 }
 
+const interruptionDelays = [5, 10, 15, 30, 60];
+
 enum InterruptionPolicy {
   manual('Manually', 'Airplane mode stays off until you resume it.'),
   timed(
@@ -128,8 +130,11 @@ class SchedulerSnapshot {
           .firstOrNull,
       interruptionPolicy =
           InterruptionPolicy.read(data['interruptionPolicy']) ??
-          InterruptionPolicy.manual,
-      interruptionDelay = data['interruptionDelay'] as int? ?? 15,
+          (throw const FormatException('Invalid automatic resume policy')),
+      interruptionDelay = switch (data['interruptionDelay']) {
+        final int delay when interruptionDelays.contains(delay) => delay,
+        _ => throw const FormatException('Invalid automatic resume wait'),
+      },
       smartResumeFollowUp =
           SmartResumeFollowUp.read(data['smartResumeFollowUp']) ??
           SmartResumeFollowUp.standard,

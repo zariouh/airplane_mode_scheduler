@@ -66,6 +66,11 @@ class ScheduleNotifier extends StateNotifier<AsyncValue<SchedulerSnapshot>> {
       return response;
     }
     final snapshot = SchedulerSnapshot(response);
+    if (method == 'interruptionPreferences' &&
+        (snapshot.interruptionPolicy.name != arguments?['policy'] ||
+            snapshot.interruptionDelay != arguments?['minutes'])) {
+      throw StateError('Android did not confirm the requested preferences.');
+    }
     _accept(snapshot);
     return response;
   }

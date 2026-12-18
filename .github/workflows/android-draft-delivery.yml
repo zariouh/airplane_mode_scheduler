@@ -1,10 +1,10 @@
-name: Experimental Smart Resume draft delivery
-run-name: Build and verify the permanently signed ARM64 draft APK
+name: Automatic resume hotfix pre-release
+run-name: Build and verify the permanently signed ARM64 testing APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [experimental/external-resumption]
+    branches: [fix/automatic-resume-preferences]
     paths:
       - .github/workflows/android-draft-delivery.yml
       - .github/actions/experimental-android-tools/action.yml
@@ -22,14 +22,14 @@ env:
   SOURCE_COMMIT: ${{ github.sha }}
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.16.1'
-  ARM64_VERSION_CODE: '2039'
-  # Public certificate fingerprint verified from the delivered 1.16.0 APK.
+  VERSION_NAME: '1.16.2'
+  ARM64_VERSION_CODE: '2040'
+  # Public certificate fingerprint verified from the delivered 1.16.1 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/external-resumption'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/automatic-resume-preferences'
     strategy:
       fail-fast: false
       matrix:
@@ -69,7 +69,7 @@ jobs:
 
   build-and-deliver:
     needs: android-integration
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/experimental/external-resumption'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/automatic-resume-preferences'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -151,60 +151,36 @@ jobs:
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
 
-      - name: Attach and verify draft release assets
+      - name: Verify and publish only the hotfix as a testing pre-release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           cd "$RUNNER_TEMP/draft-assets"
-          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
-          validate_draft() {
-            jq -e --arg commit "$RELEASE_TARGET_COMMIT" --argjson id "$RELEASE_ID" \
-              '.draft and .id == $id and .target_commitish == $commit' >/dev/null
-          }
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > historical.json
+          jq -e --arg commit "$RELEASE_TARGET_COMMIT" --argjson id "$RELEASE_ID" \
+            '.draft and .id == $id and .target_commitish == $commit' historical.json
+          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" historical.json
+          tag="v$VERSION_NAME"
+          if git -C "$GITHUB_WORKSPACE" rev-parse --verify "refs/tags/$tag"; then exit 1; fi
+          name="Go-Airplane-$VERSION_NAME-arm64.apk"
+          cp "$DELIVERY_NAME" "$name"
+          sha256sum "$name" > "$name.sha256"
+          gh release create "$tag" --draft --prerelease --latest=false --target "$SOURCE_COMMIT" \
+            --title "Go Airplane $VERSION_NAME — Automatic resume settings" \
+            --notes "Signed ARM64 testing build for rooted Android devices. Restores display of the saved resume mode and minimum wait, checks that changes were saved, and improves confirmation dialogs. Source commit $SOURCE_COMMIT." \
+            "$name" "$name.sha256"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg tag "$tag" '.[] | select(.draft and .tag_name == $tag) | .id')
+          test "$id" != "$RELEASE_ID"
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$id"
           gh api "$endpoint" > release.json
-          validate_draft < release.json
-          files=()
-          for api in 35 36; do
-            evidence="Smart-Resume-on-demand-$VERSION_NAME-${SOURCE_COMMIT:0:7}-api$api.txt"
-            cp "$RUNNER_TEMP/on-demand-integration/on-demand-api$api.txt" "$evidence"
-            files+=("$evidence")
-          done
-          python3 "$GITHUB_WORKSPACE/tool/android_delivery.py" check-version "$ARM64_VERSION_CODE" release.json
-          files+=("$DELIVERY_NAME" "$DELIVERY_NAME.sha256")
-          upload="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets"
-          for file in "${files[@]}"; do
-            type=text/plain
-            [[ "$file" != *.apk ]] || type=application/vnd.android.package-archive
-            [[ "$file" != *.png ]] || type=image/png
-            [[ "$file" != *.mp4 ]] || type=video/mp4
-            name=$(jq -rn --arg name "$file" '$name | @uri')
-            gh api --method POST -H "Content-Type: $type" --input "$file" "$upload?name=$name" \
-              --jq '{name,state,size,digest}'
-          done
-          gh api "$endpoint" > release.json
-          validate_draft < release.json
-          for file in "${files[@]}"; do
+          jq -e --arg tag "$tag" --arg commit "$SOURCE_COMMIT" \
+            '.draft and .prerelease and .tag_name == $tag and .target_commitish == $commit and (.assets|length)==2' release.json
+          for file in "$name" "$name.sha256"; do
             size=$(stat -c %s "$file")
             hash=$(sha256sum "$file" | cut -d ' ' -f 1)
             jq -e --arg name "$file" --argjson size "$size" --arg digest "sha256:$hash" \
-              'any(.assets[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' release.json >/dev/null
-            printf '%s: %s bytes, SHA-256 %s\n' "$file" "$size" "$hash"
+              'any(.assets[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' release.json
           done
-
-          hash=$(cut -d ' ' -f 1 "$DELIVERY_NAME.sha256")
-          certificate=$(cat certificate.sha256)
-          size=$(stat -c %s "$DELIVERY_NAME")
-          {
-            printf '\n\n## %s ARM64 release update\n\n' "$VERSION_NAME"
-            printf -- '- Asset: `%s`\n- Source: `%s`\n' "$DELIVERY_NAME" "$SOURCE_COMMIT"
-            printf -- '- Package: `com.airplane.scheduler`, version `%s`, ARM64 version code `%s`\n' "$VERSION_NAME" "$ARM64_VERSION_CODE"
-            printf -- '- Size: %s bytes\n- APK SHA-256: `%s`\n- Signing certificate SHA-256: `%s`\n' "$size" "$hash" "$certificate"
-            printf '\nSigning profile: permanent repository-owner signing key.\n'
-            printf '\nUse Settings → Help & about → Copy diagnostic report after a failure. [UX and appearance notes](https://github.com/%s/blob/%s/DESIGN.md).\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          } > delivery-notes.md
-          jq --rawfile notes delivery-notes.md \
-            '{name: "Development test builds — real-device verification required", body: ((.body // "") + $notes)}' \
-            release.json > notes.json
-          gh api --method PATCH "$endpoint" --input notes.json > updated.json
-          validate_draft < updated.json
-          jq -r '.html_url' updated.json | tee -a "$GITHUB_STEP_SUMMARY"
+          gh api --method PATCH "$endpoint" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
