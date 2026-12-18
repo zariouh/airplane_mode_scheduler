@@ -173,6 +173,14 @@ class ContentObservationIntegrationTest {
         assertTrue(report.contains("root switching jobs=0"))
         shell("cmd connectivity airplane-mode enable")
         await("second external resume") { ticket() != null && !window().has("pause") }
+        call("interruptionPreferences", mapOf("policy" to ResumePolicy.MANUAL.wire))
+        shell("cmd connectivity airplane-mode disable")
+        await("manual mode interruption") { window().has("pause") }
+        assertFalse(window().has("resumeRequest"))
+        shell("cmd connectivity airplane-mode enable")
+        await("manual mode external resume") { ticket() != null && !window().has("pause") }
+        assertTrue(prefs.getBoolean("owned", false))
+        assertEquals(0L, prefs.getLong("manualUntil", 0))
         assertEquals(0, window().getInt("automaticAttempts"))
         assertContentOnly(end)
 
