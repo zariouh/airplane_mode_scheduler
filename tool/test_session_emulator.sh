@@ -7,21 +7,25 @@ adb="$sdk/platform-tools/adb"
 api="${DETECTION_EMULATOR_API:-35}"
 avd="scheduler$api"
 image="system-images;android-$api;google_apis;x86_64"
-"$tools/sdkmanager" --sdk_root="$sdk" --install 'emulator' "$image"
 export ANDROID_AVD_HOME="$RUNNER_TEMP/session-avds-$api"
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
-mkdir -p "$ANDROID_AVD_HOME"
-echo no | "$tools/avdmanager" create avd -f -n "$avd" -k "$image" --device 'pixel_6'
-sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/$avd.avd/config.ini"
-echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/$avd.avd/config.ini"
-sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0 tesseract-ocr
-sudo chmod a+rw /dev/kvm
-"$sdk/emulator/emulator" -accel-check
-"$adb" start-server
-# Finish compilation before booting so the compiler and AVD do not compete for RAM.
-flutter build apk --debug --target-platform android-x64 --no-pub
-(cd android && ./gradlew --console=plain :app:assembleDebugAndroidTest -Ptarget-platform=android-x64)
-(cd android && ./gradlew --stop)
+# Build and provision first. Bound the entire emulator experiment, including boot.
+if [[ ${1:-} != --run-fixture ]]; then
+    "$tools/sdkmanager" --sdk_root="$sdk" --install 'emulator' "$image"
+    mkdir -p "$ANDROID_AVD_HOME"
+    echo no | "$tools/avdmanager" create avd -f -n "$avd" -k "$image" --device 'pixel_6'
+    sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/$avd.avd/config.ini"
+    echo 'disk.dataPartition.size=2G' >> "$ANDROID_AVD_HOME/$avd.avd/config.ini"
+    sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libegl1 libnss3 libxkbcommon-x11-0 libxcb-cursor0 tesseract-ocr
+    sudo chmod a+rw /dev/kvm
+    "$sdk/emulator/emulator" -accel-check
+    "$adb" start-server
+    # Finish compilation before booting so the compiler and AVD do not compete for RAM.
+    flutter build apk --debug --target-platform android-x64 --no-pub
+    (cd android && ./gradlew --console=plain :app:assembleDebugAndroidTest -Ptarget-platform=android-x64)
+    (cd android && ./gradlew --stop)
+    exec timeout --kill-after=10s 540s bash "$0" --run-fixture
+fi
 log="$RUNNER_TEMP/emulator.log"
 gpu=swiftshader_indirect
 "$sdk/emulator/emulator" -help-gpu > "$RUNNER_TEMP/gpu-modes.txt" 2>&1 || true
