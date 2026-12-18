@@ -406,6 +406,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     }
 
     fun resumeSnapshot(): Map<String, Any?> = mapOf(
+        "interruptionPolicy" to policy().wire,
+        "interruptionDelay" to delay(),
         "detectionChangeNotice" to prefs.getBoolean("detectionChangeNotice", false),
         "detectionUnavailable" to (window?.detectionProblem(policy()) != null),
         "stayPaused" to (window?.stayPaused == true),

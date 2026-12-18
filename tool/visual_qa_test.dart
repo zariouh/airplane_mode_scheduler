@@ -60,6 +60,8 @@ Map<Object?, Object?> state(String scenario) {
   final empty = scenario == 'empty';
   final multiple = scenario == 'multiple';
   return {
+    'interruptionPolicy': 'manual',
+    'interruptionDelay': 15,
     'schedules': empty
         ? []
         : [

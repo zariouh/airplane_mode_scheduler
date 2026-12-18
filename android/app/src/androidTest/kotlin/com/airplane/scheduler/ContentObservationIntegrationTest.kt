@@ -186,6 +186,32 @@ class ContentObservationIntegrationTest {
 
     }
 
+    @Test fun resumePreferencesRoundTrip() {
+        fixture("preferenceFixture")
+        fun verify(result: Map<String, Any?>, policy: String, minutes: Int) {
+            assertEquals(policy, result["interruptionPolicy"])
+            assertEquals(minutes, result["interruptionDelay"])
+            assertEquals(policy, prefs.getString("interruptionPolicy", null))
+            assertEquals(minutes, prefs.getInt("interruptionDelay", -1))
+        }
+        // Second instrumentation invocation starts a new application process.
+        if (InstrumentationRegistry.getArguments().getString("reopen") == "true") {
+            verify(call("snapshot"), "smart", 5)
+            return
+        }
+        // Existing 1.16.1 storage, before any preferences are changed.
+        check(prefs.edit().putString("interruptionPolicy", "smart").putInt("interruptionDelay", 5).commit())
+        verify(call("snapshot"), "smart", 5)
+        for (minutes in listOf(60, 30, 15, 10, 5)) {
+            verify(call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to minutes)), "smart", minutes)
+            for (mode in listOf("timed", "manual", "smart")) {
+                verify(call("interruptionPreferences", mapOf("policy" to mode)), mode, minutes)
+                verify(call("snapshot"), mode, minutes)
+            }
+        }
+        assertTrue(call("diagnosticReport")["report"].toString().contains("root switching jobs=0"))
+    }
+
     @Test fun seedConfirmedLossForColdRepair() {
         fixture("managedFixture")
         val end = requireNotNull(seed(ResumePolicy.TIMED).nextOff).toEpochMilli()

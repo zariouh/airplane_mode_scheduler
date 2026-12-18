@@ -3,6 +3,22 @@ import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'missing or malformed resume preferences cannot impersonate manual mode',
+    () {
+      for (final key in ['interruptionPolicy', 'interruptionDelay']) {
+        final incomplete = {...snapshotData}..remove(key);
+        expect(() => SchedulerSnapshot(incomplete), throwsFormatException);
+        for (final invalid in [null, 'unknown', 7, true]) {
+          expect(
+            () => SchedulerSnapshot({...incomplete, key: invalid}),
+            throwsFormatException,
+          );
+        }
+      }
+    },
+  );
+
   test('rejects equal endpoints, invalid minutes and empty weekdays', () {
     const monday = [true, false, false, false, false, false, false];
     expect(validateSchedule(1320, 420, monday), isNull);
@@ -57,6 +73,8 @@ final legacySchedule = <String, dynamic>{
 };
 
 final snapshotData = <Object?, Object?>{
+  'interruptionPolicy': 'manual',
+  'interruptionDelay': 15,
   'schedules': <Object?>[],
   'statuses': <String, String>{},
   'observed': false,

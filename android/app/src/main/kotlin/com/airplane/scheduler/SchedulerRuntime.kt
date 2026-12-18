@@ -280,8 +280,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "resumeAutomation" -> reconcile("user resumed automation", resume = true)
                 "stayPaused" -> stayPaused(args["session"] as? String, args["pause"] as? String)
                 "interruptionPreferences" -> {
-                    val policy = ResumePolicy.read(args["policy"] as? String)
-                    val minutes = (args["minutes"] as? Int)?.takeIf { it in ResumePolicy.delays } ?: monitor.delay()
+                    val policy = requireNotNull(ResumePolicy.entries.find { it.wire == args["policy"] })
+                    val minutes = if ("minutes" in args) requireNotNull((args["minutes"] as? Int)?.takeIf { it in ResumePolicy.delays }) else monitor.delay()
                     if (policy != monitor.policy() || minutes != monitor.delay()) automaticFence.incrementAndGet()
                     monitor.changePolicy(policy, minutes)
                     reconcile("interruption preferences", observationOnly = true)
