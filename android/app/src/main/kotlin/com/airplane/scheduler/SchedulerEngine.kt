@@ -80,6 +80,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         observationOnly: Boolean = false,
         adoptObservedOn: Boolean = false,
         accessRestored: Boolean = false,
+        delegated: Boolean = false,
     ): SessionState {
         val observed = port.observe()
         if (observationOnly) {
@@ -192,6 +193,12 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             ) {
                 return if (resume && observed == false) start(state, now, end) else state
             }
+            // Manual recovery in Android settings remains possible even after revocation.
+            if (delegated && observed == false && state.retryCount > 0 &&
+                command?.purpose == CommandPurpose.RESTORE && command.phase == CommandPhase.UNCERTAIN) {
+                val checking = command.copy(phase = CommandPhase.SETTLING, startedAt = now)
+                return awaitOffConfirmation(state.copy(command = checking), now)
+            }
             // One final OFF when a non-root service returns after the retry budget.
             // restore() persists the increment before dispatch. No new retry chain.
             val exhausted = RETRY_DELAYS.size + 1
@@ -200,7 +207,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
                     plan.active.isEmpty() && !state.keepOn && !port.busy()) return restore(state, now)
                 return state
             }
-            if (state.retryAt?.let { it > now } == true) {
+            if (!accessRestored && state.retryAt?.let { it > now } == true) {
                 port.armRetry(state.retryAt)
                 return state
             }

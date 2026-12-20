@@ -112,6 +112,13 @@ internal class AirplaneModeManager(private val context: Context) {
     }
 
     fun submit(command: ModeCommand, trace: (String) -> Unit, beforeWrite: (() -> Operation?)? = null, callback: (Operation) -> Unit): Operation {
+        if (method != Switching.ROOT && command.purpose == CommandPurpose.RESTORE &&
+            !command.target && !busy() && observe() == false) {
+            // User restored manually, possibly after revocation. The engine still
+            // retains ownership until its independent settlement read confirms OFF.
+            trace("Already OFF before restoration; awaiting confirmation")
+            return Operation(Outcome.SUCCESS, observed = false, evidence = "Already OFF, no command dispatched")
+        }
         if (!authorizedBefore()) {
             return Operation(Outcome.UNSUPPORTED, "Check ${method.label} in Permissions to switch airplane mode", observe())
         }

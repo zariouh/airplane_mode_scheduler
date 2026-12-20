@@ -368,7 +368,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun control(method: String, result: (Map<String, Any?>) -> Unit) {
         enqueue(method, { response -> if ("error" in response) result(response) }) {
             val authorize = method == "requestRoot"
-            require(mode.method == Switching.ROOT) { "Choose root access first." }
+            require(!authorize || mode.method == Switching.ROOT) { "Choose root access first." }
             val started = mode.control(if (authorize) RootControl.AUTHORIZE else RootControl.PROBE) { operation ->
                 enqueue("$method completion", result) {
                     mode.finishControl()
@@ -883,7 +883,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         })
         var current = engine.reconcile(state, plan, now, ready || (state.owned && protect && registeredAll),
-            accessRestored = protect && state.retryCount > 0 && mode.available(),
+            delegated = mode.method != Switching.ROOT,
+            accessRestored = protect && state.retryCount > 0 && plan.active.isEmpty() &&
+                (source == "switching access" || state.retryCount > SchedulerEngine.RETRY_DELAYS.size) && mode.available(),
             rebaseOverride = rebase, resume = resumeNow && authorized,
             scheduleEdited = scheduleEdited, confirmedWindow = confirmedWindow,
             observationOnly = readOnly, adoptObservedOn = adoptObservedOn)
