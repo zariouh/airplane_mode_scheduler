@@ -159,42 +159,6 @@ class FixtureService extends SchedulerService {
     String method, [
     Map<String, Object?>? arguments,
   ]) async {
-    if (method == 'history') {
-      return {
-        'entries': [
-          {
-            'enable': 0,
-            'observed': 0,
-            'outcome': 'success',
-            'source': 'restoration alarm',
-            'executedAt': today
-                .subtract(const Duration(hours: 1))
-                .millisecondsSinceEpoch,
-            'scheduleName': 'Evening wind-down',
-          },
-          {
-            'enable': 1,
-            'observed': 1,
-            'outcome': 'success',
-            'source': 'alarm',
-            'executedAt': today
-                .subtract(const Duration(hours: 9))
-                .millisecondsSinceEpoch,
-            'scheduleName': 'Evening wind-down',
-          },
-          {
-            'enable': 0,
-            'observed': 1,
-            'outcome': 'failed',
-            'source': 'restoration retry',
-            'reason': 'Previous root command is still running',
-            'executedAt': today
-                .subtract(const Duration(days: 1))
-                .millisecondsSinceEpoch,
-          },
-        ],
-      };
-    }
     return data;
   }
 }
@@ -246,7 +210,6 @@ void main() {
     'overlap',
     'settings',
     'settings-advanced',
-    'history',
     'editor',
     'small-large-text',
     'light-24h',
@@ -256,7 +219,6 @@ void main() {
     'small-picker',
     'picker-input',
     'delete-confirmation',
-    'history-details',
     'small-schedules',
     'small-editor',
     'small-settings',
@@ -393,17 +355,9 @@ void main() {
           await tester.pumpAndSettle();
         }
       }
-      if (name.startsWith('history')) {
-        await tester.tap(find.text('History'));
-        await tester.pumpAndSettle();
-        if (name == 'history-details') {
-          await tester.tap(find.text('Couldn’t confirm airplane mode off'));
-          await tester.pumpAndSettle();
-        }
-      }
       if (['editor', 'small-editor', 'keyboard', 'small-days'].contains(name) ||
           (name.endsWith('-picker') || name == 'picker-input')) {
-        final control = find.byTooltip('Add schedule');
+        final control = find.bySemanticsLabel('Add schedule');
         await tester.tap(control);
         await tester.pumpAndSettle();
         if (name == 'small-days') {

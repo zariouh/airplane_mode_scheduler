@@ -122,7 +122,7 @@ void main() {
           await press(advanced, 'advanced', release: true);
           await capture('advanced-released');
 
-          await tester.tap(find.text('Schedules'));
+          await tester.tap(find.text('Home'));
           await tester.pumpAndSettle();
           final menu = find.byTooltip('Options for Evening wind-down');
           await show(menu);

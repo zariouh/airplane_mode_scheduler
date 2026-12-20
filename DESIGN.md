@@ -23,7 +23,7 @@ Time values use tabular numerals. Each end of a range can wrap as a unit. Device
 
 ## Surfaces and status
 
-The palette definitions and component styles live in `lib/design/theme.dart`. Each palette has separate light and dark backgrounds, card surfaces, text, accents and tints. A tinted header shows the observed setting. A larger deadline appears when there is a confirmed setting, a currently scheduled window and an outstanding scheduled OFF. The flight lines beside the time are static artwork. Schedule cards describe individual windows. The header uses the existing combined session from Android. Permission, pause and recovery actions retain their individual labels. History expands to show the recorded detail.
+The palette definitions and component styles live in `lib/design/theme.dart`. Each palette has separate light and dark backgrounds, card surfaces, text, accents and tints. A tinted header shows the observed setting. A larger deadline appears when there is a confirmed setting, a currently scheduled window and an outstanding scheduled OFF. The flight lines beside the time are static artwork. Schedule cards describe individual windows. The header uses the existing combined session from Android. Permission, pause and recovery actions retain their individual labels.
 
 ## Rendering the screens
 
@@ -68,9 +68,18 @@ Run `flutter test tool/settings_refinement_qa_test.dart` to render the real Flut
 The scheduler commits command, pause, and restoration state first. `NotificationState.kt` projects that state into a typed current-session or problem state. `ScheduleNotifications.kt` formats and delivers Android templates. The foreground service still has its required low-priority entry and its own bounded lifetime.
 
 - **Session controls** uses `session_controls`. One card presents confirmed active scheduling, Resume in progress, or the current pause. `Airplane mode on` includes a protected effective OFF time. A successful ON in settlement takes precedence over the prior pause. A pause may show the earliest possible automatic resume, a pending request, or the result of Stay paused. A past reading is described as a last check. Manual handover ends the active scheduling card.
-- **Start and end updates** uses `airplane_execution`. Start is a quiet receipt when a session card does not already communicate it. An ended session can say `Airplane mode off` and `Session finished.` after the effective window and any restoration obligation have cleared and the setting reads OFF. Receipts expire after two hours, or at the session end for a start receipt. API 24–25 remove expired receipts on the next scheduler event. Receipts never change the schedule.
+- **Start and end updates** uses `airplane_execution`. Start is a quiet receipt when a session card does not already communicate it. An ended session can say `Airplane mode off` and `Session finished.` after the effective window and any restoration obligation have cleared and the setting reads OFF. Receipts expire within five minutes, earlier if a start receipt becomes obsolete. Receipts never change the schedule.
 - **Problem alerts** uses `schedule_problems`. It is an independent, explicit opt-in for new and upgraded installations. Existing selections and channels retain their prior configuration. An upgraded channel can keep its earlier Android label. Setup and Settings link to the selected channel when only that channel is blocked and to app notifications when Android blocks all notifications.
 - **Smart Resume** keeps the quiet channel ID `session_observer` for the optional lock observer and its required **Waiting to resume** notification.
+
+### Notification lifetime
+
+Regular, overlapping and Quick sessions use the same rules.
+
+- Start, finish, confirmed ON (including manual, external and automatic resumption) and a failed start without outstanding action are informational. Clear these on app entry, suppress while visible, and expire them within five minutes. Store the event and its original wall and elapsed deadlines in each notification slot. An interruption timestamp distinguishes a fresh resumption from a routine refresh of the same session.
+- Pauses, automatic waits, exhausted attempts and Stay paused keep the relevant controls until dismissed or superseded, at most until the effective end. Resuming is replaced or cleared on completion. The Smart Resume foreground notice follows the service alone.
+- Root, alarm access, detection and restoration problems have no app timeout. Resolution, loss of relevance, dismissal or disabling alerts clears the presentation. Dismissal never cancels recovery.
+- Android 8 and later handle expiration with the system notification timeout. Android 7 supports only best-effort in-process removal and reconciliation at the next entry if the app was killed or asleep. There is no extra expiration alarm or worker.
 
 ### Attention, privacy, and actions
 

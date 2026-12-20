@@ -7,7 +7,9 @@ import '../design/theme.dart';
 export '../design/dimensions.dart';
 
 class PageList extends StatelessWidget {
-  const PageList({super.key, required this.children});
+  const PageList({super.key, required this.children, this.controller});
+
+  final ScrollController? controller;
 
   final List<Widget> children;
 
@@ -19,6 +21,7 @@ class PageList extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: Space.maxWidth),
         child: ListView(
+          controller: controller,
           padding: const EdgeInsets.fromLTRB(
             Space.panel,
             Space.sm,

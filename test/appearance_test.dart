@@ -102,13 +102,18 @@ void main() {
           );
           final style = tester.widget<IconButton>(add).style!;
           final c = productTheme(palette, b).colorScheme;
-          expect(style.backgroundColor!.resolve(states), c.primaryContainer);
-          expect(style.foregroundColor!.resolve(states), c.primary);
+          expect(style.backgroundColor!.resolve(states), c.primary);
+          expect(style.foregroundColor!.resolve(states), c.onPrimary);
           expect(tester.getSize(add).shortestSide, greaterThanOrEqualTo(48));
           expect(find.byTooltip('Refresh schedules'), findsNothing);
+          expect(title, findsOneWidget);
+          expect(
+            tester.getCenter(add).dx,
+            closeTo(tester.getCenter(find.byType(AppBar)).dx, 1),
+          );
           expect(
             tester.getCenter(add).dy,
-            closeTo(tester.getCenter(title).dy, 1),
+            greaterThan(tester.getBottomLeft(title).dy),
           );
         },
       );
@@ -329,7 +334,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
     await openApp(tester, FakeService());
-    await tester.tap(find.byTooltip('Add schedule'));
+    await tester.tap(find.bySemanticsLabel('Add schedule'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(TextFormField).first);
     tester.view.viewInsets = const FakeViewPadding(bottom: 290);

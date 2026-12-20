@@ -18,7 +18,6 @@ import '../widgets/schedule_card.dart';
 import '../widgets/system_airplane_settings.dart';
 import '../widgets/temporary_schedule_dialog.dart';
 import 'add_schedule_screen.dart';
-import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -31,6 +30,41 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _tab = 0;
+  final _home = ScrollController(keepScrollOffset: false);
+  final _created = GlobalKey();
+  String? _createdId;
+
+  @override
+  void dispose() {
+    _home.dispose();
+    super.dispose();
+  }
+
+  // Newly created schedules sort first. On compact screens the status and
+  // Quick session panels can push even that first card beyond the lazy cache.
+  void _revealCreated(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tab != 0 || _createdId != id || !_home.hasClients) {
+        return;
+      }
+      final target = _created.currentContext;
+      if (target != null) {
+        Scrollable.ensureVisible(target, alignment: .25);
+        return;
+      }
+      final position = _home.position;
+      if (position.extentAfter > 0 && position.viewportDimension > 0) {
+        _home.jumpTo(
+          (position.pixels + position.viewportDimension).clamp(
+            0.0,
+            position.maxScrollExtent,
+          ),
+        );
+        _revealCreated(id);
+      }
+    });
+  }
+
   bool _busy = false;
   bool _setupOpen = false;
 
@@ -82,31 +116,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       });
     }
     return Scaffold(
-      appBar: _tab == 2
-          ? null
-          : AppBar(
-              title: Text(_tab == 0 ? 'Schedules' : 'History'),
-              actions: [
-                if (_tab == 0)
-                  IconButton(
-                    tooltip: 'Add schedule',
-                    onPressed: _busy || !snapshot.hasValue
-                        ? null
-                        : () => _edit(),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer,
-                      foregroundColor: Theme.of(context).colorScheme.primary,
-                    ),
-                    icon: const Icon(Icons.add),
-                  ),
-                const SizedBox(width: Space.sm),
-              ],
-            ),
+      appBar: _tab == 0 ? AppBar(title: const Text('Schedules')) : null,
       body: switch (_tab) {
-        1 => const HistoryScreen(),
-        2 => const SettingsScreen(),
+        1 => const SettingsScreen(),
         _ => snapshot.when(
           data: _schedules,
           loading: () => const Center(
@@ -136,6 +148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       },
       bottomNavigationBar: BottomNavBar(
         currentIndex: _tab,
+        onAdd: _busy || !snapshot.hasValue ? null : () => _edit(),
         onTap: (index) => setState(() => _tab = index),
       ),
     );
@@ -167,6 +180,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             AirplaneControlAccess.pending => null,
           };
     return PageList(
+      controller: _home,
       children: [
         _status(snapshot),
         if (snapshot.detectionUnavailable) ...[
@@ -244,7 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         for (final schedule in snapshot.schedules) ...[
           ScheduleCard(
-            key: ValueKey(schedule.id),
+            key: schedule.id == _createdId ? _created : ValueKey(schedule.id),
             schedule: schedule,
             status: snapshot.statusOf(schedule.id),
             paused: isPaused,
@@ -703,7 +717,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           builder: (_) => AddScheduleScreen(schedule: schedule),
         ),
       );
-      if (mounted && savedId != null) _showStatus(savedId);
+      if (mounted && savedId != null) {
+        if (schedule == null) {
+          if (_home.hasClients) _home.jumpTo(0);
+          setState(() {
+            _tab = 0;
+            _createdId = savedId;
+          });
+          _revealCreated(savedId);
+        }
+        _showStatus(savedId);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

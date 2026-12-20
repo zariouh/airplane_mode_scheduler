@@ -32,9 +32,7 @@ internal data class TemporaryPlan(
 internal data class TemporaryChange(
     val data: TemporarySchedules,
     val plan: SchedulePlan,
-    val history: String,
-    val name: String,
-    val scheduledAt: Instant?,
+    val action: String,
     val preview: Map<String, Any?>,
     val protect: Boolean,
     val resume: Boolean = false,
@@ -95,7 +93,7 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
             "remaining" to remaining, "paused" to paused, "keepsManual" to (state.keepOn && observed == true),
             "durationLimit" to if (action == "extend") old?.maxExtensionMinutes else MAX_QUICK_MINUTES,
         )
-        return TemporaryChange(updated, combined, "quick $action", "Quick session", own ?: old?.end, preview, protect, resume, adopt)
+        return TemporaryChange(updated, combined, "quick $action", preview, protect, resume, adopt)
     }
 
     require(action in setOf("skip", "delay", "undo")) { "Choose a temporary schedule action." }
@@ -141,5 +139,5 @@ internal fun TemporaryPlan.change(args: Map<*, *>, state: SessionState, observed
         "startsNow" to startsNow, "effectiveEnd" to combined.nextOff?.toEpochMilli(), "changesActiveEnd" to protect,
         "durationLimit" to occurrence.maxDelayMinutes, "delayMinutes" to replacement?.delay,
     )
-    return TemporaryChange(updated, combined, "exception $action", rule.name, occurrence.start, preview, protect)
+    return TemporaryChange(updated, combined, "exception $action", preview, protect)
 }

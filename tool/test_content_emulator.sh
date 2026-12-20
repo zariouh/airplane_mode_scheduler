@@ -68,9 +68,15 @@ content_tests() {
     "$adb" shell settings put system screen_off_timeout 600000
     prepare_content_fixture
     for reopen in false true; do
+        if [[ "$reopen" == true && -n "${UPGRADE_APK:-}" ]]; then
+            "$adb" install -r -g build/app/outputs/apk/debug/app-debug.apk
+        fi
         run_tests "content-preferences-$api-$reopen.txt" -e preferenceFixture true -e reopen "$reopen" \
             -e class "$observer#resumePreferencesRoundTrip"
     done
+    prepare_content_fixture
+    run_tests "content-lifecycle-$api.txt" -e lifecycleFixture true \
+        -e class com.airplane.scheduler.NotificationPresentationIntegrationTest#notificationLifetimesSurviveRefreshDismissalAndRecreation
     prepare_content_fixture
     run_tests "content-$api.txt" -e managedFixture true \
         -e class "$observer#realContentChangeRearmsAndCanPauseWithoutOwningTheOffDeadline"
@@ -126,7 +132,7 @@ RECOVERY
     verify_content_delivery "content-process-death-$api.txt"
 
     if [[ "${1:-}" == without-reboot ]]; then
-        cat "$RUNNER_TEMP"/content-preferences-"$api"-*.txt "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+        cat "$RUNNER_TEMP/content-lifecycle-$api.txt" "$RUNNER_TEMP"/content-preferences-"$api"-*.txt "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
             "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
             > "$RUNNER_TEMP/content-evidence-$api.txt"
         return
@@ -173,7 +179,7 @@ RECOVERY
     "$adb" shell cmd jobscheduler get-job-state com.airplane.scheduler 710 | grep -Fq waiting
     "$adb" shell cmd connectivity airplane-mode disable
     verify_content_delivery "content-after-reboot-$api.txt"
-    cat "$RUNNER_TEMP"/content-preferences-"$api"-*.txt "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
+    cat "$RUNNER_TEMP/content-lifecycle-$api.txt" "$RUNNER_TEMP"/content-preferences-"$api"-*.txt "$RUNNER_TEMP/content-compatibility-$api.txt" "$RUNNER_TEMP/content-$api.txt" "$RUNNER_TEMP/content-rejection-$api.txt" \
         "$RUNNER_TEMP/content-cold-$api.txt" "$RUNNER_TEMP/content-process-death-$api.txt" \
         "$RUNNER_TEMP/content-reboot-$api.txt" "$RUNNER_TEMP/content-after-reboot-$api.txt" \
         > "$RUNNER_TEMP/content-evidence-$api.txt"

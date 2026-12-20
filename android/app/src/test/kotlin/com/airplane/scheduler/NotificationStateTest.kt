@@ -102,4 +102,17 @@ class NotificationStateTest {
         assertFalse(problemNotificationsEnabled(false))
         assertTrue(problemNotificationsEnabled(true))
     }
+
+    @Test fun informationalTimeoutNeverRenewsAcrossRefreshRollbackOrReboot() {
+        val wall = now.plusSeconds(300).toEpochMilli()
+        val elapsed = 400_000L
+        fun left(seconds: Long, uptime: Long) = informationRemaining(wall, elapsed, now.plusSeconds(seconds), uptime)
+        assertEquals(300_000L, left(0, 100_000))
+        assertEquals(1L, left(299, 399_999))
+        assertEquals(0L, left(300, 399_999))
+        assertEquals(0L, left(-30, 400_000))
+        assertEquals(10_000L, left(-60, 390_000))
+        assertEquals(3_000L, left(297, 500))
+        assertEquals(0L, left(-1, 500))
+    }
 }

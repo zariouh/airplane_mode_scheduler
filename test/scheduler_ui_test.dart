@@ -420,7 +420,7 @@ void main() {
       await openApp(tester, service);
       expect(service.requests, ['snapshot']);
       expect(find.byTooltip('Refresh schedules'), findsNothing);
-      expect(find.byTooltip('Add schedule'), findsOneWidget);
+      expect(find.bySemanticsLabel('Add schedule'), findsOneWidget);
 
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
@@ -435,7 +435,7 @@ void main() {
       expect(service.requests, ['snapshot', 'snapshot']);
       expect(find.text('Granted'), findsOneWidget);
 
-      await tester.tap(find.text('Schedules'));
+      await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       expect(find.text('OFF'), findsOneWidget);
       service.events.add(
@@ -854,18 +854,45 @@ void main() {
     },
   );
 
-  testWidgets('History navigation displays a persisted outcome', (
+  testWidgets('Add is an action and Back preserves the originating tab', (
     tester,
   ) async {
+    await openApp(tester, FakeService());
+    expect(find.text('History'), findsNothing);
+    expect(find.text('Create a schedule'), findsOneWidget);
+    for (final title in ['Schedules', 'Automatic resume']) {
+      if (title == 'Automatic resume') {
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.bySemanticsLabel('Add schedule'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Add schedule'));
+      await tester.pumpAndSettle();
+      expect(find.text('New schedule'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+    }
+  });
+
+  testWidgets('saving from Settings reveals the created schedule on Home', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 580);
+    addTearDown(tester.view.reset);
     final service = FakeService();
     await openApp(tester, service);
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Couldn’t confirm airplane mode off'), findsOneWidget);
-    expect(find.textContaining('root revoked'), findsNothing);
-    await tester.tap(find.text('Couldn’t confirm airplane mode off'));
+    await tester.tap(find.bySemanticsLabel('Add schedule'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('root revoked'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'New evening');
+    await tester.tap(find.text('Save schedule'));
+    await tester.pumpAndSettle();
+    expect(find.text('Schedules'), findsOneWidget);
+    expect(find.text('New evening').hitTestable(), findsOneWidget);
+    expect(service.requests, isNot(contains('history')));
   });
 
   testWidgets('exhausted automatic limit keeps manual resume available', (
@@ -1577,25 +1604,21 @@ class FakeService extends SchedulerService {
     }
     if (method == 'saveSchedule') {
       saved = arguments;
+      if (arguments?['editing'] == false) {
+        return initial = {
+          ...initial,
+          'schedules': [
+            {...arguments!, 'id': 'created'},
+          ],
+          'statuses': {'created': 'armed'},
+          'savedId': 'created',
+        };
+      }
       return {...initial, 'savedId': arguments?['id']};
     }
     if (method == 'appVersion') return {'version': '1.13.4'};
     if (method == 'diagnosticReport') {
       return {'report': 'Full trace\nTwo lines'};
-    }
-    if (method == 'history') {
-      return {
-        'entries': [
-          {
-            'enable': 0,
-            'observed': 1,
-            'outcome': 'unsupported',
-            'reason': 'root revoked',
-            'source': 'restoration retry',
-            'executedAt': 1796079600000,
-          },
-        ],
-      };
     }
     return method == 'snapshot' ? initial : snapshotData;
   }

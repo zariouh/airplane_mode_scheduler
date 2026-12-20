@@ -19,6 +19,97 @@ import org.junit.runner.RunWith
 /** Exercises the production notification projection, channel settings and SystemUI with bounded fixtures. */
 @RunWith(AndroidJUnit4::class)
 class NotificationPresentationIntegrationTest {
+    @Test fun notificationLifetimesSurviveRefreshDismissalAndRecreation() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("lifecycleFixture") == "true")
+        require(Build.HARDWARE in setOf("ranchu", "goldfish"))
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        requireFixturePermissions(context)
+        val prefs = context.getSharedPreferences("notice-fixture", Context.MODE_PRIVATE)
+        check(prefs.edit().clear().putBoolean("sessionControls", true).putBoolean("notifications", true)
+            .putBoolean("problemNotifications", true).commit())
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        val session = ScheduleNotifications.SESSION_ID
+        val problem = ScheduleNotifications.PROBLEM_ID
+        val update = ScheduleNotifications.UPDATE_ID
+        fun renderer() = ScheduleNotifications(context, prefs) { android.util.Log.i("NoticeTest", it) }
+        var notices = renderer()
+        val now = Instant.now()
+        val end = now.plusSeconds(3600)
+        val plan = SchedulePlan(setOf("sleep"), emptyList(), null, end)
+        val window = ObservationWindow.start("sleep", now, 1, plan)
+        val active = SessionState(owned = true, observed = true)
+        fun render(at: Long, state: SessionState = active, w: ObservationWindow? = window, root: Boolean = true) =
+            notices.render(state, w, plan, end, now.plusSeconds(at), root, true, ResumePolicy.SMART, fresh = true)
+        fun await(id: Int, title: String? = null): Notification? {
+            val until = SystemClock.elapsedRealtime() + 5000
+            do {
+                val n = manager.activeNotifications.singleOrNull { it.id == id }?.notification
+                if (n?.extras?.getCharSequence(Notification.EXTRA_TITLE) == title) return n
+                SystemClock.sleep(50)
+            } while (SystemClock.elapsedRealtime() < until)
+            error("Expected notification $id title=$title, got ${manager.activeNotifications.map { it.id to it.notification.extras }}")
+        }
+        try {
+            render(0)
+            val first = requireNotNull(await(session, "Airplane mode on"))
+            assertTrue(first.timeoutAfter in 1..INFORMATION_MS)
+            notices = renderer()
+            render(210)
+            assertEquals(first.`when`, await(session, "Airplane mode on")!!.`when`)
+            render(300)
+            await(session)
+            notices = renderer()
+            render(305)
+            await(session)
+
+            val paused = active.copy(observed = false, overrideReason = OverrideReason.ANDROID_OFF, manualUntil = end)
+            val interrupted = window.copy(interruption = "pause", detectedAt = now.plusSeconds(310).toEpochMilli())
+            render(310, paused, interrupted)
+            notices.visible(true)
+            val controls = requireNotNull(await(session, "Session paused"))
+            assertTrue(controls.timeoutAfter > INFORMATION_MS)
+            assertEquals("Resume now", controls.actions.first().title)
+            notices.visible(false)
+            val resumed = interrupted.copy(interruption = null)
+            render(650, active, resumed)
+            assertTrue(await(session, "Airplane mode on")!!.timeoutAfter in 1..INFORMATION_MS)
+            notices.dismiss(window.id, "active:${resumed.detectedAt}")
+            await(session)
+            notices = renderer()
+            render(651, active, resumed)
+            await(session)
+
+            val again = resumed.copy(detectedAt = now.plusSeconds(670).toEpochMilli())
+            render(700, active, again)
+            await(session, "Airplane mode on")
+            notices.visible(true)
+            await(session)
+            notices.visible(false)
+            render(705, active, again)
+            await(session)
+            notices.render(SessionState(observed = false), null, SchedulePlan(emptySet(), emptyList(), null, null),
+                null, end, true, true, ResumePolicy.SMART, fresh = true)
+            assertTrue(await(update, "Airplane mode off")!!.timeoutAfter in 1..INFORMATION_MS)
+            notices.visible(true)
+            await(update)
+            notices.visible(false)
+            val stopped = SessionState(observed = false)
+            notices.failedStart()
+            render(0, stopped, null)
+            assertTrue(await(problem, "Couldn’t turn airplane mode on")!!.timeoutAfter in 1..INFORMATION_MS)
+            render(301, stopped, null)
+            await(problem)
+            render(302, stopped, null, root = false)
+            notices.visible(true)
+            val missing = requireNotNull(await(problem, "Root access needed"))
+            assertTrue(missing.timeoutAfter == 0L || missing.timeoutAfter > INFORMATION_MS)
+            render(303, stopped, null)
+            await(problem)
+        } finally {
+            manager.cancelAll()
+        }
+    }
+
     @Test fun recoverySurvivesTheSessionAndRoutineUpdatePreference() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         assumeTrue(InstrumentationRegistry.getArguments().getString("notificationPresentation") == "true")
@@ -47,7 +138,7 @@ class NotificationPresentationIntegrationTest {
         val plan = SchedulePlan(setOf("private-name"), emptyList(), null, end)
         val done = SchedulePlan(emptySet(), emptyList(), null, null)
         val pausedWindow = ObservationWindow.start("evidence-session", now, 1, plan)
-            .copy(interruption = "interruption")
+            .copy(interruption = "interruption", detectedAt = now.toEpochMilli())
         val reports = mutableListOf<String>()
         fun renderer() = ScheduleNotifications(context, prefs, log = reports::add)
         var notices = renderer()
@@ -69,7 +160,7 @@ class NotificationPresentationIntegrationTest {
             check(prefs.edit().putBoolean("notifications", false).putBoolean("sessionControls", true)
                 .putBoolean("problemNotifications", true).commit())
             shell("cmd uimode night no")
-            render(active)
+            render(active, pausedWindow.copy(interruption = null, detectedAt = 0))
             assertNull(notice(ScheduleNotifications.UPDATE_ID))
             val first = awaitNotice(ScheduleNotifications.SESSION_ID, "Airplane mode on")
             assertEquals(Notification.VISIBILITY_PRIVATE, first.visibility)
@@ -129,7 +220,7 @@ class NotificationPresentationIntegrationTest {
             assertNull(notice(ScheduleNotifications.PROBLEM_ID))
             val finished = awaitNotice(ScheduleNotifications.UPDATE_ID, "Airplane mode off")
             assertEquals("Session finished.", finished.extras.getCharSequence(Notification.EXTRA_TEXT))
-            assertEquals(2 * 3600_000L, finished.timeoutAfter)
+            assertTrue(finished.timeoutAfter in 1..INFORMATION_MS)
             captureNotificationShade(ui, File(dir, "notification-finished.png"), "Airplane mode off", collapsed = true)
             File(dir, "notification-presentation.txt").writeText("API ${Build.VERSION.SDK_INT}, controlled notification projection.\n" + reports.joinToString("\n") + "\n")
         } finally {
