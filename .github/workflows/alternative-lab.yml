@@ -1,8 +1,8 @@
-name: Non-root provider loss lab
+name: Cold OFF during provider recovery
 on:
   push:
     branches: [research/non-root-alternatives]
-    paths: ['research/alternatives/loss.py', '.github/workflows/alternative-lab.yml']
+    paths: ['research/alternatives/edge.py', '.github/workflows/alternative-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -13,10 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [35, 36]
-        manager: [shevery, night, next]
-        exclude:
-          - {api: 35, manager: shevery}
-          - {api: 35, manager: next}
+        manager: [shevery, night]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -28,9 +25,10 @@ jobs:
           LAB_OUT: ${{ runner.temp }}/lab
         run: |
           cp -r research/nonroot "$RUNNER_TEMP/probe"
-          cp research/alternatives/{loss.py,setup.py,pins.json} "$RUNNER_TEMP/probe/"
+          cp research/alternatives/{edge.py,loss.py,setup.py,pins.json} "$RUNNER_TEMP/probe/"
           cd "$RUNNER_TEMP/probe"
           python3 setup.py
+          python3 edge.py
           bash avd.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
