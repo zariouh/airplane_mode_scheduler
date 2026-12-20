@@ -1,0 +1,31 @@
+name: Voice role capability lab
+on:
+  push:
+    branches: [research/non-root-automation]
+    paths: ['research/nonroot/voice/**', '.github/workflows/voice-lab.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/research/non-root-automation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated emulator only
+        working-directory: research/nonroot/voice
+        env:
+          API: ${{ matrix.api }}
+          LAB_OUT: ${{ runner.temp }}/lab
+        run: bash avd.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: voice-${{ matrix.api }}
+          path: ${{ runner.temp }}/voice-*.txt
