@@ -1,0 +1,36 @@
+name: Non-root provider loss lab
+on:
+  push:
+    branches: [research/non-root-alternatives]
+    paths: ['research/alternatives/loss.py', '.github/workflows/alternative-lab.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+        manager: [shevery, night, next]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Disposable Google APIs emulator
+        env:
+          MANAGER: ${{ matrix.manager }}
+          API: ${{ matrix.api }}
+          LAB_OUT: ${{ runner.temp }}/lab
+        run: |
+          cp -r research/nonroot "$RUNNER_TEMP/probe"
+          cp research/alternatives/{loss.py,setup.py,pins.json} "$RUNNER_TEMP/probe/"
+          cd "$RUNNER_TEMP/probe"
+          python3 setup.py
+          bash avd.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.manager }}-${{ matrix.api }}
+          path: ${{ runner.temp }}/trial-*.txt

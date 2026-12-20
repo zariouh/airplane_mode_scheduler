@@ -1,0 +1,18 @@
+{
+  "stub": [
+    "https://github.com/kerneldroid/Nightzuku/releases/download/v13.7.1-r67-hotfix/nightzuku-stub-v13.7.1-r67-hotfix.apk",
+    "730fccd12c683d97cb257616021dc13e65457f7013fc4323ffbdb1b4ac0418c7"
+  ],
+  "night": [
+    "https://github.com/kerneldroid/Nightzuku/releases/download/v13.7.1-r67-hotfix/nightzuku-v13.7.1-r67-hotfix-release.apk",
+    "fc3674de9feb13f38e7d4bc12b697b911d489c0622edf7a116e3b512a0f65ef4"
+  ],
+  "shevery": [
+    "https://github.com/HmnDev-Tech/shevery/releases/download/15.0.r1168/shevery-v15.0.r1168-release.apk",
+    "486f5bb60d3a5668f66088bf9363335da678825f214eebc44c48122b819d85d2"
+  ],
+  "next": [
+    "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.47-next/shizuku-v14.0.47-next.apk",
+    "4430a6ec863222243968698d2c4b33e92d607e40f2e94ab4e34e2f8bf6ce7196"
+  ]
+}
