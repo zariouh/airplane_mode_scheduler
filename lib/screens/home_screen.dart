@@ -171,8 +171,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               'Allow root access to switch automatically.',
             AirplaneControlAccess.denied =>
               'Restore root access to switch automatically.',
+            AirplaneControlAccess.unavailable
+                when snapshot.method != SwitchingMethod.root =>
+              'Check ${snapshot.method.label} in Permissions.',
             AirplaneControlAccess.unavailable =>
-              'Automatic switching needs a rooted phone.',
+              'Choose a switching method in Permissions.',
             AirplaneControlAccess.unsupported =>
               'Airplane-mode control is unavailable.',
             AirplaneControlAccess.unverified =>

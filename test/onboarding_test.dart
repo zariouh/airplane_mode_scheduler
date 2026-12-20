@@ -81,6 +81,14 @@ class SetupService extends SchedulerService {
     if (method == 'diagnostic') {
       data = {...data, 'switchingCapability': capability};
     }
+    if (method == 'selectSwitching') {
+      data = {
+        ...data,
+        'switchingMethod': args!['method'],
+        'switchingStatus': 'permission',
+        'root': 'unavailable',
+      };
+    }
     if (method == 'configureNotifications') {
       mutations.add(args);
       data = {
@@ -170,6 +178,7 @@ void main() {
       await tester.scrollUntilVisible(target, 120);
     }
     await tester.ensureVisible(target.last);
+    await tester.pumpAndSettle();
     await tester.tap(target.last);
     await tester.pumpAndSettle();
   }
@@ -185,11 +194,55 @@ void main() {
 
   Finder navigation(String label) => find.widgetWithText(FilledButton, label);
 
+  for (final method in [SwitchingMethod.nightzuku, SwitchingMethod.assistant]) {
+    testWidgets('explicit consent and scoped setup for ${method.label}', (
+      tester,
+    ) async {
+      final service = SetupService();
+      await show(tester, service, SetupStage.pending);
+      for (final decision in ['Cancel', 'Continue']) {
+        await tap(tester, 'Switching method');
+        await tap(tester, method.label);
+        expect(
+          find.textContaining('airplane mode may stay on'),
+          findsOneWidget,
+        );
+        await tap(tester, decision);
+        if (decision == 'Cancel') {
+          expect(service.methods, isNot(contains('selectSwitching')));
+          expect(find.text('Root access'), findsOneWidget);
+        }
+      }
+      expect(service.data['switchingMethod'], method.name);
+      expect(find.text('Root access'), findsNothing);
+      await tap(
+        tester,
+        method == SwitchingMethod.assistant
+            ? 'Open default apps'
+            : 'Allow access',
+      );
+      expect(service.openings, [
+        method == SwitchingMethod.assistant
+            ? 'assistantSettings'
+            : 'nightPermission',
+      ]);
+    });
+  }
+
+  testWidgets('switching selection cannot abandon restoration', (tester) async {
+    final service = SetupService(data: {'restorationOwned': true});
+    await show(tester, service, SetupStage.pending);
+    await tap(tester, 'Switching method');
+    await tap(tester, 'Nightzuku');
+    expect(find.textContaining('Finish the current session'), findsOneWidget);
+    expect(service.methods, isNot(contains('selectSwitching')));
+  });
+
   void expectSinglePage() {
     for (final label in [
       'Go Airplane',
       'Schedule airplane mode to turn on and off automatically.',
-      'Requires a rooted Android phone.',
+      'Choose root access or an experimental non-root method.',
       'Essential access',
       'Root access',
       'Alarms & reminders',
@@ -804,6 +857,9 @@ void main() {
           isFocusable: true,
         ),
       );
+      // The switching method picker precedes the notification controls.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);

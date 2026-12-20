@@ -6,6 +6,7 @@ import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/switching_method.dart';
 import '../widgets/notification_preferences.dart';
 
 enum SetupStage {
@@ -169,7 +170,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
       AirplaneControlAccess.unavailable => (
         _Access.retry,
-        'Root unavailable. Automatic switching needs a rooted phone.',
+        'Root unavailable. Choose a switching method in Permissions.',
       ),
       AirplaneControlAccess.unverified => (
         _Access.retry,
@@ -236,79 +237,87 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(
                 Space.section,
                 Space.panel,
                 Space.section,
                 Space.section,
               ),
-              children: [
-                _welcome(theme),
-                const SizedBox(height: Space.panel),
-                const _SetupHeading('Essential access'),
-                Panel(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _Capability(
-                        key: const ValueKey('root-capability'),
-                        title: 'Root access',
-                        icon: Icons.security_outlined,
-                        access: root.$1,
-                        description: root.$2,
-                        onTap: _accessAction(
-                          root.$1,
-                          snapshot == null
-                              ? _refresh
-                              : () => _run(
-                                  _Request.root,
-                                  () => _authorize(snapshot),
-                                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _welcome(theme),
+                  const SizedBox(height: Space.panel),
+                  const _SetupHeading('Essential access'),
+                  Panel(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        if (snapshot != null) SwitchingMethodRow(snapshot),
+                        if (snapshot != null &&
+                            snapshot.method != SwitchingMethod.root)
+                          ExperimentalAccess(snapshot)
+                        else
+                          _Capability(
+                            key: const ValueKey('root-capability'),
+                            title: 'Root access',
+                            icon: Icons.security_outlined,
+                            access: root.$1,
+                            description: root.$2,
+                            onTap: _accessAction(
+                              root.$1,
+                              snapshot == null
+                                  ? _refresh
+                                  : () => _run(
+                                      _Request.root,
+                                      () => _authorize(snapshot),
+                                    ),
+                            ),
+                          ),
+                        const _SetupDivider(),
+                        _Capability(
+                          key: const ValueKey('alarms-capability'),
+                          title: 'Alarms & reminders',
+                          icon: Icons.alarm_outlined,
+                          access: alarms.$1,
+                          description: alarms.$2,
+                          onTap: _accessAction(
+                            alarms.$1,
+                            snapshot == null
+                                ? _refresh
+                                : () => _run(_Request.alarms, _openAlarms),
+                          ),
                         ),
-                      ),
-                      const _SetupDivider(),
-                      _Capability(
-                        key: const ValueKey('alarms-capability'),
-                        title: 'Alarms & reminders',
-                        icon: Icons.alarm_outlined,
-                        access: alarms.$1,
-                        description: alarms.$2,
-                        onTap: _accessAction(
-                          alarms.$1,
-                          snapshot == null
-                              ? _refresh
-                              : () => _run(_Request.alarms, _openAlarms),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: Space.section),
-                const _SetupHeading('Notifications', optional: true),
-                _notifications(snapshot),
-                if (_notice case final notice?) ...[
-                  const SizedBox(height: Space.row),
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      notice,
-                      style: TextStyle(color: theme.colorScheme.error),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: Space.section),
+                  const _SetupHeading('Notifications', optional: true),
+                  _notifications(snapshot),
+                  if (_notice case final notice?) ...[
+                    const SizedBox(height: Space.row),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        notice,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: Space.section),
+                  if (ready)
+                    FilledButton(
+                      onPressed: finish,
+                      child: const Text('Open schedules'),
+                    )
+                  else
+                    FilledButton.tonal(
+                      onPressed: finish,
+                      child: const Text('Explore the app'),
+                    ),
                 ],
-                const SizedBox(height: Space.section),
-                if (ready)
-                  FilledButton(
-                    onPressed: finish,
-                    child: const Text('Open schedules'),
-                  )
-                else
-                  FilledButton.tonal(
-                    onPressed: finish,
-                    child: const Text('Explore the app'),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -357,7 +366,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const Text('Schedule airplane mode to turn on and off automatically.'),
       const SizedBox(height: Space.xs),
       Text(
-        'Requires a rooted Android phone.',
+        'Choose root access or an experimental non-root method.',
         style: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
