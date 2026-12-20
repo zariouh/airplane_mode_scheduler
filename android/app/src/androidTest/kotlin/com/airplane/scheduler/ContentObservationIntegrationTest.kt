@@ -1,6 +1,9 @@
 package com.airplane.scheduler
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlarmManager
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityNodeInfo
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
@@ -197,7 +200,19 @@ class ContentObservationIntegrationTest {
         // Second instrumentation invocation starts a new application process.
         if (InstrumentationRegistry.getArguments().getString("reopen") == "true") {
             verify(call("snapshot"), "smart", 5)
+            DatabaseHelper(context).use { db ->
+                val saved = db.schedules().single()
+                assertEquals("upgrade-schedule", saved["id"])
+                assertEquals(0L, saved["isEnabled"])
+                assertEquals("Evening", saved["name"])
+            }
+            verifyFlutterSummary()
             return
+        }
+        DatabaseHelper(context).use { db ->
+            val id = db.save(SchedulePreset.WIND_DOWN.defaults() +
+                mapOf("name" to "Evening", "id" to "upgrade-schedule"), java.time.Instant.now())
+            db.setEnabled(id, false)
         }
         // Existing 1.16.1 storage, before any preferences are changed.
         check(prefs.edit().putString("interruptionPolicy", "smart").putInt("interruptionDelay", 5).commit())
@@ -210,6 +225,35 @@ class ContentObservationIntegrationTest {
             }
         }
         assertTrue(call("diagnosticReport")["report"].toString().contains("root switching jobs=0"))
+    }
+
+    // Exercise the actual app and channel, not just a Kotlin map or a mock messenger.
+    private fun verifyFlutterSummary() {
+        LaunchSetupStore(context).save(LaunchStage.COMPLETE)
+        val ui = instrumentation.uiAutomation
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        }
+        val activity = instrumentation.startActivitySync(
+            Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        fun find(label: String): AccessibilityNodeInfo? {
+            fun visit(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                if (node == null) return null
+                if (listOf(node.text, node.contentDescription).any { it?.contains(label) == true }) return node
+                for (i in 0 until node.childCount) visit(node.getChild(i))?.let { return it }
+                return null
+            }
+            return visit(ui.windows.mapNotNull { it.root }.firstOrNull { it.packageName == context.packageName })
+        }
+        try {
+            await("Flutter navigation") { find("Add schedule") != null && find("Settings") != null }
+            val bounds = Rect()
+            requireNotNull(find("Settings")).getBoundsInScreen(bounds)
+            shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
+            await("Saved mode and delay in Flutter Settings") { find("When locked · Wait at least 5 minutes") != null }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
     }
 
     @Test fun seedConfirmedLossForColdRepair() {

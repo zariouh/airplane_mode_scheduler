@@ -71,7 +71,7 @@ wait_for_boot
 "$adb" shell cmd statusbar disable-for-setup false
 "$adb" shell wm dismiss-keyguard
 "$adb" shell input keyevent KEYCODE_WAKEUP
-"$adb" install -r -g build/app/outputs/apk/debug/app-debug.apk
+"$adb" install -r -g "${UPGRADE_APK:-build/app/outputs/apk/debug/app-debug.apk}"
 "$adb" install -r -g build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # Exercise the existing integration suite with the normal manifest first.
 runner=com.airplane.scheduler.test/androidx.test.runner.AndroidJUnitRunner
