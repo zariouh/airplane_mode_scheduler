@@ -4,6 +4,8 @@ on:
     branches: [experimental/non-root-automation]
     paths: ['tool/switching/**', '.github/workflows/switching.yml']
 permissions:
+env:
+  SOURCE_COMMIT: ${{ github.sha }}
   contents: read
 jobs:
   nonroot:
