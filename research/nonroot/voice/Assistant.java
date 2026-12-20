@@ -9,6 +9,9 @@ import android.util.Log;
 
 public final class Assistant extends VoiceInteractionService {
     static Assistant current;
+    // Only bridge a cold process race. Never defer ON, never replay an
+    // arbitrary request on a later service connection.
+    static long awaitingEnd, waitingUntil;
     static String token;
     static boolean target;
     static long expires;
@@ -38,6 +41,13 @@ public final class Assistant extends VoiceInteractionService {
         current=this;
         registerReceiver(listener,new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED),Context.RECEIVER_EXPORTED);
         log(this,"ready");
+        long end = awaitingEnd;
+        awaitingEnd = 0;
+        if (end > 0 && end == prefs(this).getLong("armed",0) && now() <= waitingUntil &&
+                prefs(this).getBoolean("owed",false) && state(this)==1) {
+            log(this,"resume same OFF after ready");
+            request(this,false);
+        }
     }
     public void onShutdown() {
         if (current==this) { current=null;token=null;unregisterReceiver(listener); }
