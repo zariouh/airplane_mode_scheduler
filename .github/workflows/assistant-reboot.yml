@@ -1,4 +1,4 @@
-name: Assistant automatic overdue OFF lab
+name: Assistant Settings selection and idle OFF lab
 on:
   push:
     branches: [research/non-root-alternatives]
@@ -24,7 +24,9 @@ jobs:
           API: ${{ matrix.api }}
           LAB_OUT: ${{ runner.temp }}/lab
         run: |
-          python3 ../../alternatives/assistant/prepare.py
+          sed -i '/^try: swipe()/,$d' trial_voice.py
+          cp ../../alternatives/assistant/chooser.py .
+          sed -i 's/trial_voice.py/chooser.py/' avd.sh
           bash avd.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
