@@ -8,6 +8,11 @@ public final class Control extends BroadcastReceiver {
     public void onReceive(Context c,Intent i){
         if(!emulator())return;
         log(c,"control");
+        if(i.getBooleanExtra("exit",false)){
+            log(c,"simulate process loss");
+            android.os.Process.killProcess(android.os.Process.myPid());
+            return;
+        }
         if(i.getBooleanExtra("recover",false)){request(c,false);return;}
         if(state(c)!=0 || current==null)return;
         long at=now();

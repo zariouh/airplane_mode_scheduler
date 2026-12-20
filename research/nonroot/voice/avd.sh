@@ -12,7 +12,7 @@ if [[ ${1:-} != run ]]; then
     sdkmanager --install "platforms;android-36" "build-tools;35.0.0" emulator "$image"
     echo no | avdmanager create avd -n trial -k "$image" --device pixel_6
     bash build.sh
-    exec timeout -k 5s 230s bash "$0" run
+    exec timeout -k 5s 155s bash "$0" run
 fi
 emulator -avd trial -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -memory 2560 -cores 2 -gpu swiftshader_indirect >"$RUNNER_TEMP/emu.log" 2>&1 &
 pid=$!
