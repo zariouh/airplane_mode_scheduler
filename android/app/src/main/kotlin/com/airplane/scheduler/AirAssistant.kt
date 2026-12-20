@@ -3,7 +3,7 @@ package com.airplane.scheduler
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -39,6 +39,7 @@ class AirAssistant : VoiceInteractionService() {
     override fun onDestroy() { release(); super.onDestroy() }
 
     internal class Ticket(val request: SwitchRequest) {
+        @Volatile var cancelled = false
         var shown = false
         val nonce = UUID.randomUUID().toString()
         val done = CountDownLatch(1)
@@ -63,6 +64,7 @@ class AirAssistant : VoiceInteractionService() {
             intent(false).addCategory(Intent.CATEGORY_VOICE).resolveActivity(c.packageManager) != null
 
         private fun present(ticket: Ticket) {
+            if (ticket.cancelled || ticket.request.expired()) return
             val service = active ?: return // onReady will continue the bounded request
             ticket.shown = true
             runCatching {
@@ -78,6 +80,7 @@ class AirAssistant : VoiceInteractionService() {
                 present(ticket)
             }
             if (!ticket.done.await(7500, MILLISECONDS)) {
+                ticket.cancelled = true
                 main.post { if (pending === ticket) pending = null }
                 error("Assistant unavailable")
             }
@@ -98,18 +101,19 @@ class AirSessions : VoiceInteractionSessionService() {
             super.onShow(args, flags)
             val nonce = args?.getString("command")
             if (nonce == null) {
-                setUiEnabled(true)
+                if (Build.VERSION.SDK_INT >= 26) setUiEnabled(true)
                 setContentView(panel())
                 return
             }
-            setUiEnabled(false)
+            if (Build.VERSION.SDK_INT >= 26) setUiEnabled(false)
             val ticket = AirAssistant.pending
-            if (ticket == null || ticket.nonce != nonce || ticket.request.expired()) { finish(); return }
+            if (ticket == null || ticket.cancelled || ticket.nonce != nonce || ticket.request.expired()) { finish(); return }
             AirAssistant.pending = null
             val request = ticket.request
             try {
                 check(AirAssistant.active != null && AirAssistant.selected(context))
                 request.authorize()?.let { ticket.finish(it, false); finish(); return }
+                check(!ticket.cancelled && !request.expired())
                 request.dispatched()
                 startVoiceActivity(AirAssistant.intent(request.target))
                 ticket.finish(null, true)

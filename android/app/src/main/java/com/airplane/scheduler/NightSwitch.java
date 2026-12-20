@@ -5,6 +5,7 @@ import java.util.concurrent.TimeUnit;
 
 // A single, private Shizuku UserService connection. No strings, file paths
 // or shell text from the caller. Only two fixed transactions are accepted.
+@android.annotation.TargetApi(28) // Only bound after checking signing identity on Android 9+.
 public final class NightSwitch extends Binder {
     static final String TAG = "com.airplane.scheduler.NightSwitch";
     public NightSwitch() {
@@ -27,7 +28,7 @@ public final class NightSwitch extends Binder {
         data.enforceInterface(TAG);
         // The binder is only handed out by Shizuku to this app. Also require
         // the app UID that the shell-side package manager resolves.
-        if (used || android.os.Process.myUid() != 2000) throw new SecurityException();
+        if (Build.VERSION.SDK_INT < 28 || used || android.os.Process.myUid() != 2000) throw new SecurityException();
         used = true;
         try {
             java.lang.Process check = new ProcessBuilder("/system/bin/cmd", "package", "list", "packages",

@@ -26,7 +26,11 @@ class NightProvider : ShizukuProvider() {
         if (Binder.getCallingUid() != 2000) return null
         val identity = Binder.clearCallingIdentity()
         return try {
-            if (Night.trustIssue(c) != null) null else super.call(method, arg, extras)
+            if (Night.trustIssue(c) != null) null else {
+                val prefs = c.getSharedPreferences("native_scheduler", 0)
+                if (Switching.selected(prefs) == Switching.NIGHT) SchedulerRuntime.get(c).listenForNight()
+                super.call(method, arg, extras)
+            }
         } finally {
             Binder.restoreCallingIdentity(identity)
         }
@@ -55,13 +59,13 @@ internal object Night {
             null else "untrusted"
     }
 
-    fun access(c: Context) = trustIssue(c) == null && c.checkSelfPermission(PERMISSION) == 0
+    fun access(c: Context) = trustIssue(c) == null && c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     fun status(c: Context): String = trustIssue(c) ?: runCatching {
         when {
             !Shizuku.pingBinder() -> "offline"
             Shizuku.getUid() != 2000 -> "untrusted"
-            c.checkSelfPermission(PERMISSION) != 0 || Shizuku.checkSelfPermission() != 0 -> "permission"
+            c.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED || Shizuku.checkSelfPermission() != 0 -> "permission"
             else -> "ready"
         }
     }.getOrDefault("offline")

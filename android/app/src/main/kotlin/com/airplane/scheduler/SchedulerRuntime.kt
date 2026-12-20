@@ -83,7 +83,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     }
 
     private var nightListening = false
-    private fun watchAccess() {
+    @Synchronized fun listenForNight() {
         if (!nightListening && mode.method == Switching.NIGHT) {
             nightListening = true
             Night.listen(context)
@@ -94,8 +94,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
         val state = loadSession()
         val ready = mode.available()
         diagnostics.add("Switching method=${mode.method.wire} available=$ready")
-        if (foreground || ready && (state.owned || state.scheduledOffAt != null)) reconcile("switching access")
-        else emptyMap()
+        if (ready && (state.owned || state.scheduledOffAt != null)) reconcile("switching access")
+        else reconcile("switching access", observationOnly = true)
     }
 
     fun visible(value: Boolean) = enqueue("activity visibility", safetyRecovery = false) {
@@ -342,7 +342,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         "\nQuick session=${timing.temporary.quick?.id} quickEnd=${timing.temporary.quick?.end} " +
                         "effectiveOff=${next.nextOff} nextOn=${next.nextOn} nextEnd=${next.nextSessionEnd} " +
                         "oneTimeChanges=${timing.temporary.exceptions.map { "${it.schedule.hashCode()}/${it.date}/${it.delay ?: "skip"}" }}\n" +
-                        "\nProcess setting reads=${mode.reads.get()} root switching jobs=${mode.jobs.get()} " +
+                        "\nProcess setting reads=${mode.reads.get()} switching method=${mode.method.wire} status=${mode.method.status(context)} ${mode.method.wire} switching jobs=${mode.jobs.get()} " +
                         "observation wake locks=0 last monitor read=${time("sessionReadAt")} " +
                         "setting=${prefs.getString("sessionReadValue", "unknown")}\n" +
                         monitor.report() + diagnostics.processHistory()))
@@ -368,6 +368,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun control(method: String, result: (Map<String, Any?>) -> Unit) {
         enqueue(method, { response -> if ("error" in response) result(response) }) {
             val authorize = method == "requestRoot"
+            require(mode.method == Switching.ROOT) { "Choose root access first." }
             val started = mode.control(if (authorize) RootControl.AUTHORIZE else RootControl.PROBE) { operation ->
                 enqueue("$method completion", result) {
                     mode.finishControl()
@@ -698,7 +699,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             opportunisticAuto = monitor.evaluation(opportunistic = true)?.takeIf { it.alarmAt == null }
         } else if (observationOnly) checkedSetting = mode.observe()
 
-        watchAccess()
+        listenForNight()
         val authorized = mode.authorizedBefore()
         if (mode.checkingRoot()) deferredWhileCheckingRoot = true
         val exact = alarms.hasExactAccess()
@@ -710,7 +711,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
         val previous = loadArmed()
         val registered = previous.associateBy { it.id to it.edge }
-        val armed = if (exact && authorized) plan.nextEdges.mapNotNull { transition ->
+        // A temporary loss of the selected service must not remove existing OFF protection.
+        val protect = mode.method != Switching.ROOT && (state.owned || state.scheduledOffAt != null)
+        val armed = if (exact && (authorized || protect)) plan.nextEdges.mapNotNull { transition ->
             val old = registered[transition.rule.id to transition.edge]
             if (initializedAlarms && old?.matches(transition) == true) return@mapNotNull old
             val generation = UUID.randomUUID().toString()
@@ -728,7 +731,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             diagnostics.add("Schedule cancellation schedule=${old.id.hashCode()} edge=${old.edge} " +
                 "expected=${old.at} generation=${old.generation?.take(8)} accepted=${alarms.cancel(old)}")
         }
-        val ready = exact && authorized && armed.size == plan.nextEdges.size
+        val registeredAll = exact && armed.size == plan.nextEdges.size
+        val ready = registeredAll && authorized
         val rebase = scheduleEdited || source in setOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)
         var outcome: Operation? = null
         var resumeNow = resume
@@ -878,7 +882,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             // A successful rollback must not erase the failure that required it.
             if (outcome == null || outcome?.outcome == Outcome.SUCCESS) outcome = result
         })
-        var current = engine.reconcile(state, plan, now, ready, rebaseOverride = rebase, resume = resumeNow,
+        var current = engine.reconcile(state, plan, now, ready || (state.owned && protect && registeredAll),
+            accessRestored = protect && state.retryCount > 0 && mode.available(),
+            rebaseOverride = rebase, resume = resumeNow && authorized,
             scheduleEdited = scheduleEdited, confirmedWindow = confirmedWindow,
             observationOnly = readOnly, adoptObservedOn = adoptObservedOn)
         if (adoptObservedOn && !state.owned && current.owned && !established) {

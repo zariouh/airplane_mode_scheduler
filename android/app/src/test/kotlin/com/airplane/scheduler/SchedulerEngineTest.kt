@@ -559,6 +559,23 @@ class SchedulerEngineTest {
         }
     }
 
+    @Test fun authorityReturnAfterExhaustionIsBoundedAndRequiresOwnership() {
+        val port = FakePort(actual = true)
+        port.off = Operation(Outcome.UNSUPPORTED, observed = true)
+        val engine = SchedulerEngine(port)
+        val exhausted = SessionState(owned = true, observed = true, retryCount = SchedulerEngine.RETRY_DELAYS.size + 1)
+        engine.reconcile(exhausted, ended, end, true)
+        engine.reconcile(exhausted.copy(owned = false), ended, end, true, accessRestored = true)
+        engine.reconcile(exhausted, active, now, true, accessRestored = true)
+        assertTrue(port.actions.isEmpty())
+        val result = engine.reconcile(exhausted, ended, end, true, accessRestored = true)
+        assertEquals(exhausted.retryCount + 1, port.stateAtToggle!!.retryCount)
+        assertNull(result.retryAt)
+        assertTrue(result.owned)
+        SchedulerEngine(port).reconcile(result, ended, end.plusSeconds(65), true, accessRestored = true)
+        assertEquals(listOf("toggle:false"), port.actions)
+    }
+
     internal class FakePort(var actual: Boolean? = false) : SchedulerPort {
         val actions = mutableListOf<String>()
         val recorded = mutableListOf<Operation>()

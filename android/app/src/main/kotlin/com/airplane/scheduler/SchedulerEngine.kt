@@ -79,6 +79,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         confirmedWindow: Boolean = false,
         observationOnly: Boolean = false,
         adoptObservedOn: Boolean = false,
+        accessRestored: Boolean = false,
     ): SessionState {
         val observed = port.observe()
         if (observationOnly) {
@@ -191,7 +192,14 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
             ) {
                 return if (resume && observed == false) start(state, now, end) else state
             }
-            if (state.retryCount >= RETRY_DELAYS.size + 1) return state
+            // One final OFF when a non-root service returns after the retry budget.
+            // restore() persists the increment before dispatch. No new retry chain.
+            val exhausted = RETRY_DELAYS.size + 1
+            if (state.retryCount >= exhausted) {
+                if (accessRestored && state.retryCount == exhausted && observed == true &&
+                    plan.active.isEmpty() && !state.keepOn && !port.busy()) return restore(state, now)
+                return state
+            }
             if (state.retryAt?.let { it > now } == true) {
                 port.armRetry(state.retryAt)
                 return state
@@ -278,7 +286,7 @@ internal class SchedulerEngine(private val port: SchedulerPort) {
         val before = port.observe()
         val boundary = plan.automationBoundary()
         if (port.busy() || state.command?.orphanDeadline(now) != null) return state to Operation(
-            Outcome.PARTIAL, "The previous root command is still running. Try again when it finishes.", before, pending = true,
+            Outcome.PARTIAL, "The previous command is still running. Wait for it to finish.", before, pending = true,
         )
         if (takeOver) {
             if ((!state.owned && state.scheduledOffAt == null) || before != true || state.pendingOn ||
