@@ -1,0 +1,31 @@
+name: Isolated non-root connectivity lab
+on:
+  push:
+    branches: [research/non-root-automation]
+    paths: ['research/nonroot/src/**', 'research/nonroot/*.sh', 'research/nonroot/trial.py', '.github/workflows/nonroot-lab.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/research/non-root-automation'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated emulator only
+        working-directory: research/nonroot
+        env:
+          API: ${{ matrix.api }}
+          LAB_OUT: ${{ runner.temp }}/lab
+        run: bash avd.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: evidence-${{ matrix.api }}
+          path: ${{ runner.temp }}/trial-*.txt
