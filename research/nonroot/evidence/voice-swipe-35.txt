@@ -1,0 +1,43 @@
+ 38.24 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 40.31 Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1730 ms
+ 41.06 clean mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 41.71 add
+ 43.78 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 43.85 process u0_a209       2408 lab.voice
+ 44.73 memory KiB TOTAL     5766     3120        8        0   106140    16449     7244     4216
+           TOTAL PSS:     5766            TOTAL RSS:   106140      TOTAL SWAP (KB):        0
+ 46.13 Lock screen disabled set to false
+ 48.72 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 58.94 keyguard ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 59.11 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 63.82 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 63.87 process
+ 64.08 memory KiB
+ 71.79 after original OFF mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Active default network: none 0
+ 71.82 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 71.85 process u0_a209       3804 lab.voice
+ 71.90 memory KiB TOTAL     4938     3160       48      251    87164    16377     7140     4248
+           TOTAL PSS:     4938            TOTAL RSS:    87164       TOTAL SWAP PSS:      251
+--------- beginning of main
+I/VoiceLab( 2408): t=40498 pid=2408 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2408): t=41242 pid=2408 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2408): t=42757 pid=2408 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2408): t=46916 pid=2408 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2408): t=47028 pid=2408 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2408): t=52489 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2408): t=52562 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2408): t=53556 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2408): t=53770 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 framework event=true
+I/VoiceLab( 2408): t=57394 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 control
+I/VoiceLab( 2408): t=57395 pid=2408 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 simulate process loss
+I/VoiceLab( 3804): t=64481 pid=3804 uid=10209 active=false interactive=false locked=true idle=false saver=false mode=1 request on=false
+I/VoiceLab( 3804): t=64485 pid=3804 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 ready

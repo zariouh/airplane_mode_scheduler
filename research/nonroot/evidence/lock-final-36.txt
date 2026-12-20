@@ -1,0 +1,28 @@
+ 55.44 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 60.19 manager Performing Streamed Install
+Success
+ 66.64 app Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 6200 ms
+ 67.36 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 71.66 ADB bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~xkZYEkf-MDarHgQtV0ks3A==/moe.shizuku.privileged.api-ndUWqFGB56iEvZjPNeQnAg==/base.apk
+info: starting server...
+info: shizuku_server pid is 2543
+info: shizuku_starter exit with 0
+ 73.87 app log
+
+
+Traceback (most recent call last):
+  File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/nonroot/focused.py", line 62, in <module>
+    try: main()
+         ^^^^^^
+  File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/nonroot/focused.py", line 26, in main
+    start()
+  File "/home/runner/work/airplane_mode_scheduler/airplane_mode_scheduler/research/nonroot/trial.py", line 43, in start
+    assert sh("pidof shizuku_server").isdigit()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

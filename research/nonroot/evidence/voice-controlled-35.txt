@@ -1,0 +1,48 @@
+ 36.33 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 39.85 Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 3268 ms
+ 40.96 clean mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 41.52 add
+ 43.59 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 43.67 process u0_a209       2553 lab.voice
+ 45.49 memory KiB TOTAL     5705     3116        8        0   105800    16369     7174     4049
+           TOTAL PSS:     5705            TOTAL RSS:   105800      TOTAL SWAP (KB):        0
+ 45.66 Lock screen disabled set to false
+ 51.49 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 61.64 keyguard ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 61.74 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 66.51 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 66.53 process u0_a209       3866 lab.voice
+ 66.57 memory KiB TOTAL     4978     3152      200      158    91864    16368     7134     4123
+           TOTAL PSS:     4978            TOTAL RSS:    91864       TOTAL SWAP PSS:      158
+ 74.61 after original OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 102 Failed to write while dumping service connectivity: Broken pipe 0
+ 74.75 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 74.79 process u0_a209       3866 lab.voice
+ 74.95 memory KiB TOTAL    14174     9288     1572      147   118820    25812    16913     3944
+           TOTAL PSS:    14174            TOTAL RSS:   118820       TOTAL SWAP PSS:      147
+--------- beginning of main
+I/VoiceLab( 2553): t=41267 pid=2553 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2553): t=49550 pid=2553 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2553): t=49716 pid=2553 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2553): t=55061 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2553): t=55107 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2553): t=55547 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2553): t=55662 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 framework event=true
+I/VoiceLab( 2553): t=59957 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 control
+I/VoiceLab( 2553): t=59960 pid=2553 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 simulate process loss
+I/VoiceLab( 3866): t=62050 pid=3866 uid=10209 active=false interactive=false locked=true idle=false saver=false mode=1 simulated ready delay=5311
+I/VoiceLab( 3866): t=67061 pid=3866 uid=10209 active=false interactive=false locked=true idle=false saver=false mode=1 pending OFF awaiting role
+I/VoiceLab( 3866): t=67363 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 ready
+I/VoiceLab( 3866): t=67364 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 resume same OFF after ready
+I/VoiceLab( 3866): t=67364 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 request on=false
+I/VoiceLab( 3866): t=67378 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 3866): t=67590 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 3866): t=67888 pid=3866 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 framework event=false

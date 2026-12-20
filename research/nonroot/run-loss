@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Local JVM, Kotlin dependencies from an existing project build.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+base=${BASE_BUILD:-$PWD}
+classes=$base/build/app/tmp/kotlin-classes/release
+test -f "$classes/com/airplane/scheduler/SchedulerEngine.class"
+t=android/app/src/test/kotlin/com/airplane/scheduler
+cache=${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1
+compiler=$(find "$cache" -name '*.jar' | grep -E '/(kotlin-(compiler-embeddable|stdlib|script-runtime|daemon-embeddable)/2.2.0|kotlin-reflect/1.6.10|trove4j|kotlinx-coroutines-core-jvm|annotations/13.0)/' |paste -sd:)
+deps=$(find "$cache" -name '*.jar' |grep -E '/(kotlin-stdlib/2.2.0|junit/4.13.2|hamcrest-core/1.3)/' |paste -sd:)
+deps="$deps:$classes"
+out=$(mktemp -d)
+java -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -Xfriend-paths="$classes" -cp "$deps" -d "$out" \
+    "$t"/{SchedulerEngineTest,SchedulePlannerTest}.kt research/nonroot/Loss.kt
+java -cp "$out:$deps" com.airplane.scheduler.LossKt
+java -cp "$out:$deps" org.junit.runner.JUnitCore com.airplane.scheduler.{SchedulerEngineTest,SchedulePlannerTest}

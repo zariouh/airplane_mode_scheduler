@@ -1,0 +1,37 @@
+ 57.42 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 66.28 manager Performing Streamed Install
+Success
+ 77.79 app Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 11118 ms
+ 79.12 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 79.67 Lock screen disabled set to false
+ 81.50 ADB bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~srcgGV5yh486v1wQmP5rxw==/moe.shizuku.privileged.api--yL2La04twlstkHFbhnSBw==/base.apk
+info: starting server...
+info: shizuku_server pid is 2500
+info: shizuku_starter exit with 0
+ 87.90 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: COLD
+Activity: lab.airprobe/.Consent
+TotalTime: 4027
+WaitTime: 4031
+Complete
+ 93.88 approve official test dialog
+100.64 pid before alarm absent
+109.85 after initial ON mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 101 Failed to write while dumping service connectivity: Broken pipe 0
+109.85 app log
+--------- beginning of main
+I/AirProbe( 2592): t=84823 pid=2592 uid=10217 consent serverUid=2000 permission=-1
+I/AirProbe( 2592): t=92289 pid=2592 uid=10217 permission result=0
+I/AirProbe( 2592): t=94060 pid=2592 uid=10217 entry=smart setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 2592): t=94171 pid=2592 uid=10217 alarm target=false due=138060
+I/AirProbe( 2592): t=94188 pid=2592 uid=10217 alarm target=true due=102560
+I/AirProbe( 3474): t=107303 pid=3474 uid=10217 entry=alarm target=true lateMs=4721 setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 3474): t=107323 pid=3474 uid=10217 serverUid=2000 permission=0
+I/AirProbe( 3474): t=108210 pid=3474 uid=10217 boundMs=887
+Intent { act=android.intent.action.AIRPLANE_MODE flg=0x10 xflg=0x4 (has extras) }

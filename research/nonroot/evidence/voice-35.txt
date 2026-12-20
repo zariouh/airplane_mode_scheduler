@@ -1,0 +1,120 @@
+ 34.86 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 36.65 Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1084 ms
+ 36.98 clean mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 37.24 resolver priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true
+com.android.settings/.AirplaneModeVoiceActivity
+ 37.53 add
+ 39.60 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 39.65 process u0_a209       2317 lab.voice
+ 40.75 memory KiB TOTAL     5767     3080       16        0   106052    16385     7186     4113
+           TOTAL PSS:     5767            TOTAL RSS:   106052      TOTAL SWAP (KB):        0
+ 40.96 scenario locked
+ 41.26 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 51.13 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 62.15 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 101 Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2317): t=36387 pid=2317 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2317): t=36634 pid=2317 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2317): t=36811 pid=2317 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2317): t=39458 pid=2317 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2317): t=39489 pid=2317 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2317): t=44984 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2317): t=45135 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2317): t=45484 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2317): t=45959 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 framework event=true
+I/VoiceLab( 2317): t=56959 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 request on=false
+I/VoiceLab( 2317): t=56962 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 2317): t=57000 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 2317): t=57482 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 framework event=false
+ 62.51 scenario idle
+ 62.57 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 62.90 Now forced in to deep idle mode
+ 72.57 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 72.60 Light state: OVERRIDE, deep state: IDLE
+mForceModeManagerQuickDozeRequest: false
+mForceModeManagerOffBodyState: false
+ 83.62 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 102 Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2317): t=60783 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2317): t=60807 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2317): t=66295 pid=2317 uid=10209 active=true interactive=false locked=false idle=true saver=false mode=0 request on=true
+I/VoiceLab( 2317): t=66306 pid=2317 uid=10209 active=true interactive=false locked=false idle=true saver=false mode=0 voice action on=true
+I/VoiceLab( 2317): t=66449 pid=2317 uid=10209 active=true interactive=false locked=false idle=true saver=false mode=1 voice task finished
+I/VoiceLab( 2317): t=66851 pid=2317 uid=10209 active=true interactive=false locked=false idle=true saver=false mode=1 framework event=true
+I/VoiceLab( 2317): t=78285 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 request on=false
+I/VoiceLab( 2317): t=78287 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 2317): t=78323 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 2317): t=78801 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 framework event=false
+ 83.76 scenario loss
+ 83.80 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 93.81 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 93.84 remove
+ 95.86 role com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService
+com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService
+ 95.88 process u0_a209       2317 lab.voice
+ 95.96 memory KiB TOTAL    12397     7304      616     1787   104904    24488    16836     2851
+           TOTAL PSS:    12397            TOTAL RSS:   104904       TOTAL SWAP PSS:     1787
+104.81 after OFF mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2317): t=82038 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2317): t=82042 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2317): t=87540 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2317): t=87547 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2317): t=87610 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2317): t=88062 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 framework event=true
+I/VoiceLab( 2317): t=99539 pid=2317 uid=10209 active=false interactive=false locked=false idle=false saver=false mode=1 request on=false
+104.94 add
+106.96 role lab.voice/.Assistant
+lab.voice/.Assistant
+106.98 process u0_a209       2317 lab.voice
+107.04 memory KiB TOTAL    15022     3468     6940     1567   107868    21184    12121     4270
+           TOTAL PSS:    15022            TOTAL RSS:   107868       TOTAL SWAP PSS:     1567
+107.06 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+110.11 explicit recovery mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 103 Failed to write while dumping service connectivity: Broken pipe 0
+110.11 scenario reboot
+110.14 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+120.17 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2317): t=103191 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 ready
+I/VoiceLab( 2317): t=105295 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 control
+I/VoiceLab( 2317): t=105295 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 request on=false
+I/VoiceLab( 2317): t=105304 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 2317): t=105501 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 2317): t=105819 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 framework event=false
+I/VoiceLab( 2317): t=108378 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2317): t=108381 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2317): t=113879 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2317): t=113884 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2317): t=113918 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2317): t=114397 pid=2317 uid=10209 active=true interactive=false locked=false idle=false saver=false mode=1 framework event=true
+159.98 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+160.93 role lab.voice/.Assistant
+lab.voice/.Assistant
+161.08 process u0_a209       1255 lab.voice
+161.57 memory KiB TOTAL     7179     2968      136        0   105864    16361     7164     4020
+           TOTAL PSS:     7179            TOTAL RSS:   105864      TOTAL SWAP (KB):        0
+162.53 after reboot mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=1 mDataRegState=1 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+162.86 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+165.98 explicit recovery mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=1 mDataRegState=1 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+166.04 role lab.voice/.Assistant
+lab.voice/.Assistant
+166.09 process u0_a209       1255 lab.voice
+166.41 memory KiB TOTAL    14770     9316       56        0   134580    25820    17065     3819
+           TOTAL PSS:    14770            TOTAL RSS:   134580      TOTAL SWAP (KB):        0
+--------- beginning of main
+I/VoiceLab( 1255): t=29626 pid=1255 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 ready
+I/VoiceLab( 1255): t=35550 pid=1255 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 control
+I/VoiceLab( 1255): t=35550 pid=1255 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 request on=false
+I/VoiceLab( 1255): t=35835 pid=1255 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 1255): t=36888 pid=1255 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=0 framework event=false

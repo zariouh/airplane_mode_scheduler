@@ -1,0 +1,276 @@
+ 40.32 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 43.45 manager Performing Streamed Install
+Success
+ 46.99 probe Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 3539 ms
+ 47.71 boot mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 52.31 unprivileged mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=1 mDataRegState=1 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 52.35 NETWORK_SETTINGS Exception occurred while executing 'grant':
+java.lang.SecurityException: Permission android.permission.NETWORK_SETTINGS requested by package lab.airprobe is not a changeable permission type
+	at com.android.server.permission.a
+ 52.40 NETWORK_AIRPLANE_MODE Exception occurred while executing 'grant':
+java.lang.SecurityException: Permission android.permission.NETWORK_AIRPLANE_MODE requested by package lab.airprobe is not a changeable permission type
+	at com.android.server.permiss
+ 52.63 WRITE_SECURE_SETTINGS granted
+ 56.87 WSS only mode/wifi/voice/data/default/adbWifi 1 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 58.27 WSS cleared mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 58.27 app log
+--------- beginning of main
+I/AirProbe( 2629): t=49293 pid=2629 uid=10210 entry=ordinary setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=-1 owed=false
+I/AirProbe( 2629): t=49408 pid=2629 uid=10210 ordinary cmd exit=255
+I/AirProbe( 2629): t=49412 pid=2629 uid=10210 put denied=SecurityException
+I/AirProbe( 2629): t=49427 pid=2629 uid=10210 broadcast denied=SecurityException
+I/AirProbe( 2629): t=50277 pid=2629 uid=10210 end=ordinary target=true event=false setting=0 owed=false
+I/AirProbe( 2629): t=51433 pid=2629 uid=10210 entry=raw setting=0 interactive=true locked=false saver=false idle=false wss=0 grant=-1 owed=false
+I/AirProbe( 2629): t=51523 pid=2629 uid=10210 put=true
+I/AirProbe( 2629): t=51570 pid=2629 uid=10210 broadcast denied=SecurityException
+I/AirProbe( 2629): t=52457 pid=2629 uid=10210 end=raw target=true event=false setting=1 owed=false
+I/AirProbe( 2629): t=55118 pid=2629 uid=10210 entry=raw setting=1 interactive=true locked=false saver=false idle=false wss=0 grant=-1 owed=false
+I/AirProbe( 2629): t=55124 pid=2629 uid=10210 put=true
+I/AirProbe( 2629): t=55131 pid=2629 uid=10210 broadcast denied=SecurityException
+I/AirProbe( 2629): t=55981 pid=2629 uid=10210 end=raw target=false event=false setting=0 owed=false
+ 59.75 ADB bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~OUk7OynyFzqTUfWlh8oeeQ==/moe.shizuku.privileged.api-Vo-i3IASSi_s9KrTNlUnrg==/base.apk
+info: starting server...
+info: shizuku_server pid is 3084
+info: shizuku_starter exit with 0
+ 63.69 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: WARM
+Activity: lab.airprobe/.Consent
+TotalTime: 1655
+WaitTime: 1669
+Complete
+ 69.59 approve official test dialog
+ 70.69 app log
+--------- beginning of main
+I/AirProbe( 2629): t=60439 pid=2629 uid=10210 consent serverUid=2000 permission=-1
+I/AirProbe( 2629): t=67906 pid=2629 uid=10210 permission result=0
+ 72.82 quiet begin processes u0_a210       2629 lab.airprobe
+shell         3084 shizuku_server
+u0_a209       3185 moe.shizuku.privileged.api
+ 73.63 memKiB Native Heap     2056     2056        0        0     2056        0        0        0
+  Dalvik Heap     3844     3844        0        0     3844        0        0        0
+        TOTAL    60483    41540    14264        0   130788        0        0        0
+         Native Heap:     2056                           2056
+           TOTAL PSS:    60483            TOTAL RSS:   130788      TOTAL SWAP (KB):        0
+ 73.64 stat pid usr sys ticks 3084 12 11
+ 77.74 quiet end processes u0_a210       2629 lab.airprobe
+shell         3084 shizuku_server
+u0_a209       3185 moe.shizuku.privileged.api
+ 78.49 memKiB Native Heap     2080     2080        0        0     2080        0        0        0
+  Dalvik Heap     3960     3960        0        0     3960        0        0        0
+        TOTAL    60377    41708    13840        0   130944        0        0        0
+         Native Heap:     2080                           2080
+           TOTAL PSS:    60377            TOTAL RSS:   130944      TOTAL SWAP (KB):        0
+ 78.60 stat pid usr sys ticks 3084 12 11
+ 78.60 cycle locked
+ 79.06 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 101 Failed to write while dumping service connectivity: Broken pipe 0
+ 79.45 before kill pid 2629
+ 84.10 before alarm pid absent
+ 92.21 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 99.09 before OFF pid absent server 3084
+108.13 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 102 0
+108.13 app log
+--------- beginning of main
+I/AirProbe( 2629): t=77572 pid=2629 uid=10210 entry=arm setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 2629): t=77598 pid=2629 uid=10210 alarm target=false due=102072
+I/AirProbe( 2629): t=77605 pid=2629 uid=10210 alarm target=true due=86072
+I/AirProbe( 4198): t=86207 pid=4198 uid=10210 entry=alarm target=true lateMs=129 setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 4198): t=86212 pid=4198 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 4198): t=87284 pid=4198 uid=10210 boundMs=1072
+I/AirProbe( 4198): t=87488 pid=4198 uid=10210 target=true workerUid=2000 exit=0 totalMs=1276
+I/AirProbe( 4198): t=87498 pid=4198 uid=10210 disconnected
+I/AirProbe( 4198): t=88339 pid=4198 uid=10210 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 4380): t=102132 pid=4380 uid=10210 entry=alarm target=false lateMs=58 setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 4380): t=102133 pid=4380 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 4380): t=102450 pid=4380 uid=10210 boundMs=317
+I/AirProbe( 4380): t=102654 pid=4380 uid=10210 target=false workerUid=2000 exit=0 totalMs=521
+I/AirProbe( 4380): t=102683 pid=4380 uid=10210 disconnected
+I/AirProbe( 4380): t=103510 pid=4380 uid=10210 end=scheduled target=false event=false setting=0 owed=false
+108.27 cycle idle
+108.34 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 102 Failed to write while dumping service connectivity: Broken pipe 0
+108.38 before kill pid 4380
+108.44
+108.53 Now forced in to deep idle mode
+113.35 before alarm pid absent
+121.39 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none 0
+121.41 Light state: OVERRIDE, deep state: IDLE
+mForceModeManagerQuickDozeRequest: false
+mForceModeManagerOffBodyState: false
+128.37 before OFF pid absent server 3084
+137.49 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 103 Failed to write while dumping service connectivity: Broken pipe 0
+137.49 app log
+--------- beginning of main
+I/AirProbe( 4380): t=106547 pid=4380 uid=10210 entry=arm setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 4380): t=106550 pid=4380 uid=10210 alarm target=false due=131047
+I/AirProbe( 4380): t=106550 pid=4380 uid=10210 alarm target=true due=115047
+I/AirProbe( 4655): t=115100 pid=4655 uid=10210 entry=alarm target=true lateMs=51 setting=0 interactive=false locked=false saver=false idle=true wss=-1 grant=0 owed=false
+I/AirProbe( 4655): t=115101 pid=4655 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 4655): t=115295 pid=4655 uid=10210 boundMs=194
+I/AirProbe( 4655): t=115499 pid=4655 uid=10210 target=true workerUid=2000 exit=0 totalMs=398
+I/AirProbe( 4655): t=115514 pid=4655 uid=10210 disconnected
+I/AirProbe( 4655): t=116350 pid=4655 uid=10210 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 4856): t=131094 pid=4856 uid=10210 entry=alarm target=false lateMs=46 setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 4856): t=131095 pid=4856 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 4856): t=131259 pid=4856 uid=10210 boundMs=164
+I/AirProbe( 4856): t=131461 pid=4856 uid=10210 target=false workerUid=2000 exit=0 totalMs=366
+I/AirProbe( 4856): t=131486 pid=4856 uid=10210 disconnected
+I/AirProbe( 4856): t=132317 pid=4856 uid=10210 end=scheduled target=false event=false setting=0 owed=false
+137.74 cycle loss
+137.86 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 103 Failed to write while dumping service connectivity: Broken pipe 0
+138.06 before kill pid 4856
+142.93 before alarm pid absent
+150.92 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+150.94 stop only test server 3084
+157.89 before OFF pid absent server absent
+166.91 after OFF mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+166.91 app log
+--------- beginning of main
+I/AirProbe( 4856): t=136116 pid=4856 uid=10210 entry=arm setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 4856): t=136132 pid=4856 uid=10210 alarm target=false due=160617
+I/AirProbe( 4856): t=136178 pid=4856 uid=10210 alarm target=true due=144617
+I/AirProbe( 5300): t=144673 pid=5300 uid=10210 entry=alarm target=true lateMs=55 setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5300): t=144674 pid=5300 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 5300): t=145000 pid=5300 uid=10210 boundMs=326
+I/AirProbe( 5300): t=145211 pid=5300 uid=10210 target=true workerUid=2000 exit=0 totalMs=537
+I/AirProbe( 5300): t=145252 pid=5300 uid=10210 disconnected
+I/AirProbe( 5300): t=146066 pid=5300 uid=10210 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 5377): t=160654 pid=5377 uid=10210 entry=alarm target=false lateMs=36 setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 5377): t=163156 pid=5377 uid=10210 no server
+I/AirProbe( 5377): t=164006 pid=5377 uid=10210 end=scheduled target=false event=false setting=1 owed=true
+167.09 ADB bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~OUk7OynyFzqTUfWlh8oeeQ==/moe.shizuku.privileged.api-Vo-i3IASSi_s9KrTNlUnrg==/base.apk
+info: starting server...
+info: shizuku_server pid is 5432
+info: shizuku_starter exit with 0
+170.45 after explicit recovery entry mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 Failed to write while dumping service telephony.registry: Broken pipe mDataRegState=1 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+170.45 app log
+--------- beginning of main
+I/AirProbe( 5377): t=167312 pid=5377 uid=10210 entry=recover setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 5377): t=167312 pid=5377 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 5377): t=167506 pid=5377 uid=10210 boundMs=194
+I/AirProbe( 5377): t=167712 pid=5377 uid=10210 target=false workerUid=2000 exit=0 totalMs=400
+I/AirProbe( 5377): t=167729 pid=5377 uid=10210 disconnected
+I/AirProbe( 5377): t=168567 pid=5377 uid=10210 end=recover target=false event=false setting=0 owed=false
+170.58 cycle manager
+170.68 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 104 Failed to write while dumping service connectivity: Broken pipe 0
+170.82 before kill pid 5377
+175.70 before alarm pid absent
+183.74 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none 0
+183.76 manager force stop
+190.71 before OFF pid absent server 5432
+199.75 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 105 0
+199.75 app log
+--------- beginning of main
+I/AirProbe( 5377): t=168934 pid=5377 uid=10210 entry=arm setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5377): t=168944 pid=5377 uid=10210 alarm target=false due=193434
+I/AirProbe( 5377): t=168949 pid=5377 uid=10210 alarm target=true due=177434
+I/AirProbe( 5655): t=177479 pid=5655 uid=10210 entry=alarm target=true lateMs=43 setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5655): t=177479 pid=5655 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 5655): t=177659 pid=5655 uid=10210 boundMs=180
+I/AirProbe( 5655): t=177863 pid=5655 uid=10210 target=true workerUid=2000 exit=0 totalMs=384
+I/AirProbe( 5655): t=177871 pid=5655 uid=10210 disconnected
+I/AirProbe( 5655): t=178714 pid=5655 uid=10210 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 5740): t=193480 pid=5740 uid=10210 entry=alarm target=false lateMs=44 setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 5740): t=193480 pid=5740 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 5740): t=193724 pid=5740 uid=10210 boundMs=243
+I/AirProbe( 5740): t=193927 pid=5740 uid=10210 target=false workerUid=2000 exit=0 totalMs=446
+I/AirProbe( 5740): t=193945 pid=5740 uid=10210 disconnected
+I/AirProbe( 5740): t=194783 pid=5740 uid=10210 end=scheduled target=false event=false setting=0 owed=false
+199.92 ADB bootstrap info: starter begin
+info: killing old process...
+info: killed 5432 (shizuku_server)
+info: apk path is /data/app/~~OUk7OynyFzqTUfWlh8oeeQ==/moe.shizuku.privileged.api-Vo-i3IASSi_s9KrTNlUnrg==/base.apk
+info: starting server...
+info: shizuku_server pid is 5935
+info: shizuku_starter exit with 0
+202.87 after explicit recovery entry mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 105 Failed to write while dumping service connectivity: Broken pipe 0
+202.87 app log
+--------- beginning of main
+I/AirProbe( 5740): t=200147 pid=5740 uid=10210 entry=recover setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5740): t=200147 pid=5740 uid=10210 skip ownership
+I/AirProbe( 5740): t=200998 pid=5740 uid=10210 end=recover target=false event=false setting=0 owed=false
+202.97 cycle revoke
+203.03 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 105 0
+203.07 before kill pid 5740
+208.05 before alarm pid absent
+216.10 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+216.12 Android grant revocation
+223.06 before OFF pid absent server 5935
+232.09 after OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 106 Failed to write while dumping service connectivity: Broken pipe 0
+232.09 app log
+--------- beginning of main
+I/AirProbe( 5740): t=201239 pid=5740 uid=10210 entry=arm setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5740): t=201241 pid=5740 uid=10210 alarm target=false due=225739
+I/AirProbe( 5740): t=201242 pid=5740 uid=10210 alarm target=true due=209739
+I/AirProbe( 6022): t=209789 pid=6022 uid=10210 entry=alarm target=true lateMs=48 setting=0 interactive=false locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 6022): t=209789 pid=6022 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 6022): t=209961 pid=6022 uid=10210 boundMs=172
+I/AirProbe( 6022): t=210165 pid=6022 uid=10210 target=true workerUid=2000 exit=0 totalMs=376
+I/AirProbe( 6022): t=210192 pid=6022 uid=10210 disconnected
+I/AirProbe( 6022): t=211017 pid=6022 uid=10210 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 6115): t=225780 pid=6115 uid=10210 entry=alarm target=false lateMs=40 setting=1 interactive=false locked=false saver=false idle=false wss=-1 grant=-1 owed=true
+I/AirProbe( 6115): t=225781 pid=6115 uid=10210 serverUid=2000 permission=0
+I/AirProbe( 6115): t=225958 pid=6115 uid=10210 boundMs=177
+I/AirProbe( 6115): t=226162 pid=6115 uid=10210 target=false workerUid=2000 exit=0 totalMs=381
+I/AirProbe( 6115): t=226177 pid=6115 uid=10210 disconnected
+I/AirProbe( 6115): t=227016 pid=6115 uid=10210 end=scheduled target=false event=false setting=0 owed=false
+232.98 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: lab.airprobe/.Consent
+WaitTime: 618
+Complete
+235.30 after explicit recovery entry mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 106 Failed to write while dumping service connectivity: Broken pipe 0
+235.30 app log
+--------- beginning of main
+I/AirProbe( 6115): t=231078 pid=6115 uid=10210 consent serverUid=2000 permission=0
+I/AirProbe( 6115): t=232572 pid=6115 uid=10210 entry=recover setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=-1 owed=false
+I/AirProbe( 6115): t=232573 pid=6115 uid=10210 skip ownership
+I/AirProbe( 6115): t=233424 pid=6115 uid=10210 end=recover target=false event=false setting=0 owed=false
+235.41 cycle reboot
+235.47 before mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 106 0
+235.50 before kill pid 6115
+240.48 before alarm pid absent
+248.52 after ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+248.52 reboot while ON
+294.12 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+296.09 after reboot no server
+296.85 post-reboot mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=1 mDataRegState=1 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none 0
+302.67 app log
+--------- beginning of main
+I/AirProbe( 1736): t=43577 pid=1736 uid=10210 entry=check setting=1 interactive=true locked=true saver=false idle=false wss=-1 grant=-1 owed=true
+I/AirProbe( 1736): t=43582 pid=1736 uid=10210 binder=false
+I/AirProbe( 1736): t=43582 pid=1736 uid=10210 end=check target=false event=false setting=1 owed=true
+I/AirProbe( 1736): t=43726 pid=1736 uid=10210 entry=recover setting=1 interactive=true locked=true saver=false idle=false wss=-1 grant=-1 owed=true
+I/AirProbe( 1736): t=46231 pid=1736 uid=10210 no server
+I/AirProbe( 1736): t=47173 pid=1736 uid=10210 end=recover target=false event=false setting=1 owed=true
+303.96 ADB bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~OUk7OynyFzqTUfWlh8oeeQ==/moe.shizuku.privileged.api-Vo-i3IASSi_s9KrTNlUnrg==/base.apk
+info: starting server...
+info: shizuku_server pid is 2127
+info: shizuku_starter exit with 0
+307.78 after explicit recovery entry mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=1 mDataRegState=1 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+307.78 app log
+--------- beginning of main
+I/AirProbe( 1736): t=50838 pid=1736 uid=10210 entry=recover setting=1 interactive=true locked=false saver=false idle=false wss=-1 grant=-1 owed=true
+I/AirProbe( 1736): t=50848 pid=1736 uid=10210 serverUid=2000 permission=-1
+I/AirProbe( 1736): t=51699 pid=1736 uid=10210 end=recover target=false event=false setting=1 owed=true
+308.02 end processes u0_a210       1736 lab.airprobe
+u0_a209       1960 moe.shizuku.privileged.api
+shell         2127 shizuku_server
+308.77 memKiB Native Heap     2068     2068        0        0     2068        0        0        0
+  Dalvik Heap     3628     3628        0        0     3628        0        0        0
+        TOTAL    50315    41316      704        0   130784        0        0        0
+         Native Heap:     2068                           2068
+           TOTAL PSS:    50315            TOTAL RSS:   130784      TOTAL SWAP (KB):        0
+308.88 stat pid usr sys ticks 2127 12 7
+308.88 diagnostics
+308.88 app log

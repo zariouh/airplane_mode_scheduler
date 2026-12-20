@@ -1,0 +1,20 @@
+API 35
+Shizuku 2 normal/forced pairs; authority loss stranded ON
+  alarm to entry [129, 58, 51, 46] n=4 median=54.5 max=129 ms
+  bind request to return [1276, 521, 398, 366] n=4 median=459.5 max=1276 ms
+  server PSS (KiB) ['60483', '60377']
+assistant 2 normal/forced pairs; authority loss stranded ON
+  request to broadcast [975, 523, 556, 516] n=4 median=539.5 max=975 ms
+  app PSS after role assignment (KiB) 5767
+  OFF before natural readiness ms 4
+  controlled OFF wait to re-evaluation ms 303
+API 36
+Shizuku 2 normal/forced pairs; authority loss stranded ON
+  alarm to entry [384, 37, 51, 47] n=4 median=49 max=384 ms
+  bind request to return [1538, 585, 539, 390] n=4 median=562 max=1538 ms
+  server PSS (KiB) ['54376', '54259']
+assistant 2 normal/forced pairs; authority loss stranded ON
+  request to broadcast [926, 647, 606, 531] n=4 median=626.5 max=926 ms
+  app PSS after role assignment (KiB) 6014
+  OFF before natural readiness ms 12
+  controlled OFF wait to re-evaluation ms 296
