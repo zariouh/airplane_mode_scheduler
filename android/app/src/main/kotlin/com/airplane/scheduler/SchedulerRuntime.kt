@@ -84,6 +84,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
 
     fun visible(value: Boolean) = enqueue("activity visibility", safetyRecovery = false) {
         if (value && !foreground) opening = true
+        notices.visible(value)
         foreground = value
         configureObserver()
         emptyMap()
@@ -483,7 +484,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                             SessionMonitor.STAY_PAUSED -> if (monitor.enabled()) stayPaused(path[0], path[1], fromNotice = true)
                             SessionMonitor.DISMISS -> {
                                 val (id, token) = path
-                                if (id == "problem" || token == "active" && monitor.window?.id == id || monitor.dismiss(id, token)) {
+                                if (id == "problem" || token.startsWith("active:") && monitor.window?.id == id || monitor.dismiss(id, token)) {
                                     notices.dismiss(id, token)
                                 } else diagnostics.add("Notification dismissal ignored: stale")
                             }

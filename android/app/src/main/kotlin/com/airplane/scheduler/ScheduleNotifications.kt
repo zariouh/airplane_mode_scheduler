@@ -63,6 +63,35 @@ internal class ScheduleNotifications(private val context: Context, private val p
     private var startFailed = false
     private var reconciled = false
 
+    private var foreground = false
+
+    // These three IDs are also used for controls and persistent problems.
+    // Only remove presentations whose outcome is visible in the app.
+    fun visible(value: Boolean) = safely("visibility") {
+        foreground = value
+        if (value) {
+            cancel(UPDATE_ID)
+            if (presentation(SESSION_ID)?.startsWith("ACTIVE/") == true) cancel(SESSION_ID)
+            if (prefs.getString("noticeProblemFamily", null) == NotificationProblem.START_FAILED.name) cancel(PROBLEM_ID)
+        }
+    }
+
+    private fun presentation(id: Int) = prefs.getString("noticePresentation$id", null)
+
+    // A single bounded record per notification slot. Removing a presentation
+    // leaves its event consumed, including across process recreation.
+    private fun information(id: Int, event: String, now: Instant, end: Instant? = null): Long {
+        val elapsed = SystemClock.elapsedRealtime()
+        val until = minOf(now.toEpochMilli() + INFORMATION_MS, end?.toEpochMilli() ?: Long.MAX_VALUE)
+        if (prefs.getString("infoEvent$id", null) != event) {
+            prefs.edit().putString("infoEvent$id", event).putLong("infoUntil$id", until)
+                .putLong("infoElapsed$id", elapsed + INFORMATION_MS).apply()
+        } else if (presentation(id) == null) return 0
+        if (foreground) return 0
+        return informationRemaining(minOf(until, prefs.getLong("infoUntil$id", 0)),
+            prefs.getLong("infoElapsed$id", 0), now, elapsed)
+    }
+
     fun failedStart() { startFailed = true }
 
     fun render(state: SessionState, window: ObservationWindow?, plan: SchedulePlan, protectedOff: Instant?,
@@ -73,31 +102,52 @@ internal class ScheduleNotifications(private val context: Context, private val p
                 listOf(UPDATE_ID, 2, SESSION_ID).forEach(manager::cancel)
                 prefs.edit().putBoolean("noticesV2", true).remove("sessionNotice").apply()
             }
+            // Pre-1.17 notices have no five-minute deadline. Retire old
+            // receipts rather than granting an existing session a new timer.
+            if (!prefs.contains("infoEvent$UPDATE_ID")) cancel(UPDATE_ID)
+            if (!prefs.contains("infoEvent$PROBLEM_ID") &&
+                prefs.getString("noticeProblemFamily", null) == NotificationProblem.START_FAILED.name) cancel(PROBLEM_ID)
+            if (window != null && !prefs.contains("infoEvent$SESSION_ID") &&
+                prefs.getString("noticeStartedSession", null) == window.id && window.interruption == null &&
+                (presentation(SESSION_ID) ?: "ACTIVE/").startsWith("ACTIVE/")) {
+                cancel(SESSION_ID)
+                prefs.edit().putString("infoEvent$SESSION_ID", "${window.id}/active:${window.detectedAt}")
+                    .remove("dismissedActiveNotice").apply()
+            }
             reconciled = true
         }
         val model = sessionNotice(state, window, plan.nextOff, protectedOff, now,
             SystemClock.elapsedRealtime(), root && exact, policy, actionsAllowed)
-        val activeDismissed = model?.kind == SessionNoticeKind.ACTIVE && prefs.getString("dismissedActiveNotice", null) == model.session
         val canShowSession = available(NoticeChannel.SESSION)
         safely("session") {
-            if (model != null && !activeDismissed && canShowSession) showSession(model, now) else cancel(SESSION_ID)
+            val active = model?.kind == SessionNoticeKind.ACTIVE
+            val token = "active:${window?.detectedAt}"
+            val timeout = when {
+                model == null -> 0L
+                active -> information(SESSION_ID, "${model.session}/$token", now, model.end)
+                else -> model.end.toEpochMilli() - now.toEpochMilli()
+            }
+            if (model != null && canShowSession && timeout > 0) {
+                showSession(model, now, model.pause ?: token, timeout)
+            } else cancel(SESSION_ID)
         }
 
         val previousStartFailure = prefs.getLong("noticeStartFailureEnd", 0L)
         val end = plan.nextOff?.toEpochMilli()
-        val failed = model?.kind != SessionNoticeKind.ACTIVE && end != null &&
-            (startFailed || previousStartFailure == end)
+        val failed = model == null && end != null && (startFailed ||
+            previousStartFailure == end && presentation(PROBLEM_ID) != null &&
+                prefs.getString("noticeProblemFamily", null) == NotificationProblem.START_FAILED.name)
         startFailed = false
         val failureEnd = if (failed) requireNotNull(end) else 0L
         if (failureEnd != previousStartFailure) prefs.edit().putLong("noticeStartFailureEnd", failureEnd).apply()
-        val problem = notificationProblem(state, plan.active.isNotEmpty() || plan.nextOn != null || state.owned,
-            root, exact, failed, fresh, prefs.getString("noticeProblemFamily", null) == "restoration")
         val episode = window?.detectionProblem(policy)?.takeIf { state.owned && !state.interrupted() && !state.pendingOn }
-        safely("problem") { showProblem(problem ?: episode?.let { NotificationProblem.DETECTION }, state, episode) }
+        val problem = notificationProblem(state, plan.active.isNotEmpty() || plan.nextOn != null || state.owned,
+            root, exact, failed && episode == null, fresh, prefs.getString("noticeProblemFamily", null) == "restoration")
+        safely("problem") { showProblem(problem ?: episode?.let { NotificationProblem.DETECTION }, state, episode, now, plan.nextOff) }
         safely("receipt") { updateReceipts(state, window, model, now, plan, fresh, canShowSession) }
     }
 
-    private fun showSession(model: SessionNotice, now: Instant) {
+    private fun showSession(model: SessionNotice, now: Instant, token: String, timeout: Long) {
         val end = time(model.end, now)
         val earliest = model.earliest?.let { time(it, now) }
         val manual = if (model.resume) " Resume now turns airplane mode back on." else " Open Go Airplane to review the session."
@@ -121,14 +171,13 @@ internal class ScheduleNotifications(private val context: Context, private val p
             SessionNoticeKind.MANUAL_RESUME -> Message("Session paused",
                 end.inSentence(if (model.resume) "Resume manually · Ends at " else "Ends at "), ending)
         }
-        val token = model.pause ?: "active"
         val newInterruption = model.pause != null && model.kind != SessionNoticeKind.RESUMING &&
             prefs.getString("lastNoticeInterruption", null) != model.pause
         val key = "${model.kind}/${model.session}/$token/${model.resume}/${model.stayPaused}/${model.end}/$message"
-        publish(SESSION_ID, NoticeChannel.SESSION, key, model.kind.name) {
+        publish(SESSION_ID, NoticeChannel.SESSION, key, model.kind.name, if (model.kind == SessionNoticeKind.ACTIVE) timeout else null) {
             val b = builder(NoticeChannel.SESSION, message)
                 .setDeleteIntent(action(SessionMonitor.DISMISS, model.session, token))
-                .setTimeoutAfter((model.end.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(1))
+                .setTimeoutAfter(timeout)
                 .setSilent(!newInterruption).setOnlyAlertOnce(!newInterruption)
             if (model.resume) b.addAction(NotificationCompat.Action.Builder(0, "Resume now",
                 action(SessionMonitor.RESUME, model.session, token, model.end)).setAuthenticationRequired(true).build())
@@ -139,7 +188,8 @@ internal class ScheduleNotifications(private val context: Context, private val p
         if (newInterruption) prefs.edit().putString("lastNoticeInterruption", model.pause).apply()
     }
 
-    private fun showProblem(problem: NotificationProblem?, state: SessionState, episode: String?) {
+    private fun showProblem(problem: NotificationProblem?, state: SessionState, episode: String?,
+        now: Instant, end: Instant?) {
         val previous = prefs.getString("noticeProblemFamily", null)
         if (problem == null) {
             cancel(PROBLEM_ID)
@@ -151,12 +201,18 @@ internal class ScheduleNotifications(private val context: Context, private val p
         }
         val restoration = problem in setOf(NotificationProblem.RESTORE_ON, NotificationProblem.RESTORE_UNKNOWN,
             NotificationProblem.RESTORE_CHECKING)
-        val family = if (restoration) "restoration" else if (problem == NotificationProblem.DETECTION) "detection/$episode" else problem.name
+        val family = when {
+            restoration -> "restoration"
+            problem == NotificationProblem.DETECTION -> "detection/$episode"
+            else -> problem.name
+        }
         val token = prefs.getString("noticeProblemToken", null).takeIf { previous == family }
             ?: UUID.randomUUID().toString().also {
                 prefs.edit().putString("noticeProblemFamily", family).putString("noticeProblemToken", it).apply()
             }
-        if (!available(NoticeChannel.PROBLEMS) || prefs.getString("dismissedProblemNotice", null) == token) {
+        val timeout = if (problem == NotificationProblem.START_FAILED)
+            information(PROBLEM_ID, "failed/$end", now, end) else null
+        if (timeout == 0L || !available(NoticeChannel.PROBLEMS) || prefs.getString("dismissedProblemNotice", null) == token) {
             cancel(PROBLEM_ID)
             return
         }
@@ -179,9 +235,10 @@ internal class ScheduleNotifications(private val context: Context, private val p
         val newProblem = if (problem == NotificationProblem.DETECTION)
             prefs.getString("lastDetectionAlert", null) != episode
         else prefs.getString("lastAlertedProblemNotice", null) != token
-        publish(PROBLEM_ID, NoticeChannel.PROBLEMS, "$token/$problem/$message", problem.name) {
+        publish(PROBLEM_ID, NoticeChannel.PROBLEMS, "$token/$problem/$message", problem.name, timeout) {
             val b = builder(NoticeChannel.PROBLEMS, message).setSilent(!newProblem).setOnlyAlertOnce(!newProblem)
                 .setDeleteIntent(action(SessionMonitor.DISMISS, "problem", token))
+            if (timeout != null) b.setTimeoutAfter(timeout)
             if (restoration) b.addAction(0, "Airplane mode settings", settingsIntent(41,
                 Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), Intent(Settings.ACTION_WIRELESS_SETTINGS)))
             if (problem == NotificationProblem.ALARMS && Build.VERSION.SDK_INT >= 31) {
@@ -208,7 +265,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
             update.remove("noticeSessionId").remove("noticeSessionEnd").apply()
         }
         val receipt = prefs.getString("noticeReceiptKind", null)
-        if (!available(NoticeChannel.UPDATES) || receipt == "start" && (model?.kind != SessionNoticeKind.ACTIVE || canShowSession) ||
+        if (foreground || !available(NoticeChannel.UPDATES) || receipt == "start" && (model?.kind != SessionNoticeKind.ACTIVE || canShowSession) ||
             receipt == "end" && plan.active.isNotEmpty() || prefs.getLong("noticeReceiptUntil", 0L) <= now.toEpochMilli()) {
             cancel(UPDATE_ID)
         }
@@ -224,14 +281,15 @@ internal class ScheduleNotifications(private val context: Context, private val p
     }
 
     private fun receipt(kind: String, session: String, message: Message, now: Instant, end: Instant? = null) {
-        val expiry = minOf(now.plusSeconds(2 * 3600L), end ?: Instant.MAX)
-        publish(UPDATE_ID, NoticeChannel.UPDATES, "$kind/$session", kind) {
+        val timeout = information(UPDATE_ID, "$kind/$session", now, end)
+        if (timeout == 0L) return
+        publish(UPDATE_ID, NoticeChannel.UPDATES, "$kind/$session", kind, timeout) {
             val chosenSound = Build.VERSION.SDK_INT >= 30 &&
                 manager.getNotificationChannel(NoticeChannel.UPDATES.id)?.hasUserSetSound() == true
             builder(NoticeChannel.UPDATES, message).setSilent(!chosenSound).setAutoCancel(true)
-                .setTimeoutAfter((expiry.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(1)).build()
+                .setTimeoutAfter(timeout).build()
         }
-        prefs.edit().putString("noticeReceiptKind", kind).putLong("noticeReceiptUntil", expiry.toEpochMilli()).apply()
+        prefs.edit().putString("noticeReceiptKind", kind).putLong("noticeReceiptUntil", now.toEpochMilli() + timeout).apply()
     }
 
     fun dismiss(id: String, token: String) = safely("dismiss") {
@@ -241,9 +299,8 @@ internal class ScheduleNotifications(private val context: Context, private val p
                 cancel(PROBLEM_ID)
                 log("Notification problem dismissed")
             }
-            token == "active" -> {
-                prefs.edit().putString("dismissedActiveNotice", id).apply()
-                if (prefs.getString("noticePresentation$SESSION_ID", null)?.startsWith("ACTIVE/$id/active/") == true) cancel(SESSION_ID)
+            token.startsWith("active:") -> {
+                if (presentation(SESSION_ID)?.startsWith("ACTIVE/$id/$token/") == true) cancel(SESSION_ID)
                 log("Notification active session dismissed")
             }
             else -> if (prefs.getString("noticePresentation$SESSION_ID", null)?.contains("/$id/$token/") == true) cancel(SESSION_ID)
@@ -263,15 +320,28 @@ internal class ScheduleNotifications(private val context: Context, private val p
         return status == "available"
     }
 
-    private fun publish(id: Int, channel: NoticeChannel, key: String, state: String, build: () -> Notification) {
+    @Synchronized
+    private fun publish(id: Int, channel: NoticeChannel, key: String, state: String,
+        informationTimeout: Long? = null, build: () -> Notification) {
         val saved = "noticePresentation$id"
-        if (published[id] == key || prefs.getString(saved, null) == key && manager.activeNotifications.any { it.id == id }) return
+        if (published[id] == key) return
+        if (presentation(id) == key && (informationTimeout != null || manager.activeNotifications.any { it.id == id })) return
         manager.notify(id, build())
         published[id] = key
         prefs.edit().putString(saved, key).apply()
+        // API 24–25 ignore setTimeoutAfter. A best-effort callback while the
+        // process lives costs no wakeup and cannot cancel a replacement.
+        if (informationTimeout != null && Build.VERSION.SDK_INT < 26) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                synchronized(this) {
+                    if (presentation(id) == key) safely("timeout") { cancel(id) }
+                }
+            }, informationTimeout)
+        }
         log("Notification posted state=$state channel=${channel.id} id=$id")
     }
 
+    @Synchronized
     private fun cancel(id: Int) {
         val saved = "noticePresentation$id"
         if (published[id] == null && !prefs.contains(saved)) return

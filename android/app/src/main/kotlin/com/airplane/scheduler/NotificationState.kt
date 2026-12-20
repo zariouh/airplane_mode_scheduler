@@ -89,3 +89,10 @@ internal fun problemNotificationsEnabled(explicit: Boolean?): Boolean = explicit
 internal fun ObservationWindow.detectionProblem(policy: ResumePolicy): String? =
     repair.episode?.takeIf { repair.due == null && !contentArmed && eligible && interruption == null &&
         resumeRequest == null && policy != ResumePolicy.MANUAL && !stayPaused && remainingAttempts > 0 }
+
+internal const val INFORMATION_MS = 5 * 60_000L
+
+// Both bounds can shorten an informational notice. Neither a clock rollback
+// nor changing the scheduled end can renew the original five minutes.
+internal fun informationRemaining(until: Long, elapsedUntil: Long, now: Instant, elapsed: Long): Long =
+    minOf(until - now.toEpochMilli(), elapsedUntil - elapsed).takeIf { it in 1..INFORMATION_MS } ?: 0L
