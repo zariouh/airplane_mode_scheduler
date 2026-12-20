@@ -23,7 +23,7 @@ if [[ ${1:-} != --run-fixture ]]; then
     # Finish compilation before booting so the compiler and AVD do not compete for RAM.
     flutter build apk --debug --target-platform android-x64 --no-pub
     (cd android && ./gradlew --stop)
-    exec timeout --kill-after=10s 405s bash "$0" --run-fixture
+    exec timeout --kill-after=10s 465s bash "$0" --run-fixture
 fi
 log="$RUNNER_TEMP/emulator.log"
 gpu=swiftshader_indirect

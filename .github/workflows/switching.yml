@@ -1,8 +1,6 @@
 name: Experimental switching on stock Android
 on:
-  push:
-    branches: [experimental/non-root-automation]
-    paths: ['tool/switching/**', '.github/workflows/switching.yml']
+  workflow_call:
 permissions:
   contents: read
 env:
