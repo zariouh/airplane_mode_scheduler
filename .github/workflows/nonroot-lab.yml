@@ -2,14 +2,14 @@ name: Isolated non-root connectivity lab
 on:
   push:
     branches: [research/non-root-automation]
-    paths: ['research/nonroot/src/**', 'research/nonroot/*.sh', 'research/nonroot/trial.py', '.github/workflows/nonroot-lab.yml']
+    paths: ['research/nonroot/src/**', 'research/nonroot/*.sh', 'research/nonroot/focused.py', '.github/workflows/nonroot-lab.yml']
 permissions:
   contents: read
 jobs:
   probe:
     if: github.ref == 'refs/heads/research/non-root-automation'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:

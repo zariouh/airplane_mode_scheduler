@@ -47,8 +47,11 @@ final class Lab {
             log("binder="+Shizuku.pingBinder());
             return;
         }
-        if ((!on && !owed) || (on && (owed || before != 0))) { log("skip ownership"); return; }
+        if ((op.equals("resume") ? !owed || before!=0 : (!on && !owed) || (on && (owed || before != 0)))) { log("skip ownership"); return; }
         if (!on && before == 0) { store(c).edit().putBoolean("owed",false).commit(); log("already off"); return; }
+        if (c.checkSelfPermission("moe.shizuku.manager.permission.API_V23")!=0) {
+            log("blocked by local Android grant check"); return;
+        }
         CountDownLatch ready = new CountDownLatch(1);
         Shizuku.OnBinderReceivedListener received = ready::countDown;
         Shizuku.addBinderReceivedListenerSticky(received);
@@ -73,13 +76,17 @@ final class Lab {
             log("boundMs="+(t()-start));
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
-                if (setting(c)!=before || !Shizuku.pingBinder()) return;
+                if (setting(c)!=before || !Shizuku.pingBinder() ||
+                        c.checkSelfPermission("moe.shizuku.manager.permission.API_V23")!=0) return;
+                if (on && (c.getSystemService(PowerManager.class).isInteractive() ||
+                        !c.getSystemService(KeyguardManager.class).isKeyguardLocked())) return;
                 if (on && !store(c).edit().putBoolean("owed", true).commit()) return;
                 data.writeInterfaceToken(Switch.TAG);
                 data.writeLong(t()+1800);
                 if (!service.transact(on?1:2,data,reply,0)) throw new IllegalStateException("transaction");
                 reply.readException();
                 log("target="+on+" workerUid="+reply.readInt()+" exit="+reply.readInt()+" totalMs="+(t()-start));
+                if (op.equals("watch") && setting(c)==1) Change.watch(c);
                 if (!on && setting(c)==0) store(c).edit().putBoolean("owed",false).commit();
             } finally { data.recycle(); reply.recycle(); }
         } finally { Shizuku.unbindUserService(args,client,true); }
