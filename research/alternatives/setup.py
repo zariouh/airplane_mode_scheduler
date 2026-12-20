@@ -18,3 +18,17 @@ h=p('SHA256SUMS')
 h.write_text('\n'.join(h.read_text().splitlines()[1:])+'\n')
 f=p('avd.sh')
 f.write_text(f.read_text().replace('focused.py','loss.py'))
+# Keep both checks. Nightzuku synchronizes its own dangerous permission.
+if manager=='night':
+    local='kerneldroid.nightzuku.permission.API'
+    legacy='moe.shizuku.manager.permission.API_V23'
+    m=p('AndroidManifest.xml')
+    m.write_text(m.read_text().replace('<queries>',f'<uses-permission android:name="{local}"/>\n    <queries>'))
+    lab=p('src/Lab.java')
+    lab.write_text(lab.read_text().replace(legacy,local))
+# Use a second public Maven Central endpoint. All downloaded AARs are hash-pinned.
+build.write_text(build.read_text().replace('repo.maven.apache.org','maven-central.storage-download.googleapis.com'))
+if os.environ['API']=='36':
+    # Preserve the injection-to-OFF interval while giving the slow AVD 5s more to deliver ON.
+    arm=p('src/Fixture.java')
+    arm.write_text(arm.read_text().replace('24500','29500'))

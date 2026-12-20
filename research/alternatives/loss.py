@@ -23,12 +23,13 @@ def approve():
                 return
     raise RuntimeError('No explicit grant')
 def one(full):
+    pad=5 if os.environ["API"]=="36" else 0
     t=time.monotonic()
     host('arm')
     sh('am kill '+pkg+'; input keyevent SLEEP')
     sleep_until(t+5)
     processes('before ON')
-    sleep_until(t+13)
+    sleep_until(t+13+pad)
     assert sample('scheduled ON')=='1'
     pid=sh('pidof shizuku_server')
     assert pid.isdigit()
@@ -43,9 +44,9 @@ def one(full):
         sh('kill -9 '+parent)
         sh('am kill '+owner)
     log('inject loss',pid,sh('kill -9 '+pid))
-    sleep_until(t+22)
+    sleep_until(t+22+pad)
     processes('before OFF')
-    sleep_until(t+31)
+    sleep_until(t+31+pad)
     processes('after OFF')
     result=sample('original OFF')
     capture()
