@@ -20,7 +20,7 @@ change(kotlin, 'class MainActivity : FlutterActivity() {', '''class MainActivity
             getSharedPreferences("native_scheduler", MODE_PRIVATE).edit()
                 .putBoolean("notifications", true).putBoolean("sessionControls", false).commit()
             DatabaseHelper(this).use { db ->
-                db.addHistory(null, false, Operation(Outcome.SUCCESS, observed = false), java.time.Instant.now(), "benchmark")
+                db.writableDatabase.execSQL("INSERT INTO execution_history(enable, executedAt, outcome, source) VALUES (0,0,'success','benchmark')")
                 repeat(24) { index ->
                     db.save(mapOf("id" to "fixture-$index", "name" to "Schedule ${index + 1}",
                         "enableTime" to """{"hour":20,"minute":0}""",
@@ -34,7 +34,7 @@ change(kotlin, 'class MainActivity : FlutterActivity() {', '''class MainActivity
         }
         if (intent.getBooleanExtra("benchmarkInspect", false)) {
             DatabaseHelper(this).use { db ->
-                android.util.Log.i("LaunchBenchmark", "retainedHistory=${db.history().size}")
+                android.util.Log.i("LaunchBenchmark", "retainedHistory=${android.database.DatabaseUtils.queryNumEntries(db.readableDatabase, "execution_history")}")
             }
             val allowed = getSharedPreferences("native_scheduler", MODE_PRIVATE).getBoolean("notifications", false)
             android.util.Log.i("LaunchBenchmark", "retainedNotificationPreference=$allowed")

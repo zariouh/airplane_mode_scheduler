@@ -40,6 +40,7 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
         }
     }
 
+    // Preserve the v2 schema for upgrades and rollback. No runtime reads or writes.
     private fun createHistory(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE execution_history (
@@ -105,44 +106,6 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
 
     fun delete(id: String) {
         writableDatabase.delete("schedules", "id=?", arrayOf(id))
-    }
-
-    fun addHistory(
-        event: AlarmEvent?, enable: Boolean, operation: Operation, now: Instant, source: String,
-    ) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            val entry = ContentValues().apply {
-                put("scheduleId", event?.id)
-                put("scheduleName", event?.name)
-                put("enable", if (enable) 1 else 0)
-                put("scheduledAt", event?.at?.toEpochMilli())
-                put("executedAt", now.toEpochMilli())
-                put("observed", operation.observed?.let { if (it) 1 else 0 })
-                put("outcome", operation.outcome.name.lowercase())
-                put("reason", operation.reason)
-                put("source", source)
-            }
-            db.insertOrThrow("execution_history", null, entry)
-            if (event != null && operation.outcome == Outcome.SUCCESS) {
-                val last = ContentValues().apply { put("lastExecuted", now.toString()) }
-                db.update("schedules", last, "id=?", arrayOf(event.id))
-            }
-            db.execSQL("DELETE FROM execution_history WHERE id NOT IN (SELECT id FROM execution_history ORDER BY id DESC LIMIT 200)")
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun history(): List<Map<String, Any?>> =
-        readableDatabase.rawQuery("SELECT * FROM execution_history ORDER BY id DESC", null).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(cursor.asMap()) }
-        }
-
-    fun clearHistory() {
-        writableDatabase.delete("execution_history", null, null)
     }
 
     companion object {

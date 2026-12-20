@@ -90,7 +90,7 @@ class TemporarySchedulesIntegrationTest {
         assertTrue(TemporarySchedules.read(prefs).exceptions.isEmpty())
         assertEquals(saved["nextOff"], alarm.nextAlarmClock.triggerTime)
         assertTrue(call("diagnosticReport")["report"].toString().contains("root switching jobs=0"))
-        assertTrue((call("history")["entries"] as List<*>).any { (it as Map<*, *>)["source"] == "quick end" })
+        assertTrue(call("diagnosticReport")["report"].toString().contains("Temporary schedule change action=quick end"))
         shell("cmd connectivity airplane-mode disable")
     }
 }

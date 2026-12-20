@@ -316,11 +316,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
                         "setting=${prefs.getString("sessionReadValue", "unknown")}\n" +
                         monitor.report() + diagnostics.processHistory()))
                 }
-                "history" -> mapOf("entries" to db.history())
-                "clearHistory" -> {
-                    db.clearHistory()
-                    mapOf("entries" to emptyList<Any>())
-                }
                 "configureNotifications" -> {
                     val edit = prefs.edit().putBoolean("sessionControls", args["session"] == true)
                         .putBoolean("notifications", args["results"] == true)
@@ -397,11 +392,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
         if (clean && valid != stored) {
             check(prefs.edit().also(valid::write).commit())
             if (shift != 0L) monitor.projectQuickClock(requireNotNull(valid.quick).id, shift)
-            if (stored.quick != null && valid.quick == null) {
-                val reason = if (stored.quick.boot != boot) "Ended after reboot because elapsed timing could not be retained."
-                    else "The selected duration elapsed. Connectivity restoration is tracked separately."
-                temporaryHistory("quick complete", "Quick session", stored.quick.end, reason)
-            }
             diagnostics.add("Temporary schedules cleaned expiredQuick=${stored.quick != null && valid.quick == null} " +
                 "oneTimeChanges=${valid.exceptions.size}")
         }
@@ -446,19 +436,12 @@ internal class SchedulerRuntime private constructor(private val context: Context
             if (timing.temporary.quick != null && change.data.quick == null) {
                 monitor.continueAcrossQuickEnd(timing.plan(), change.plan, timing.now)
             }
-            temporaryHistory(change.history, change.name, change.scheduledAt, "Change accepted by the scheduler.")
-            diagnostics.add("Temporary schedule change action=${change.history} quickEnd=${change.data.quick?.end} " +
+            diagnostics.add("Temporary schedule change action=${change.action} quickEnd=${change.data.quick?.end} " +
                 "effectiveOff=${change.plan.nextOff} protectedOff=${alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at}")
             reconcile("temporary window", resume = change.resume, adoptObservedOn = change.adopt)
         }
     }
 
-    private fun temporaryHistory(source: String, name: String, at: Instant?, reason: String) {
-        val now = Instant.now()
-        val event = AlarmEvent("temporary", name, Edge.OFF, "", at ?: now)
-        runCatching { db.addHistory(event, false, Operation(Outcome.SKIPPED, reason), now, source) }
-            .onFailure { diagnostics.add("Temporary activity history unavailable type=${it.javaClass.simpleName}") }
-    }
 
     fun onBroadcast(intent: Intent, pending: BroadcastReceiver.PendingResult, liveCycle: Long? = null) {
         val deliveredAt = Instant.now()
@@ -972,7 +955,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
         saveSession(active)
         diagnostics.add("External resume confirmed source=$source pause=${monitor.window?.interruption} " +
             "remaining=${monitor.window?.remainingAttempts} submitted=false protectedOff=${plan.nextOff}")
-        record("external resume", null, true, Operation(Outcome.SUCCESS, "Android confirmed airplane mode is on.", true))
         return active
     }
 
@@ -1169,8 +1151,6 @@ internal class SchedulerRuntime private constructor(private val context: Context
     }
 
     private fun record(source: String, event: AlarmEvent?, enable: Boolean, operation: Operation) {
-        runCatching { db.addHistory(event, enable, operation, Instant.now(), source) }
-            .onFailure { Log.e(TAG, "Could not write execution history", it) }
         runCatching {
             if (enable && operation.outcome in setOf(Outcome.FAILED, Outcome.PARTIAL, Outcome.UNSUPPORTED) && !operation.pending &&
                 (event?.edge == Edge.ON || source != "manual" && loadSession().command?.purpose != CommandPurpose.MANUAL)) {
