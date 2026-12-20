@@ -20,11 +20,12 @@ def main():
     log("manager",adb("install",os.environ["LAB_OUT"]+"/manager.apk",timeout=30))
     log("app",adb("install",os.environ["LAB_OUT"]+"/probe.apk"))
     assert sample("initial")=="0"
-    log(sh("locksettings set-disabled false; settings put secure lock_screen_lock_after_timeout 0"))
     sh("appops set --uid "+pkg+" SCHEDULE_EXACT_ALARM allow")
     adb("logcat","-c")
+    time.sleep(3)  # let the fresh image finish package setup
     start()
     grant()
+    log(sh("locksettings set-disabled false; settings put secure lock_screen_lock_after_timeout 0"))
     sh("input keyevent HOME; svc wifi disable")
     t=time.monotonic()
     host("smart")
@@ -45,6 +46,7 @@ def main():
     assert "entry=content setting=0" in trace and "end=resume target=true" in trace, "No confirmed interruption cycle"
     assert "target=false workerUid=2000 exit=0" in trace
     capture()
+    if os.environ.get("API")=="36": return  # Only the missing keyguard sample
     # Second short pair tests an explicit local revocation fence.
     sh("dumpsys battery unplug; cmd power set-mode 1")
     t=time.monotonic()
