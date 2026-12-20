@@ -1,10 +1,10 @@
-name: Automatic resume hotfix pre-release
+name: Navigation and notification pre-release
 run-name: Build and verify the permanently signed ARM64 testing APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [fix/automatic-resume-preferences]
+    branches: [pre-release/navigation-and-notifications]
     paths:
       - .github/workflows/android-draft-delivery.yml
       - .github/actions/experimental-android-tools/action.yml
@@ -22,14 +22,14 @@ env:
   SOURCE_COMMIT: ${{ github.sha }}
   RELEASE_ID: '462498432'
   RELEASE_TARGET_COMMIT: e3325eac013fd2e4423025bd3eb811e97c9e0d48
-  VERSION_NAME: '1.16.2'
-  ARM64_VERSION_CODE: '2040'
-  # Public certificate fingerprint verified from the delivered 1.16.1 APK.
+  VERSION_NAME: '1.17.0'
+  ARM64_VERSION_CODE: '2041'
+  # Public certificate fingerprint verified from the delivered 1.16.2 APK.
   PREVIOUS_TEST_SIGNER_SHA256: 3ba2156fc1e40c41426299ee4d2c13dcf1f0e1a3ed09306b36829e5ad5062f5a
 
 jobs:
   android-integration:
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/automatic-resume-preferences'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/navigation-and-notifications'
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/experimental-android-tools
       - name: Exercise Resume and content observation
@@ -54,6 +55,14 @@ jobs:
           test "$ANDROID_HOME" = "$RUNNER_TEMP/android-sdk"
           if [[ -d /usr/local/lib/android/sdk ]]; then sudo rm -rf /usr/local/lib/android/sdk; fi
           sudo apt-get -o Acquire::Retries=3 update
+          if [[ "$ON_DEMAND_QA" == content ]]; then
+            # Reuse the runner's debug key for a real in-place upgrade on both APIs.
+            mkdir "$RUNNER_TEMP/previous"
+            git archive 0652da3d89fb9db67ed5e4a92c244ab3692a9694 | tar -x -C "$RUNNER_TEMP/previous"
+            (cd "$RUNNER_TEMP/previous" && flutter pub get --enforce-lockfile &&
+              flutter build apk --debug --target-platform android-x64 --no-pub)
+            export UPGRADE_APK="$RUNNER_TEMP/previous/build/app/outputs/apk/debug/app-debug.apk"
+          fi
           bash tool/test_session_emulator.sh
       - name: Retain Android integration results
         if: always()
@@ -69,7 +78,7 @@ jobs:
 
   build-and-deliver:
     needs: android-integration
-    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/fix/automatic-resume-preferences'
+    if: github.repository == 'zariouh/airplane_mode_scheduler' && github.ref == 'refs/heads/pre-release/navigation-and-notifications'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     permissions:
@@ -151,7 +160,7 @@ jobs:
           sha256sum --check "$name.sha256"
           echo "DELIVERY_NAME=$name" >> "$GITHUB_ENV"
 
-      - name: Verify and publish only the hotfix as a testing pre-release
+      - name: Verify and publish only 1.17.0 as a testing pre-release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -168,8 +177,8 @@ jobs:
           cp "$DELIVERY_NAME" "$name"
           sha256sum "$name" > "$name.sha256"
           gh release create "$tag" --draft --prerelease --latest=false --target "$SOURCE_COMMIT" \
-            --title "Go Airplane $VERSION_NAME — Automatic resume settings" \
-            --notes "Signed ARM64 testing build for rooted Android devices. Restores display of the saved resume mode and minimum wait, checks that changes were saved, and improves confirmation dialogs. Source commit $SOURCE_COMMIT." \
+            --title "Go Airplane $VERSION_NAME — Navigation and notifications" \
+            --notes "Signed ARM64 testing build for rooted Android devices. Adds a central Add schedule button, retires History and limits informational notices to five minutes. Session controls and unresolved problems stay available. Source commit $SOURCE_COMMIT." \
             "$name" "$name.sha256"
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -er --arg tag "$tag" '.[] | select(.draft and .tag_name == $tag) | .id')
           test "$id" != "$RELEASE_ID"
