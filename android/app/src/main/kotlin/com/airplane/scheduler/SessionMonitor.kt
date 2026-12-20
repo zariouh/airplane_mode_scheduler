@@ -166,7 +166,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             request.followUp == SmartFollowUp.ON_DEMAND && request.pause == w.interruption &&
             request.boot == boot && request.policy == policy() && followUp() == SmartFollowUp.ON_DEMAND &&
             w.eligible && !w.stayPaused && w.attemptAvailable && lease.earliest < lease.until && now < lease.until &&
-            w.end - System.currentTimeMillis() >= MINIMUM_REMAINING && prefs.getBoolean("rootAllowed", false) &&
+            w.end - System.currentTimeMillis() >= MINIMUM_REMAINING && Switching.selected(prefs).authorized(context, prefs) &&
             (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) &&
             (request.liveOpportunities < MAX_LIVE_OPPORTUNITIES || settling)
         if (!canObserve) {
@@ -581,7 +581,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             // An optional alarm or job cannot repair revoked switching access.
             // Reconcile this even during the first wait, independently of RESTORE.
             if (next.resumeRequest != null && (setting == true && fresh ||
-                    !prefs.getBoolean("rootAllowed", false) ||
+                    !Switching.selected(prefs).authorized(context, prefs) ||
                     Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms())) {
                 log("Auto-resume cancelled reason=${if (setting == true && fresh) "airplane mode already ON" else "missing switching or exact-alarm permission"} session=${next.id}")
                 next = next.copy(resumeRequest = null)

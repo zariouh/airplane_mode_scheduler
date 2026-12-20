@@ -82,6 +82,22 @@ internal class SchedulerRuntime private constructor(private val context: Context
         }
     }
 
+    private var nightListening = false
+    private fun watchAccess() {
+        if (!nightListening && mode.method == Switching.NIGHT) {
+            nightListening = true
+            Night.listen(context)
+        }
+    }
+    fun authorityChanged() = enqueue("switching access", safetyRecovery = false) {
+        if (mode.method == Switching.ROOT || mode.busy()) return@enqueue emptyMap()
+        val state = loadSession()
+        val ready = mode.available()
+        diagnostics.add("Switching method=${mode.method.wire} available=$ready")
+        if (foreground || ready && (state.owned || state.scheduledOffAt != null)) reconcile("switching access")
+        else emptyMap()
+    }
+
     fun visible(value: Boolean) = enqueue("activity visibility", safetyRecovery = false) {
         if (value && !foreground) opening = true
         notices.visible(value)
@@ -254,6 +270,20 @@ internal class SchedulerRuntime private constructor(private val context: Context
         enqueue(method, result, safetyRecovery = method !in setOf("detectionNotice", "smartResumeFollowUp", "temporaryPreview", "diagnosticReport")) {
             when (method) {
                 "snapshot" -> reconcile("foreground")
+                "selectSwitching" -> {
+                    val next = Switching.entries.single { it.wire == args["method"] }
+                    val session = loadSession()
+                    require(!mode.busy() && !session.owned && !session.pendingOn && session.command == null &&
+                        temporaryPlan(db.schedules(), Instant.now()).plan().active.isEmpty()) {
+                        "Finish the current session before changing switching methods."
+                    }
+                    require(mode.method != Switching.ASSISTANT || !AirAssistant.selected(context)) {
+                        "Choose another assistant in Android settings first."
+                    }
+                    next.select(context, prefs)
+                    diagnostics.add("Selected switching method=${next.wire}")
+                    reconcile("switching method")
+                }
                 "saveSchedule" -> edit {
                     rememberLegacyPresetBeforeEdit(args["id"] as? String)
                     val id = db.save(args, Instant.now())
@@ -668,12 +698,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
             opportunisticAuto = monitor.evaluation(opportunistic = true)?.takeIf { it.alarmAt == null }
         } else if (observationOnly) checkedSetting = mode.observe()
 
+        watchAccess()
         val authorized = mode.authorizedBefore()
         if (mode.checkingRoot()) deferredWhileCheckingRoot = true
         val exact = alarms.hasExactAccess()
         val access = authorized to exact
         if (authorization != access) {
-            diagnostics.add("Capabilities root=$authorized exact=$exact source=$source")
+            diagnostics.add("Capabilities method=${mode.method.wire} authorized=$authorized exact=$exact source=$source")
             if (!exact || authorization?.second == false) alarms.invalidateRecovery()
             authorization = access
         }
@@ -729,7 +760,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     live.separate && !auto.canCheckLive(SystemClock.elapsedRealtime(), separate = true)) ->
                     "screen-off opportunity expired or changed"
                 deferred?.stopped == true -> "deferred job interrupted"
-                !authorized -> "missing root authorization"
+                !authorized -> "missing switching authorization"
                 !exact -> "missing exact-alarm permission"
                 !ready -> "protected schedule alarms unavailable"
                 mode.busy() -> "command already pending"
@@ -862,7 +893,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         scheduleSettlement(current.command)
         if (event != null && outcome == null && !mode.busy() && current.command?.waiting != true) {
             val result = when {
-                !authorized -> Operation(Outcome.UNSUPPORTED, "Root authorization is unavailable", current.observed)
+                !authorized -> Operation(Outcome.UNSUPPORTED, "Switching access is unavailable", current.observed)
                 !ready -> Operation(Outcome.FAILED, "Required alarms could not be registered", current.observed)
                 else -> Operation(Outcome.SKIPPED, "This transition did not require a state change", current.observed)
             }
@@ -899,7 +930,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "maxExtension" to it.maxExtensionMinutes) },
             "upcomingOccurrences" to timing.upcoming(),
             "occurrenceExceptions" to timing.exceptions(),
-            "exact" to exact, "root" to if (authorized) "authorized" else mode.access().name.lowercase(),
+            "exact" to exact, "root" to mode.access().name.lowercase(),
+            "switchingMethod" to mode.method.wire, "switchingStatus" to mode.method.status(context),
             "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
                 current.retryCount > 0 && current.command == null)),
             "restorationOwned" to current.owned,
@@ -1002,7 +1034,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     private fun updateNotices(state: SessionState, plan: SchedulePlan, now: Instant, fresh: Boolean = true, actionsAllowed: Boolean = true) {
         runCatching {
             notices.render(state, monitor.window, plan, alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at,
-                now, mode.authorizedBefore(), alarms.hasExactAccess(), monitor.policy(), fresh, actionsAllowed)
+                now, mode.available(), alarms.hasExactAccess(), monitor.policy(), fresh, actionsAllowed)
         }.onFailure { diagnostics.add("Notification projection failed type=${it.javaClass.simpleName}") }
     }
 
@@ -1052,7 +1084,17 @@ internal class SchedulerRuntime private constructor(private val context: Context
             }
             val guard = beforeWrite.takeIf { command.target && command.purpose == CommandPurpose.SCHEDULE_START }
             if (guard != null) monitor.reserveAutomatic(id)
-            val operation = mode.submit(command, { diagnostics.add("Command id=$id $it") }, guard) { result ->
+            val protected = if (mode.method != Switching.ROOT && command.target &&
+                command.purpose == CommandPurpose.SCHEDULE_START) alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at else null
+            val epoch = automaticFence.get()
+            val finalCheck: (() -> Operation?)? = if (mode.method != Switching.ROOT && command.target &&
+                command.purpose == CommandPurpose.SCHEDULE_START) ({
+                if (protected == null || protected <= Instant.now() || !alarms.hasExactAccess() ||
+                    alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at != protected || epoch != automaticFence.get())
+                    Operation(Outcome.SKIPPED, "Session protection changed.", mode.observe())
+                else guard?.invoke()
+            }) else guard
+            val operation = mode.submit(command, { diagnostics.add("Command id=$id $it") }, finalCheck) { result ->
                 enqueue("root completion") {
                     main.removeCallbacks(soft)
                     main.removeCallbacks(hard)

@@ -68,6 +68,18 @@ class MainActivity : FlutterActivity() {
                         val installed = packageManager.getPackageInfo(packageName, 0)
                         result.success(mapOf("version" to installed.versionName))
                     }
+                    "assistantSettings" -> open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, null, result)
+                    "nightDownload" -> open(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/kerneldroid/Nightzuku/releases/tag/v13.7.1-r67-hotfix"), result)
+                    "nightPermission" -> {
+                        val prefs = getSharedPreferences("native_scheduler", MODE_PRIVATE)
+                        if (Switching.selected(prefs) != Switching.NIGHT || Night.status(this) != "permission") {
+                            result.error("unavailable", "Start Nightzuku first.", null)
+                        } else runCatching {
+                            rikka.shizuku.Shizuku.requestPermission(42)
+                            result.success(null)
+                        }.onFailure { result.error("unavailable", "Check Nightzuku access.", null) }
+                    }
                     "airplaneSettings" -> open(Settings.ACTION_AIRPLANE_MODE_SETTINGS, null, result)
                     "exactAlarmSettings" -> if (Build.VERSION.SDK_INT >= 31) {
                         open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"), result)
