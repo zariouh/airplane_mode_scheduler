@@ -137,6 +137,43 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          if (Platform.environment['SWITCHING_QA'] == '1') {
+            if (width != 390 && !(narrow && palette == Palette.violet)) return;
+            Future<void> permissions(String method, String status) async {
+              await mount(
+                values: {
+                  ...state('armed').cast<String, Object?>(),
+                  'switchingMethod': method,
+                  'switchingStatus': status,
+                  'root': status == 'ready' ? 'authorized' : 'denied',
+                },
+              );
+              await open('Permissions');
+              await show('Switching method', alignment: .22);
+            }
+
+            await permissions('root', 'ready');
+            await open('Switching method');
+            await capture('picker');
+            if (palette != Palette.violet) return;
+            if (!narrow) {
+              await tester.tap(find.text('Digital assistant'));
+              await tester.pumpAndSettle();
+              await capture('consent');
+            }
+            for (final (method, status) in [
+              ('nightzuku', 'missing'),
+              ('nightzuku', 'permission'),
+              ('assistant', 'permission'),
+              ('assistant', 'ready'),
+              ('nightzuku', 'ready'),
+            ]) {
+              await permissions(method, status);
+              await capture('$method-$status');
+            }
+            return;
+          }
+
           if (Platform.environment['CONSENT_QA'] == '1') {
             await mount(values: {'interruptionPolicy': 'manual'});
             await open('Automatic resume');

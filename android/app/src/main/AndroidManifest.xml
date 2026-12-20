@@ -8,7 +8,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <uses-permission android:name="kerneldroid.nightzuku.permission.API" />
     <queries>
+        <package android:name="kerneldroid.nightzuku"/>
+        <package android:name="moe.shizuku.privileged.api"/>
+        <intent>
+            <action android:name="android.settings.VOICE_CONTROL_AIRPLANE_MODE" />
+            <category android:name="android.intent.category.VOICE" />
+        </intent>
         <intent><action android:name="android.settings.AIRPLANE_MODE_SETTINGS" /></intent>
         <intent><action android:name="android.settings.WIRELESS_SETTINGS" /></intent>
         <intent>
@@ -25,6 +32,18 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules">
 
+        <provider android:name=".NightProvider" android:authorities="${applicationId}.shizuku"
+            android:enabled="true" android:exported="true" android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+        <service android:name=".AirAssistant" android:exported="true" android:enabled="false"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter><action android:name="android.service.voice.VoiceInteractionService"/></intent-filter>
+            <meta-data android:name="android.voice_interaction" android:resource="@xml/assistant"/>
+        </service>
+        <service android:name=".AirSessions" android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"/>
+        <service android:name=".NoAudio" android:exported="true"
+            android:permission="android.permission.BIND_SPEECH_RECOGNITION_SERVICE"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

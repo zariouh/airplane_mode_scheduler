@@ -229,7 +229,9 @@ internal class ScheduleNotifications(private val context: Context, private val p
             NotificationProblem.START_FAILED -> Message("Couldn’t turn airplane mode on", "The session could not start.")
             NotificationProblem.DETECTION -> Message("Automatic resume unavailable",
                 "Go Airplane couldn’t detect changes in the background. Open the app to check your session.")
-            NotificationProblem.ROOT -> Message("Root access needed", "Automatic switching is unavailable.")
+            NotificationProblem.ROOT -> if (Switching.selected(prefs) == Switching.ROOT)
+                Message("Root access needed", "Automatic switching is unavailable.")
+            else Message("${Switching.selected(prefs).label} unavailable", "Check Permissions in Go Airplane.")
             NotificationProblem.ALARMS -> Message("Alarm access needed", "Allow Alarms & reminders for scheduling.")
         }
         val newProblem = if (problem == NotificationProblem.DETECTION)

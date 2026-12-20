@@ -603,7 +603,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.textContaining(
-        'Automatic switching requires a rooted Android phone.',
+        'Choose another switching method or check root access.',
       ),
       findsOneWidget,
     );

@@ -4,6 +4,19 @@ import '../models/schedule_model.dart';
 
 enum ScheduleStatus { active, armed, inactive, pending, failed, unsupported }
 
+enum SwitchingMethod {
+  root('Root access', 'Use root access to switch airplane mode automatically.'),
+  nightzuku('Nightzuku', 'Switch airplane mode without root using Nightzuku.'),
+  assistant(
+    'Digital assistant',
+    'Switch airplane mode without root by making Go Airplane your default assistant.',
+  );
+
+  const SwitchingMethod(this.label, this.description);
+  final String label;
+  final String description;
+}
+
 enum AirplaneControlAccess {
   ready,
   pending,
@@ -103,6 +116,10 @@ class SchedulerSnapshot {
       revision = data['snapshotRevision'] as int?,
       exact = data['exact'] == true,
       root = data['root'] as String,
+      method = SwitchingMethod.values.byName(
+        data['switchingMethod'] as String? ?? 'root',
+      ),
+      methodStatus = data['switchingStatus'] as String? ?? 'root',
       restorationFailed = data['restorationFailed'] == true,
       notifications = data['notifications'] == true,
       notificationsAllowed = data['notificationsAllowed'] == true,
@@ -177,6 +194,8 @@ class SchedulerSnapshot {
   final int? revision;
   final bool exact;
   final String root;
+  final SwitchingMethod method;
+  final String methodStatus;
   final bool restorationFailed;
   final bool notifications;
   final bool notificationsAllowed;

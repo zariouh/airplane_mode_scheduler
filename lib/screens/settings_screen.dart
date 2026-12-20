@@ -8,6 +8,7 @@ import '../providers/schedule_provider.dart';
 import '../services/scheduler_service.dart';
 import '../utils/constants.dart';
 import '../widgets/product_layout.dart';
+import '../widgets/switching_method.dart';
 import '../widgets/notification_preferences.dart';
 import '../widgets/system_airplane_settings.dart';
 import '../widgets/appearance_panel.dart';
@@ -340,56 +341,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       () => ref.read(scheduleProvider.notifier).refresh(),
                     ),
                   ),
-                AlignedRow(
-                  title: 'Root access',
-                  icon: Icons.security_outlined,
-                  subtitle: AppConstants.rootAccessPurpose,
-                  padding: settingsRowPadding,
-                  details: [
-                    Text(switch (snapshot?.airplaneControlAccess) {
-                      AirplaneControlAccess.ready =>
-                        'Granted · Switching verified',
-                      AirplaneControlAccess.denied =>
-                        'Denied. Check your root manager.',
-                      AirplaneControlAccess.required => 'Not granted',
-                      AirplaneControlAccess.unavailable =>
-                        'Unavailable. Automatic switching requires a rooted Android phone.',
-                      AirplaneControlAccess.unsupported =>
-                        'Granted · Switching unavailable',
-                      AirplaneControlAccess.unverified
-                          when root == 'authorized' =>
-                        'Granted · Switching not verified',
-                      AirplaneControlAccess.pending => 'Check pending',
-                      _ => 'Not verified',
-                    }, style: Theme.of(context).textTheme.labelLarge),
-                    if (rootUnavailable)
-                      TextButton(
-                        style: inlineActionStyle,
-                        onPressed: locked ? null : () => _toggle('requestRoot'),
-                        child: Text(
-                          root == 'unavailable'
-                              ? 'Check root access'
-                              : 'Allow root access',
+                if (snapshot != null) SwitchingMethodRow(snapshot),
+                if (snapshot != null && snapshot.method != SwitchingMethod.root)
+                  ExperimentalAccess(snapshot)
+                else
+                  AlignedRow(
+                    title: 'Root access',
+                    icon: Icons.security_outlined,
+                    subtitle: AppConstants.rootAccessPurpose,
+                    padding: settingsRowPadding,
+                    details: [
+                      Text(switch (snapshot?.airplaneControlAccess) {
+                        AirplaneControlAccess.ready =>
+                          'Granted · Switching verified',
+                        AirplaneControlAccess.denied =>
+                          'Denied. Check your root manager.',
+                        AirplaneControlAccess.required => 'Not granted',
+                        AirplaneControlAccess.unavailable =>
+                          'Unavailable. Choose another switching method or check root access.',
+                        AirplaneControlAccess.unsupported =>
+                          'Granted · Switching unavailable',
+                        AirplaneControlAccess.unverified
+                            when root == 'authorized' =>
+                          'Granted · Switching not verified',
+                        AirplaneControlAccess.pending => 'Check pending',
+                        _ => 'Not verified',
+                      }, style: Theme.of(context).textTheme.labelLarge),
+                      if (rootUnavailable)
+                        TextButton(
+                          style: inlineActionStyle,
+                          onPressed: locked
+                              ? null
+                              : () => _toggle('requestRoot'),
+                          child: Text(
+                            root == 'unavailable'
+                                ? 'Check root access'
+                                : 'Allow root access',
+                          ),
                         ),
-                      ),
-                    if (root == 'authorized' &&
-                        snapshot?.airplaneControlAccess !=
-                            AirplaneControlAccess.ready)
-                      TextButton(
-                        style: inlineActionStyle,
-                        onPressed: locked ? null : () => _toggle('diagnostic'),
-                        child: const Text('Check airplane mode status'),
-                      ),
-                    if (rootUnavailable ||
-                        snapshot?.airplaneControlAccess ==
-                            AirplaneControlAccess.unsupported)
-                      TextButton(
-                        style: systemLinkStyle,
-                        onPressed: _openSystemSettings,
-                        child: const Text(systemAirplaneSettingsLabel),
-                      ),
-                  ],
-                ),
+                      if (root == 'authorized' &&
+                          snapshot?.airplaneControlAccess !=
+                              AirplaneControlAccess.ready)
+                        TextButton(
+                          style: inlineActionStyle,
+                          onPressed: locked
+                              ? null
+                              : () => _toggle('diagnostic'),
+                          child: const Text('Check airplane mode status'),
+                        ),
+                      if (rootUnavailable ||
+                          snapshot?.airplaneControlAccess ==
+                              AirplaneControlAccess.unsupported)
+                        TextButton(
+                          style: systemLinkStyle,
+                          onPressed: _openSystemSettings,
+                          child: const Text(systemAirplaneSettingsLabel),
+                        ),
+                    ],
+                  ),
                 settingsDivider,
                 AlignedRow(
                   title: 'Alarms & reminders',
@@ -423,15 +432,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _openSystemSettings,
                 ),
                 settingsDivider,
-                _helpAction(
-                  Icons.security_outlined,
-                  'Check root access',
-                  locked || snapshot == null
-                      ? null
-                      : () => _toggle('requestRoot'),
-                  description: 'Check whether Go Airplane has root access.',
-                ),
-                settingsDivider,
+                if (snapshot?.method == SwitchingMethod.root) ...[
+                  _helpAction(
+                    Icons.security_outlined,
+                    'Check root access',
+                    locked || snapshot == null
+                        ? null
+                        : () => _toggle('requestRoot'),
+                    description: 'Check whether Go Airplane has root access.',
+                  ),
+                  settingsDivider,
+                ],
                 _helpAction(
                   Icons.fact_check_outlined,
                   'Check airplane mode status',

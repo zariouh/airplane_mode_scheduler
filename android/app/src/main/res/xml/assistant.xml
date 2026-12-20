@@ -1,0 +1,3 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.airplane.scheduler.AirSessions" android:recognitionService="com.airplane.scheduler.NoAudio"
+    android:supportsAssist="true" android:supportsLaunchVoiceAssistFromKeyguard="false"/>

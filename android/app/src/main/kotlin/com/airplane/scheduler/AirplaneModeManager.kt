@@ -69,12 +69,16 @@ internal class AirplaneModeManager(private val context: Context) {
         Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1
     }.getOrNull()
 
-    fun authorizedBefore(): Boolean = preferences.getBoolean("rootAllowed", false)
+    val method get() = Switching.selected(preferences)
+    fun authorizedBefore() = method.authorized(context, preferences)
+    fun available() = if (method == Switching.ROOT) authorizedBefore() else method.status(context) == "ready"
 
     fun switchingCapability(): String =
-        if (authorizedBefore()) preferences.getString("switchingCapability", "unknown") ?: "unknown" else "unknown"
+        if (method != Switching.ROOT) (if (available()) "supported" else "unknown")
+        else if (authorizedBefore()) preferences.getString("switchingCapability", "unknown") ?: "unknown" else "unknown"
 
     fun access(): RootAccess {
+        if (method != Switching.ROOT) return if (available()) RootAccess.AUTHORIZED else RootAccess.UNAVAILABLE
         if (authorizedBefore()) return RootAccess.AUTHORIZED
         if (preferences.getBoolean("rootDenied", false)) return RootAccess.DENIED
         val available = System.getenv("PATH").orEmpty().split(File.pathSeparator)
@@ -87,7 +91,10 @@ internal class AirplaneModeManager(private val context: Context) {
         controlRunning = true
         rootWorker.execute {
             val result = safely {
-                when (action) {
+                if (method != Switching.ROOT) {
+                    if (available() && observe() != null) Operation(Outcome.SUCCESS, "Switching access checked.", observe())
+                    else Operation(Outcome.UNSUPPORTED, "Check switching access in Permissions.", observe())
+                } else when (action) {
                     RootControl.AUTHORIZE -> {
                         if (Shell.getCachedShell()?.isRoot == false) Shell.getCachedShell()?.close()
                         val root = Shell.getShell().isRoot
@@ -105,8 +112,15 @@ internal class AirplaneModeManager(private val context: Context) {
     }
 
     fun submit(command: ModeCommand, trace: (String) -> Unit, beforeWrite: (() -> Operation?)? = null, callback: (Operation) -> Unit): Operation {
+        if (method != Switching.ROOT && command.purpose == CommandPurpose.RESTORE &&
+            !command.target && !busy() && observe() == false) {
+            // User restored manually, possibly after revocation. The engine still
+            // retains ownership until its independent settlement read confirms OFF.
+            trace("Already OFF before restoration; awaiting confirmation")
+            return Operation(Outcome.SUCCESS, observed = false, evidence = "Already OFF, no command dispatched")
+        }
         if (!authorizedBefore()) {
-            return Operation(Outcome.UNSUPPORTED, "Authorize root in Settings to switch airplane mode", observe())
+            return Operation(Outcome.UNSUPPORTED, "Check ${method.label} in Permissions to switch airplane mode", observe())
         }
         check(!busy()) { "A root operation already owns the executor" }
         val run = CommandRun(command.id)
@@ -126,7 +140,8 @@ internal class AirplaneModeManager(private val context: Context) {
                 }
                 if (wake != null) trace("bounded automatic command wake lock acquired")
                 try {
-                    toggle(command.target, run, trace, beforeWrite)
+                    if (method == Switching.ROOT) toggle(command.target, run, trace, beforeWrite)
+                    else delegated(command, run, trace, beforeWrite)
                 } finally {
                     if (wake?.isHeld == true) wake.release()
                     if (wake != null) trace("bounded automatic command wake lock finished elapsedSinceStartMs=${SystemClock.elapsedRealtime() - started}")
@@ -138,6 +153,45 @@ internal class AirplaneModeManager(private val context: Context) {
             callback(result)
         }
         return Operation(Outcome.PARTIAL, "Airplane-mode command pending", pending = true)
+    }
+
+    private fun delegated(command: ModeCommand, run: CommandRun, trace: (String) -> Unit,
+        beforeWrite: (() -> Operation?)?): Operation {
+        val selected = method
+        trace("switching method=${selected.wire} target=${command.target}")
+        val request = SwitchRequest(command.target, {
+            val current = observe()
+            when {
+                run.expired || method != selected || !authorizedBefore() ->
+                    Operation(Outcome.UNSUPPORTED, "Switching access changed.", current)
+                current == null || current == command.target ->
+                    Operation(Outcome.SKIPPED, "Airplane mode changed before dispatch.", current)
+                else -> beforeWrite?.invoke()
+            }
+        }, { run.dispatchStarted = true })
+        try {
+            val blocked = when (selected) {
+                Switching.ASSISTANT -> AirAssistant.switch(request)
+                Switching.NIGHT -> Night.switch(context, request)
+                Switching.ROOT -> error("Unexpected method")
+            }
+            if (blocked != null) return blocked
+            // Bounded command confirmation only. Never claim radio or data connectivity.
+            repeat(16) {
+                if (observe() == command.target) {
+                    Thread.sleep(100)
+                    if (observe() == command.target) {
+                        trace("${selected.wire} setting confirmed, network not measured")
+                        return Operation(Outcome.SUCCESS, observed = command.target)
+                    }
+                }
+                Thread.sleep(150)
+            }
+        } catch (e: Exception) {
+            trace("${selected.wire} unavailable: ${e.javaClass.simpleName}, dispatched=${run.dispatchStarted}")
+        }
+        return Operation(if (run.dispatchStarted) Outcome.PARTIAL else Outcome.UNSUPPORTED,
+            "Check ${selected.label} in Permissions. Check airplane mode in Android settings.", observe())
     }
 
     private fun checkControl(): Operation {

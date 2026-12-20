@@ -559,6 +559,47 @@ class SchedulerEngineTest {
         }
     }
 
+    @Test fun authorityReturnAfterExhaustionIsBoundedAndRequiresOwnership() {
+        val port = FakePort(actual = true)
+        port.off = Operation(Outcome.UNSUPPORTED, observed = true)
+        val engine = SchedulerEngine(port)
+        val exhausted = SessionState(owned = true, observed = true, retryCount = SchedulerEngine.RETRY_DELAYS.size + 1)
+        engine.reconcile(exhausted, ended, end, true)
+        engine.reconcile(exhausted.copy(owned = false), ended, end, true, accessRestored = true)
+        engine.reconcile(exhausted, active, now, true, accessRestored = true)
+        assertTrue(port.actions.isEmpty())
+        val result = engine.reconcile(exhausted, ended, end, true, accessRestored = true)
+        assertEquals(exhausted.retryCount + 1, port.stateAtToggle!!.retryCount)
+        assertNull(result.retryAt)
+        assertTrue(result.owned)
+        SchedulerEngine(port).reconcile(result, ended, end.plusSeconds(65), true, accessRestored = true)
+        assertEquals(listOf("toggle:false"), port.actions)
+    }
+
+    @Test fun manualOffAfterRevocationStillNeedsTwoSamples() {
+        val port = FakePort(actual = false)
+        val engine = SchedulerEngine(port)
+        val prior = SessionState(owned = true, observed = true, retryCount = 4,
+            command = ModeCommand("off", false, now, CommandPhase.UNCERTAIN))
+        val settling = engine.reconcile(prior, ended, end, false, delegated = true)
+        assertTrue(settling.owned)
+        assertEquals(CommandPhase.SETTLING, settling.command?.phase)
+        assertFalse(engine.reconcile(settling, ended, end.plusSeconds(4), false, delegated = true).owned)
+        assertTrue(port.actions.isEmpty())
+    }
+
+    @Test fun reconnectCanRestoreOverdueOffDuringBackoff() {
+        val port = FakePort(actual = true)
+        val engine = SchedulerEngine(port)
+        val prior = SessionState(owned = true, observed = true, retryCount = 1, retryAt = end.plusSeconds(60))
+        engine.reconcile(prior, ended, end, false, delegated = true)
+        assertTrue(port.actions.isEmpty())
+        val settling = engine.reconcile(prior, ended, end.plusSeconds(5), true, accessRestored = true, delegated = true)
+        assertTrue(settling.owned)
+        assertFalse(engine.reconcile(settling, ended, end.plusSeconds(9), true, delegated = true).owned)
+        assertEquals(listOf("toggle:false"), port.actions)
+    }
+
     internal class FakePort(var actual: Boolean? = false) : SchedulerPort {
         val actions = mutableListOf<String>()
         val recorded = mutableListOf<Operation>()
