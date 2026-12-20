@@ -1,0 +1,115 @@
+https://dl.jianyv.com/br/latest.apk
+e7301dd48732492fa89faac946d4268d0ec861363a7691ad4180f197c434622a  Brevent.apk
+Signer #1 certificate SHA-256 digest: b7ab38fa38c82ef3cb28b1f9044c0360794abf109bcb2ce97e8ad939d736bd1f
+Source Stamp Signer certificate SHA-256 digest: 3257d599a49d2c961a471ca9843f59d341a405884583fc087df4237b733bbd6d
+package: name='me.piebridge.brevent' versionCode='541' versionName='4.2.32.1' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'23'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+https://github.com/iamr0s/Dhizuku/releases/download/v2.13.1/Dhizuku_v2.13.1.apk
+e7195be62a1ff3de26ed61acf448c7ab62c9718da2f9c6a065294ad2537cc3eb  Dhizuku_v2.13.1.apk
+Signer #1 certificate SHA-256 digest: 8934df3b402d650e0ec7b5d1e3a8cfcc1181b4378e1b8df257ea126d474c685a
+package: name='com.rosan.dhizuku' versionCode='21' versionName='2.13.1' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'23'
+https://github.com/thejaustin/ShizukuPlus/releases/download/13.7.0.r3511/Shizuku%2B-13.7.0.r3511.apk
+0147158fd0b710dc01074c6243df1569a2452cdb120b45c4692572f5f874afb5  Shizuku%2B-13.7.0.r3511.apk
+Signer #1 certificate SHA-256 digest: 317c5ecad91285fc0f3cfd2c91775825d57541a6db253e94b15413264d055b80
+package: name='af.shizuku.plus.api' versionCode='3511' versionName='Shizuku+ 13.7.0.r3511' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+https://github.com/thejaustin/ShizukuPlus/releases/download/13.7.0.r3511/Shizuku%2B-Compat-Hub-13.7.0.r3511.apk
+32bc54014850b6c4f45fb1bdef9d1658b69ac6883c3a9a74cbc6be4279a5e06d  Shizuku%2B-Compat-Hub-13.7.0.r3511.apk
+Signer #1 certificate SHA-256 digest: 317c5ecad91285fc0f3cfd2c91775825d57541a6db253e94b15413264d055b80
+package: name='moe.shizuku.privileged.api' versionCode='3511' versionName='Shizuku+ 13.7.0.r3511-compat' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+sdkVersion:'21'
+https://github.com/thejaustin/ShizukuPlus/releases/download/13.7.0.r3511/Shizuku%2B-Drop-In-13.7.0.r3511.apk
+d6dd8121b0c469c685fbf6660652a2ee7d893eee86275d95c805272d5d9d57a9  Shizuku%2B-Drop-In-13.7.0.r3511.apk
+Signer #1 certificate SHA-256 digest: 317c5ecad91285fc0f3cfd2c91775825d57541a6db253e94b15413264d055b80
+package: name='moe.shizuku.privileged.api' versionCode='3511' versionName='Shizuku+ 13.7.0.r3511' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+https://github.com/kerneldroid/Nightzuku/releases/download/v13.7.1-r67-hotfix/nightzuku-v13.7.1-r67-hotfix-release.apk
+fc3674de9feb13f38e7d4bc12b697b911d489c0622edf7a116e3b512a0f65ef4  nightzuku-v13.7.1-r67-hotfix-release.apk
+Signer #1 certificate SHA-256 digest: 979d6f3eb2c27974ea35deb11a464c053c390511e575cf9a941be47308b60563
+package: name='kerneldroid.nightzuku' versionCode='67' versionName='13.7.1.r67.6a91229' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'25'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+https://github.com/kerneldroid/Nightzuku/releases/download/v13.7.1-r67-hotfix/nightzuku-stub-v13.7.1-r67-hotfix.apk
+730fccd12c683d97cb257616021dc13e65457f7013fc4323ffbdb1b4ac0418c7  nstub.apk
+Signer #1 certificate SHA-256 digest: 979d6f3eb2c27974ea35deb11a464c053c390511e575cf9a941be47308b60563
+package: name='moe.shizuku.privileged.api' versionCode='29' versionName='13.7.1-r67-hotfix' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'25'
+https://github.com/d4rken-org/porter/releases/download/v0.8.2-rc0/porter-compat-v0.8.2-rc0-release.apk
+acabc3cec65900cf7f032aa7bbc44ea365e57a985a6a945299fa95e95932f337  porter-compat-v0.8.2-rc0-release.apk
+Signer #1 certificate SHA-256 digest: c6302c2b163c7f42f6d8bd658e53387880511020136a083f0a6a4bdc20b4bfa0
+package: name='moe.shizuku.privileged.api' versionCode='700000' versionName='0.8.2-rc0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+https://github.com/d4rken-org/porter/releases/download/v0.8.2-rc0/porter-v0.8.2-rc0-release.apk
+9c41f5d9d2ed7b1ae5a2b1b6eb5ebb15a051c4eca9d5f44d311a65470ab7e742  porter-v0.8.2-rc0-release.apk
+Signer #1 certificate SHA-256 digest: c6302c2b163c7f42f6d8bd658e53387880511020136a083f0a6a4bdc20b4bfa0
+package: name='eu.darken.porter' versionCode='802000' versionName='0.8.2-rc0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/libporsh.so
+lib/x86_64/libporter.so
+https://github.com/HmnDev-Tech/shevery/releases/download/15.0.r1168/shevery-v15.0.r1168-release.apk
+486f5bb60d3a5668f66088bf9363335da678825f214eebc44c48122b819d85d2  shevery-v15.0.r1168-release.apk
+Signer #1 certificate SHA-256 digest: f1673c7e4ecdbaecc134dae9ffd7f8ce0815d58deb4d590d8770f7ed8cd61670
+package: name='com.hamondev.shevery' versionCode='1168' versionName='15.0.r1168' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroid-shmem.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/libproot-loader.so
+lib/x86_64/libproot.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+lib/x86_64/libtalloc-2.so
+lib/x86_64/libtermux.so
+https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
+6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f  shizuku-v13.6.0.r1086.2650830c-release.apk
+Signer #1 certificate SHA-256 digest: 268b5590e868fb08bae7e0ac413564cd1ff88f5ccff74af9dbd0dc918e30db30
+package: name='moe.shizuku.privileged.api' versionCode='1086' versionName='13.6.0.r1086.2650830c' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+https://github.com/thedjchi/Shizuku/releases/download/v13.7.0-thedjchi/shizuku-v13.7.0-thedjchi.apk
+6ea6dee65d5ddc626b6b75b2c2f67f8cc547fa47d7b437e6892639c37eaffe43  shizuku-v13.7.0-thedjchi.apk
+Signer #1 certificate SHA-256 digest: 947e81ed49d6cde4006bd64b94ab69e63f50074ce01451d1bf30acb14e591f37
+package: name='moe.shizuku.privileged.api' versionCode='1361' versionName='13.7.0-thedjchi' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.47-next/shizuku-v14.0.47-next.apk
+4430a6ec863222243968698d2c4b33e92d607e40f2e94ab4e34e2f8bf6ce7196  shizuku-v14.0.47-next.apk
+Signer #1 certificate SHA-256 digest: 06360bb800d1a117c3a22c91a58e638bcd37281cb4d644fcfac5d7238c654293
+package: name='moe.shizuku.privileged.api' versionCode='2329' versionName='14.0.47-next' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'24'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+lib/x86_64/libadb.so
+lib/x86_64/libandroidx.graphics.path.so
+lib/x86_64/librish.so
+lib/x86_64/libshizuku.so
+Embedded Shevery assets/shevery-stub.apk
+9adc7511670fd220fedf8781322f3b9ff0d51c9776963e9dea7f56dbb058cb84  sstub.apk
+Signer #1 certificate SHA-256 digest: f1673c7e4ecdbaecc134dae9ffd7f8ce0815d58deb4d590d8770f7ed8cd61670
+package: name='moe.shizuku.privileged.api' versionCode='2000000001' versionName='14.6.6' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'24'

@@ -1,0 +1,105 @@
+ 47.22 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 48.01 shevery
+ 58.37 manager.apk Performing Streamed Install
+Success
+ 63.60 stub.apk Performing Streamed Install
+Success
+ 65.73 /home/runner/work/_temp/lab/probe.apk Performing Streamed Install
+Success
+ 66.94 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 67.44 bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~8CFN_ElYn8AWrfh1JwSFyw==/com.hamondev.shevery-a3uDamGF1qe8HEOPn3c_MQ==/base.apk
+info: starting server...
+info: shizuku_server pid is 2782
+info: shizuku_starter exit with 0
+ 72.82 startup shell         2780     1   1808 libshizuku.so
+shell         2782  2780 161520 shizuku_server
+u0_a216       2850   447 124596 com.hamondev.shevery
+ 75.19 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: COLD
+Activity: lab.airprobe/.Consent
+TotalTime: 2136
+WaitTime: 2208
+Complete
+ 80.31 provider UI ['Air Probe', 'Allow Air Probe to access Shevery?', 'Allow all the time', 'Allow this time', 'Deny (17s)']
+ 80.31 consent through manager
+ 84.39 first processes shell         2780 libshizuku.so
+shell         2782 shizuku_server
+u0_a218       2985 lab.airprobe
+ 85.41 memKiB Native Heap     2028     2028        0        0     2028        0        0        0
+  Dalvik Heap     3420     3420        0        0     3420        0        0        0
+        TOTAL    59382    45088     3872        0   162008        0        0        0
+         Native Heap:     2028                           2028
+           TOTAL PSS:    59382            TOTAL RSS:   162008      TOTAL SWAP (KB):        0
+ 85.47 stat pid usr sys ticks 2782 14 14
+ 89.89 second processes shell         2780 libshizuku.so
+shell         2782 shizuku_server
+u0_a218       2985 lab.airprobe
+ 90.55 memKiB Native Heap     1612     1612        0      424     1612        0        0        0
+  Dalvik Heap     3572     3572        0        0     3572        0        0        0
+        TOTAL    54677    35380     2292     9884   143288        0        0        0
+         Native Heap:     1612                           1612
+           TOTAL PSS:    54677            TOTAL RSS:   143288       TOTAL SWAP PSS:     9884
+ 90.58 stat pid usr sys ticks 2782 15 14
+ 95.64 before ON shell         2780     1   1040 libshizuku.so
+shell         2782  2780 115824 shizuku_server
+u0_a216       2850   447 138268 com.hamondev.shevery
+108.76 scheduled ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+108.86 inject loss 2782
+117.60 before OFF shell         2780     1   1168 libshizuku.so
+u0_a216       2850   447 112324 com.hamondev.shevery
+shell         4462  2780 158428 shizuku_server
+126.62 after OFF shell         2780     1   1168 libshizuku.so
+u0_a216       2850   447 111556 com.hamondev.shevery
+shell         4462  2780 158812 shizuku_server
+u0_a218       4520   447  80156 lab.airprobe
+126.73 original OFF mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: 102 Failed to write while dumping service connectivity: Broken pipe 0
+126.73 app log
+--------- beginning of main
+I/AirProbe( 2985): t=72522 pid=2985 uid=10218 consent serverUid=2000 permission=-1
+I/AirProbe( 2985): t=79224 pid=2985 uid=10218 permission result=0
+I/AirProbe( 2985): t=79503 pid=2985 uid=10218 permission result=0
+I/AirProbe( 2985): t=88997 pid=2985 uid=10218 entry=arm setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 2985): t=89008 pid=2985 uid=10218 alarm target=false due=118497
+I/AirProbe( 2985): t=89010 pid=2985 uid=10218 alarm target=true due=97497
+I/AirProbe( 3985): t=97733 pid=3985 uid=10218 entry=alarm target=true lateMs=171 setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 3985): t=97739 pid=3985 uid=10218 serverUid=2000 permission=0
+I/AirProbe( 3985): t=98681 pid=3985 uid=10218 boundMs=942
+I/AirProbe( 3985): t=98900 pid=3985 uid=10218 target=true workerUid=2000 exit=0 totalMs=1161
+I/AirProbe( 3985): t=98923 pid=3985 uid=10218 disconnected
+I/AirProbe( 3985): t=99790 pid=3985 uid=10218 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 4520): t=118543 pid=4520 uid=10218 entry=alarm target=false lateMs=44 setting=1 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 4520): t=118543 pid=4520 uid=10218 serverUid=2000 permission=0
+I/AirProbe( 4520): t=118727 pid=4520 uid=10218 boundMs=183
+I/AirProbe( 4520): t=118930 pid=4520 uid=10218 target=false workerUid=2000 exit=0 totalMs=386
+I/AirProbe( 4520): t=118965 pid=4520 uid=10218 disconnected
+I/AirProbe( 4520): t=119784 pid=4520 uid=10218 end=scheduled target=false event=false setting=0 owed=false
+127.19 second pair, native parent loss
+132.28 before ON shell         2780     1   1168 libshizuku.so
+u0_a216       2850   447 104388 com.hamondev.shevery
+shell         4462  2780  93660 shizuku_server
+145.24 scheduled ON mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=3 mDataRegState=3 Active default network: none 0
+145.30 parent 2780 /data/app/~~8CFN_ElYn8AWrfh1JwSFyw==/com.hamondev.shevery-a3uDamGF1qe8HEOPn3c_MQ==/lib/x86_64/libshizuku.so
+145.33 inject loss 4462
+154.21 before OFF
+163.21 after OFF u0_a218       5325   447  77776 lab.airprobe
+163.25 original OFF mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3Failed to write while dumping service telephony.registry: Broken pipe  mDataRegState=3 Active default network: none 0
+163.25 app log
+--------- beginning of main
+I/AirProbe( 4520): t=125643 pid=4520 uid=10218 entry=arm setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 4520): t=125785 pid=4520 uid=10218 alarm target=false due=155143
+I/AirProbe( 4520): t=125873 pid=4520 uid=10218 alarm target=true due=134143
+I/AirProbe( 5203): t=134183 pid=5203 uid=10218 entry=alarm target=true lateMs=39 setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 5203): t=134184 pid=5203 uid=10218 serverUid=2000 permission=0
+I/AirProbe( 5203): t=134616 pid=5203 uid=10218 boundMs=432
+I/AirProbe( 5203): t=134823 pid=5203 uid=10218 target=true workerUid=2000 exit=0 totalMs=639
+I/AirProbe( 5203): t=134856 pid=5203 uid=10218 disconnected
+I/AirProbe( 5203): t=135675 pid=5203 uid=10218 end=scheduled target=true event=false setting=1 owed=true
+I/AirProbe( 5325): t=155186 pid=5325 uid=10218 entry=alarm target=false lateMs=41 setting=1 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=true
+I/AirProbe( 5325): t=157687 pid=5325 uid=10218 no server
+I/AirProbe( 5325): t=158537 pid=5325 uid=10218 end=scheduled target=false event=false setting=1 owed=true
+163.37 app log
+
+163.49 end u0_a218       5325   447  77776 lab.airprobe

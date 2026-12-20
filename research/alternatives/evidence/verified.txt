@@ -1,0 +1,12 @@
+initial-shevery-35 PID/parent ('2680', '2679') ('4249', '2679') OFF lateness ms ['53', '39'] server PSS KiB ['65341', '64838'] tick delta 0
+night-35 PID/parent ('2777', '2776') ('4265', '2776') OFF lateness ms ['2', '48'] server PSS KiB ['65375', '63265'] tick delta 0
+initial-next-35 PID/parent ('2661', '1') ('2661', '1') OFF lateness ms ['45'] server PSS KiB ['66886', '66882'] tick delta 1
+assistant 35 request to OFF event ms 520 postboot elapsed from revalidation ms 2433
+edge-night-35 late OFF reply ms 16771 PSS manager, server, parent [24427, 62383, 630] MiB 85.39
+edge-shevery-35 late OFF reply ms 16748 PSS manager, server, parent [28855, 49724, 621] MiB 77.34
+shevery-36 PID/parent ('2782', '2780') ('4462', '2780') OFF lateness ms ['44', '41'] server PSS KiB ['59382', '54677'] tick delta 1
+night-36 PID/parent ('2753', '2752') ('4481', '2752') OFF lateness ms ['2', '47'] server PSS KiB ['56225', '53875'] tick delta 1
+next-36 PID/parent ('2810', '1') ('2810', '1') OFF lateness ms ['32'] server PSS KiB ['55771', '49902'] tick delta 4
+assistant 36 request to OFF event ms 582 postboot elapsed from revalidation ms 2475
+edge-night-36 late OFF reply ms 16880 PSS manager, server, parent [28236, 56562, 843] MiB 83.63
+edge-shevery-36 late OFF reply ms 16811 PSS manager, server, parent [26145, 54539, 654] MiB 79.43

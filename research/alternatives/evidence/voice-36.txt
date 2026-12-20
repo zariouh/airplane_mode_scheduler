@@ -1,0 +1,39 @@
+ 57.88 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 60.49 Performing Streamed Install
+Success
+ 62.50 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 63.75 add
+ 65.94 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 66.09 process u0_a216       2297 lab.voice
+ 66.55 memory KiB TOTAL     5932     2888       28        0   103588    14196     6738     2553
+           TOTAL PSS:     5932            TOTAL RSS:   103588      TOTAL SWAP (KB):        0
+ 70.76 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 81.35 before reboot mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2297): t=64857 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2297): t=64903 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 boot=1 armedBoot=-1 latenessMs=1797791106190
+I/VoiceLab( 2297): t=65734 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2297): t=65734 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 boot=1 armedBoot=-1 latenessMs=1797791107021
+I/VoiceLab( 2297): t=68773 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2297): t=68939 pid=2297 uid=10216 active=true interactive=true locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2297): t=76155 pid=2297 uid=10216 active=true interactive=false locked=true idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2297): t=76371 pid=2297 uid=10216 active=true interactive=false locked=true idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2297): t=77195 pid=2297 uid=10216 active=true interactive=false locked=true idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2297): t=77263 pid=2297 uid=10216 active=true interactive=false locked=true idle=false saver=false mode=1 framework event=true
+ 81.59 reboot with no host unlock or restore
+122.79 role lab.voice/.Assistant
+lab.voice/.Assistant
+122.87 process u0_a216       1457 lab.voice
+125.12 memory KiB TOTAL    14631     9528       48        0   132484    23336    16707     2462
+           TOTAL PSS:    14631            TOTAL RSS:   132484      TOTAL SWAP (KB):        0
+125.49 after reboot mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 1457): t=30550 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=1 ready
+I/VoiceLab( 1457): t=30992 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=1 boot=2 armedBoot=1 latenessMs=27807
+I/VoiceLab( 1457): t=31169 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=1 revalidate overdue OFF on role rebound
+I/VoiceLab( 1457): t=31175 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=1 request on=false
+I/VoiceLab( 1457): t=31322 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 1457): t=31808 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 1457): t=33644 pid=1457 uid=10216 active=true interactive=true locked=true idle=false saver=false mode=0 framework event=false

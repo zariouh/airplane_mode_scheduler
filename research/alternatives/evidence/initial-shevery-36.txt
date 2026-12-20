@@ -1,0 +1,75 @@
+ 46.29 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 48.61 shevery
+ 58.06 manager.apk Performing Streamed Install
+Success
+ 63.57 stub.apk Performing Streamed Install
+Success
+ 67.23 /home/runner/work/_temp/lab/probe.apk Performing Streamed Install
+Success
+ 67.90 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 69.09 bootstrap info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~MLWDGMZ2LNfi3uDfS5rxcQ==/com.hamondev.shevery-E1Sffve1AnM5blhYht6U-Q==/base.apk
+info: starting server...
+info: shizuku_server pid is 2686
+info: shizuku_starter exit with 0
+ 74.37 startup shell         2685     1   1676 libshizuku.so
+shell         2686  2685 164068 shizuku_server
+u0_a216       2715   444 108016 com.hamondev.shevery
+ 79.34 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: COLD
+Activity: lab.airprobe/.Consent
+TotalTime: 4882
+WaitTime: 4888
+Complete
+ 83.66 provider UI ['Air Probe', 'Allow Air Probe to access Shevery?', 'Allow all the time', 'Allow this time', 'Deny (18s)']
+ 83.66 consent through manager
+ 87.36 first processes shell         2685 libshizuku.so
+shell         2686 shizuku_server
+u0_a218       2796 lab.airprobe
+ 87.97 memKiB Native Heap     2076     2076        0        0     2076        0        0        0
+  Dalvik Heap     3460     3460        0        0     3460        0        0        0
+        TOTAL    60577    45212     5132        0   162744        0        0        0
+         Native Heap:     2076                           2076
+           TOTAL PSS:    60577            TOTAL RSS:   162744      TOTAL SWAP (KB):        0
+ 88.01 stat pid usr sys ticks 2686 19 13
+ 92.09 second processes shell         2685 libshizuku.so
+shell         2686 shizuku_server
+u0_a218       2796 lab.airprobe
+ 92.17 memKiB Native Heap     2076     2076        0        0     2076        0        0        0
+  Dalvik Heap     3496     3496        0        0     3496        0        0        0
+        TOTAL    60077    45248     4716        0   162420        0        0        0
+         Native Heap:     2076                           2076
+           TOTAL PSS:    60077            TOTAL RSS:   162420      TOTAL SWAP (KB):        0
+ 92.19 stat pid usr sys ticks 2686 19 13
+ 97.25 before ON shell         2685     1   1164 libshizuku.so
+shell         2686  2685 139948 shizuku_server
+u0_a216       2715   444 156648 com.hamondev.shevery
+105.48 scheduled ON mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 101 Failed to write while dumping service connectivity: Broken pipe 0
+105.48 app log
+--------- beginning of main
+I/AirProbe( 2796): t=76117 pid=2796 uid=10218 consent serverUid=2000 permission=-1
+I/AirProbe( 2796): t=82281 pid=2796 uid=10218 permission result=0
+I/AirProbe( 2796): t=82664 pid=2796 uid=10218 permission result=0
+I/AirProbe( 2796): t=90670 pid=2796 uid=10218 entry=arm setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 2796): t=90743 pid=2796 uid=10218 alarm target=false due=115170
+I/AirProbe( 2796): t=90784 pid=2796 uid=10218 alarm target=true due=99170
+I/AirProbe( 3877): t=103802 pid=3877 uid=10218 entry=alarm target=true lateMs=4575 setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=0 owed=false
+I/AirProbe( 3877): t=103848 pid=3877 uid=10218 serverUid=2000 permission=0
+105.94 end shell         2685     1   1036 libshizuku.so
+shell         2686  2685 109740 shizuku_server
+u0_a216       2715   444 132540 com.hamondev.shevery
+u0_a218       3877   444  82008 lab.airprobe
+shell         3934     1  83044 lab.airprobe:once
+
+Traceback (most recent call last):
+  File "/home/runner/work/_temp/probe/loss.py", line 87, in <module>
+    main()
+  File "/home/runner/work/_temp/probe/loss.py", line 76, in main
+    if one(False)=='1':
+       ^^^^^^^^^^
+  File "/home/runner/work/_temp/probe/loss.py", line 32, in one
+    assert sample('scheduled ON')=='1'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

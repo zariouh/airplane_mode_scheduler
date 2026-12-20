@@ -1,0 +1,76 @@
+ 39.46 google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 40.10 night
+ 43.81 manager.apk Performing Streamed Install
+Success
+ 47.25 stub.apk Performing Streamed Install
+Success
+ 50.29 /home/runner/work/_temp/lab/probe.apk Performing Streamed Install
+Success
+ 52.04 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Active default network: 100 Failed to write while dumping service connectivity: Broken pipe 0
+ 52.52 bootstrap info: starter begin
+info: killing old process...
+info: resolved base.apk from /proc/self/exe
+info: apk path is /data/app/~~1SK2hVxmGyv1xdp2AMKSIQ==/kerneldroid.nightzuku-ONncOlZ2WOqSXc7y0QQDoQ==/base.apk
+info: starting server...
+info: shizuku_server pid is 2588
+info: shizuku_starter exit with 0
+ 57.66 startup shell         2587     1   1608 libshizuku.so
+shell         2588  2587 150428 shizuku_server
+u0_a216       2671   442 112960 kerneldroid.nightzuku
+ 60.08 Starting: Intent { cmp=lab.airprobe/.Consent }
+Status: ok
+LaunchState: WARM
+Activity: lab.airprobe/.Consent
+TotalTime: 2305
+WaitTime: 2316
+Complete
+ 64.47 provider UI ['Nightzuku', 'Allow Air Probe (lab.airprobe) to access Nightzuku?', 'Only this time', 'Allow all the time', 'Deny']
+ 64.47 consent through manager
+ 67.76 first processes shell         2587 libshizuku.so
+shell         2588 shizuku_server
+u0_a218       2741 lab.airprobe
+ 67.93 memKiB Native Heap     1568     1568        0        0     1568        0        0        0
+  Dalvik Heap     4944     4944        0        0     4944        0        0        0
+        TOTAL    58857    45708     4376        0   148276        0        0        0
+         Native Heap:     1568                           1568
+           TOTAL PSS:    58857            TOTAL RSS:   148276      TOTAL SWAP (KB):        0
+ 67.96 stat pid usr sys ticks 2588 11 12
+ 72.03 second processes shell         2587 libshizuku.so
+shell         2588 shizuku_server
+u0_a218       2741 lab.airprobe
+ 72.08 memKiB Native Heap     1156     1156        0      412     1156        0        0        0
+  Dalvik Heap     5160     5160        0        0     5160        0        0        0
+        TOTAL    58635    40760     4120     5172   142468        0        0        0
+         Native Heap:     1156                           1156
+           TOTAL PSS:    58635            TOTAL RSS:   142468       TOTAL SWAP PSS:     5172
+ 72.11 stat pid usr sys ticks 2588 11 12
+ 77.15 before ON shell         2587     1   1096 libshizuku.so
+shell         2588  2587  96156 shizuku_server
+u0_a216       2671   442 134980 kerneldroid.nightzuku
+ 85.22 scheduled ON mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled Failed to write while dumping service telephony.registry: Broken pipe mVoiceRegState=0 mDataRegState=0 Active default network: 101 Failed to write while dumping service connectivity: Broken pipe 0
+ 85.22 app log
+--------- beginning of main
+I/AirProbe( 2741): t=57965 pid=2741 uid=10218 consent serverUid=2000 permission=-1
+I/AirProbe( 2741): t=63104 pid=2741 uid=10218 consent serverUid=2000 permission=0
+I/AirProbe( 2741): t=63159 pid=2741 uid=10218 permission result=0
+I/AirProbe( 2741): t=71112 pid=2741 uid=10218 entry=arm setting=0 interactive=true locked=false saver=false idle=false wss=-1 grant=-1 owed=false
+I/AirProbe( 2741): t=71191 pid=2741 uid=10218 alarm target=false due=95613
+I/AirProbe( 2741): t=71197 pid=2741 uid=10218 alarm target=true due=79613
+I/AirProbe( 4071): t=79961 pid=4071 uid=10218 entry=alarm target=true lateMs=267 setting=0 interactive=false locked=true saver=false idle=false wss=-1 grant=-1 owed=false
+I/AirProbe( 4071): t=79993 pid=4071 uid=10218 blocked by local Android grant check
+I/AirProbe( 4071): t=80843 pid=4071 uid=10218 end=scheduled target=true event=false setting=0 owed=false
+ 85.46 end shell         2587     1   1096 libshizuku.so
+shell         2588  2587  75420 shizuku_server
+u0_a216       2671   442 114088 kerneldroid.nightzuku
+u0_a218       4071   442  79632 lab.airprobe
+
+Traceback (most recent call last):
+  File "/home/runner/work/_temp/probe/loss.py", line 87, in <module>
+    main()
+  File "/home/runner/work/_temp/probe/loss.py", line 76, in main
+    if one(False)=='1':
+       ^^^^^^^^^^
+  File "/home/runner/work/_temp/probe/loss.py", line 32, in one
+    assert sample('scheduled ON')=='1'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

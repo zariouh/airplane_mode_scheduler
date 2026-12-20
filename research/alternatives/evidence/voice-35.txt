@@ -1,0 +1,37 @@
+ 40.93 google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys uid=2000(shell) gid=2000(shell) groups=2000(shell),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:shell:s0 Enforcing
+ 43.81 Performing Streamed Install
+Success
+ 44.94 initial mode/wifi/voice/data/default/adbWifi 0 Wifi is enabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+ 45.66 add
+ 47.95 role lab.voice/.Assistant
+lab.voice/.Assistant
+ 48.08 process u0_a209       2546 lab.voice
+ 48.93 memory KiB TOTAL     4985     2752       32        0    99676    16425     7156     4064
+           TOTAL PSS:     4985            TOTAL RSS:    99676      TOTAL SWAP (KB):        0
+ 52.26 Broadcasting: Intent { flg=0x400000 cmp=lab.voice/.Control (has extras) }
+Broadcast completed: result=0
+ 62.76 before reboot mode/wifi/voice/data/default/adbWifi 1 Wifi is disabled mVoiceRegState=3 mDataRegState=3 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 2546): t=46617 pid=2546 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 ready
+I/VoiceLab( 2546): t=46709 pid=2546 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 boot=1 armedBoot=-1 latenessMs=1797791078052
+I/VoiceLab( 2546): t=50420 pid=2546 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 control
+I/VoiceLab( 2546): t=50465 pid=2546 uid=10209 active=true interactive=true locked=false idle=false saver=false mode=0 alarm pair armed
+I/VoiceLab( 2546): t=55987 pid=2546 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 request on=true
+I/VoiceLab( 2546): t=56067 pid=2546 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=0 voice action on=true
+I/VoiceLab( 2546): t=56551 pid=2546 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 voice task finished
+I/VoiceLab( 2546): t=57955 pid=2546 uid=10209 active=true interactive=false locked=true idle=false saver=false mode=1 framework event=true
+ 63.04 reboot with no host unlock or restore
+112.39 role lab.voice/.Assistant
+lab.voice/.Assistant
+112.45 process u0_a209       1290 lab.voice
+112.94 memory KiB TOTAL    14726     9284       72        0   131176    25813    17140     3936
+           TOTAL PSS:    14726            TOTAL RSS:   131176      TOTAL SWAP (KB):        0
+113.23 after reboot mode/wifi/voice/data/default/adbWifi 0 Wifi is disabled mVoiceRegState=0 mDataRegState=0 Failed to write while dumping service telephony.registry: Broken pipe Active default network: none Failed to write while dumping service connectivity: Broken pipe 0
+--------- beginning of main
+I/VoiceLab( 1290): t=37879 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 ready
+I/VoiceLab( 1290): t=37891 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 boot=2 armedBoot=1 latenessMs=34940
+I/VoiceLab( 1290): t=38007 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 revalidate overdue OFF on role rebound
+I/VoiceLab( 1290): t=38007 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 request on=false
+I/VoiceLab( 1290): t=39399 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=1 voice action on=false
+I/VoiceLab( 1290): t=39903 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=0 voice task finished
+I/VoiceLab( 1290): t=40440 pid=1290 uid=10209 active=true interactive=true locked=true idle=false saver=false mode=0 framework event=false
