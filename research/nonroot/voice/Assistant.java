@@ -28,6 +28,7 @@ public final class Assistant extends VoiceInteractionService {
             c.getSystemService(KeyguardManager.class).isKeyguardLocked()+" idle="+p.isDeviceIdleMode()+
             " saver="+p.isPowerSaveMode()+" mode="+state(c)+" "+msg);
     }
+    private boolean registered;
     private final BroadcastReceiver listener=new BroadcastReceiver(){
         public void onReceive(Context c, Intent i){
             boolean on=i.getBooleanExtra("state",false);
@@ -38,8 +39,21 @@ public final class Assistant extends VoiceInteractionService {
     public void onReady() {
         super.onReady();
         if (!emulator() || current==this) return;
+        if (prefs(this).getBoolean("delayed",false)) {
+            prefs(this).edit().remove("delayed").commit();
+            // Controlled ordering in this lab only. Hold readiness until
+            // 300ms past the scheduled end (or at least 300ms after bind).
+            long delay=Math.max(300, prefs(this).getLong("armed",0)+17800-now());
+            log(this,"simulated ready delay="+delay);
+            new Handler(getMainLooper()).postDelayed(this::ready,delay);
+        } else ready();
+    }
+    private boolean closed;
+    private void ready(){
+        if (closed || current==this) return;
         current=this;
-        registerReceiver(listener,new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED),Context.RECEIVER_EXPORTED);
+        getApplicationContext().registerReceiver(listener,new IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED),Context.RECEIVER_EXPORTED);
+        registered=true;
         log(this,"ready");
         long end = awaitingEnd;
         awaitingEnd = 0;
@@ -49,10 +63,13 @@ public final class Assistant extends VoiceInteractionService {
             request(this,false);
         }
     }
-    public void onShutdown() {
-        if (current==this) { current=null;token=null;unregisterReceiver(listener); }
-        super.onShutdown();
+    private void release(){
+        closed=true;
+        if (current==this) { current=null; token=null; }
+        if (registered) { registered=false; getApplicationContext().unregisterReceiver(listener); }
     }
+    public void onShutdown() { release(); super.onShutdown(); }
+    public void onDestroy() { release(); super.onDestroy(); }
     static void request(Context c,boolean on){
         log(c,"request on="+on);
         if (!emulator() || current==null || state(c)!=(on?0:1) || prefs(c).getBoolean("owed",false)==on) return;

@@ -71,16 +71,19 @@ def swipe():
     log(sh("locksettings set-disabled false; settings put secure lock_screen_lock_after_timeout 0"))
     sh("svc wifi disable; dumpsys battery unplug; cmd power set-mode 1")
     time.sleep(2)
+    time.sleep(2)
     control()
     t=time.monotonic()
     sh("input keyevent SLEEP")
     sleep_until(t+10)
-    sample("keyguard ON")
+    assert sample("keyguard ON")=="1"
     log(sh("am broadcast -n lab.voice/.Control --ez exit true"))
     sleep_until(t+15)
     inspect()
     sleep_until(t+23)
-    sample("after original OFF")
+    assert sample("after original OFF")=="0"
+    trace=adb("logcat","-d","-v","brief","-s","VoiceLab:I","*:S")
+    assert "voice action on=false" in trace and "framework event=false" in trace
     inspect()
     sh("cmd power set-mode 0; dumpsys battery reset")
 

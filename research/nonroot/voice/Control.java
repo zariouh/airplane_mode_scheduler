@@ -9,6 +9,7 @@ public final class Control extends BroadcastReceiver {
         if(!emulator())return;
         log(c,"control");
         if(i.getBooleanExtra("exit",false)){
+            prefs(c).edit().putBoolean("delayed",true).commit();
             log(c,"simulate process loss");
             android.os.Process.killProcess(android.os.Process.myPid());
             return;
