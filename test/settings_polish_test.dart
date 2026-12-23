@@ -156,9 +156,10 @@ void main() {
         );
         await t.tap(find.text('Open'));
         await t.pumpAndSettle();
+        expect(find.byType(Divider), findsNWidgets(2));
         expect(
           t.getBottomLeft(find.text('Checking again')).dy,
-          lessThan(t.getTopLeft(find.byType(Divider)).dy),
+          lessThan(t.getTopLeft(find.byType(Divider).first).dy),
         );
         expect(
           t.getSemantics(find.text('Standard')),

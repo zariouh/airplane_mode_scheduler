@@ -1,17 +1,18 @@
-# Airplane Mode Scheduler
+# Go Airplane
 
-Schedule airplane mode on Android. Automatic changes require a device with root access and explicit authorization for Airplane Mode Scheduler. The app stores schedules locally and works offline. On a stock device, you can manage schedules and open Android’s airplane-mode settings from the app.
+Schedule airplane mode on Android. Schedules and preferences stay on your phone. The default switching method is root. The [experimental builds](https://github.com/zariouh/airplane_mode_scheduler/releases) also support two non-root methods.
 
 ## Setup
 
-On a fresh install, **Go Airplane** shows both essential permissions and optional notification switches on one page. Tap either permission row to start with that requirement. **Explore the app** defers setup and keeps your choices. Existing installations open directly to Schedules. An unfinished setup reopens with your current permissions and choices.
+1. Open **Settings → Permissions → Switching method**, or choose a method during setup. **Explore the app** lets you look around before granting access.
+   - **Root access** uses your existing root manager. Approve Go Airplane and let it check access.
+   - **Nightzuku** (experimental) requires [Nightzuku and its compatibility stub](https://github.com/kerneldroid/Nightzuku/releases). Start the non-root service, authorize Go Airplane and check it again after a reboot.
+   - **Digital assistant** (experimental) replaces your current default assistant. Select Go Airplane in Android’s default apps if supported. Go Airplane does not record audio or read the screen.
+2. Allow **Alarms & reminders**. **Satisfied** means the required access was verified. It does not certify radio or network connectivity.
+3. Tap **+** to create a schedule, or choose **Use a preset** in **New schedule**. Tap a saved card to edit it. Notes stay in the editor.
+4. Choose optional **Session controls**, **Start and end updates** and **Problem alerts** under **Notifications**. Android can block individual channels.
 
-The **Root access** row requests authorization in your root manager and uses a read-only check for airplane-mode control. The **Alarms & reminders** row opens the Android special-access screen. The two rows reflect confirmed access and the page offers **Open schedules** when both essentials are ready. **Session controls**, **Start and end updates**, and **Problem alerts** are independent and optional. Setup shows a link to Android notification settings when a selected feature is blocked. **Finish setup** on Schedules reopens the same Go Airplane page with your current access and notification preferences.
-
-1. Open **Settings → Permissions → Root access**. Choose **Allow root access** and approve the request in your device’s root manager. On a phone where the app cannot detect a root provider, use **Try root access** or switch manually in Android Settings.
-2. Open **Alarms & reminders** if Android requires access to exact alarms. The app reloads capability status when it returns to the foreground.
-3. Add a schedule. A schedule’s switch records your preference. Its status tells you whether Android registered the alarms or needs your attention.
-4. Enable **Start and end updates** if you want to see execution results. Android can independently block notifications.
+**Test a short session while present.** Losing access can leave airplane mode on, even with the scheduled end protected. Turn it off in Quick Settings if needed, check your connection and restore access in Permissions. Finish active sessions and resolve pending restoration before changing methods.
 
 ## What a schedule does
 
@@ -19,12 +20,12 @@ The **Root access** row requests authorization in your root manager and uses a r
 - Overlapping and adjacent windows form one continuous window. Airplane mode stays on while any enabled schedule requires it. An automatic ON requires the scheduler to register a finite restoration time. An uninterrupted weekly schedule with no safe end cannot start an automatic session.
 - A manual change can pause automatic turn-on until the next ON or OFF boundary of the combined schedule. **Resume now** clears that pause. A scheduled window still turns airplane mode off at its ending time, even if airplane mode was already on at the start. In Settings, **Keep airplane mode on** explicitly skips scheduled turn-off until you turn airplane mode off.
 - Schedules use local wall-clock times. During a DST gap, a missing time moves forward by the size of the gap. When an hour repeats, the start uses the first occurrence and the end uses the last. A gap that collapses a window omits that occurrence.
-- **Presets** offers Quick Sleep (10:00 PM to 7:00 AM next day) and Evening Wind Down (7:00 PM to 9:00 PM same day), both daily. A preview shows the actual times and days before adding or re-enabling a preset. An enabled preset opens its saved schedule in the editor. Confirmation can switch airplane mode on right away if the schedule is active.
-- **Quick session** on Schedules turns on airplane mode for a selected duration from 1 minute to 24 hours. The preview includes overlapping or adjacent schedules that would keep it on longer. Extend adds to the Quick session’s own end, up to 24 hours from its start. Ending a Quick session leaves any overlapping recurring schedule in effect. The duration uses Android’s elapsed clock. After a reboot, the Quick session ends and the scheduler restores connectivity when no recurring window still needs airplane mode.
+- **Use a preset** offers Quick Sleep (10:00 PM to 7:00 AM next day) and Evening Wind Down (7:00 PM to 9:00 PM same day), both daily. A preview shows the actual times and days before adding or re-enabling a preset. An enabled preset opens its saved schedule in the editor. Confirmation can switch airplane mode on right away if the schedule is active.
+- **Quick session** on Home turns on airplane mode for a selected duration from 1 minute to 24 hours. The preview includes overlapping or adjacent schedules that would keep it on longer. Extend adds to the Quick session’s own end, up to 24 hours from its start. Ending a Quick session leaves any overlapping recurring schedule in effect. The duration uses Android’s elapsed clock. After a reboot, the Quick session ends and the scheduler restores connectivity when no recurring window still needs airplane mode.
 - A schedule’s options menu offers **Skip next session** and **Delay next start**. Both apply to the selected occurrence only. Delay keeps the original ending time, and Undo asks before restoring an occurrence that has already started. One-time changes follow the original start date in the local timezone and expire after that occurrence ends. Editing, disabling, or deleting a schedule clears its one-time changes.
-- **Settings → Help & about → Open system airplane-mode settings** opens Android’s own airplane-mode screen. It remains available during switching and recovery and when root access is missing. Android Quick Settings can also change airplane mode manually.
-- **Settings → Help & about** contains **Check airplane-mode control**, which reads root access and the Android setting, and **Copy diagnostic report**, which copies the complete troubleshooting trace. See the [device checklist](UX_1_3.md).
-- **Settings → Appearance** lets you choose Refined Violet, Midnight Blue, or Slate Mint and follow the system brightness or select light or dark. Both choices are saved locally. See the [typography, colors and visual tests](DESIGN.md).
+- **Settings → Help & about → Android airplane mode settings** opens Android’s own airplane-mode screen. It remains available during switching and recovery and when root access is missing. Android Quick Settings can also change airplane mode manually.
+- **Settings → Help & about** contains **Check airplane mode status**, which checks the setting without switching, and **Copy diagnostic report**, which copies the complete troubleshooting trace. See the [device checklist](UX_1_3.md).
+- **Settings → Appearance** lets you choose Refined Violet, Midnight Blue, or Slate Mint and follow the system brightness or select light or dark. The clock follows Android until you change **24-hour time**. These display choices are stored locally. See the [typography, colors and visual tests](DESIGN.md).
 
 ### Background and recovery
 
@@ -90,7 +91,7 @@ If a pause is missed, open Go Airplane and copy **Settings → Help & about → 
 
 ### Automatic resumption after an interruption
 
-Open **Settings → Automatic resume**. **Manually** is the default, including after upgrade. **After a delay** can resume while the phone is in use. **When locked** requires the phone to be locked and the screen off. Either automatic option can interrupt calls and downloads. The minimum wait starts when Go Airplane notices airplane mode is off. The choices are 5, 10, 15, 30, or 60 minutes. Android may take longer. Changing a behavior or delay warns if it will cancel the current automatic resume request.
+Open **Settings → Automatic resume**. **Manually** is the default for a new installation. Updating keeps your existing choice. **After a delay** can resume while the phone is in use. **When locked** requires the phone to be locked and the screen off. Either automatic option can interrupt calls and downloads. The minimum wait starts when Go Airplane notices airplane mode is off. The choices are 5, 10, 15, 30, or 60 minutes. Android may take longer. Changing a behavior or delay warns if it will cancel the current automatic resume request.
 
 Timed Resume requests one evaluation. **Scheduled checks** may also check 15 minutes after its first actual evaluation and 30 minutes after its second. It then relies on existing observations. Timed and Smart Resume share a limit of three automatic ON attempts per effective session, one per interruption. Each new interruption starts its own minimum wait. After the third attempt, use **Resume now**. **Stay paused** cancels the request for the rest of the session. **Resume now** still works manually. Notification dismissal leaves the policy intact. Changing the Resume policy or delay leaves the current interruption manually resumable. Pending deadlines are discarded on reboot because elapsed time belongs to a specific boot. The session's attempt count and Stay paused choice persist.
 
