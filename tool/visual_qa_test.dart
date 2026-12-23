@@ -328,17 +328,21 @@ void main() {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
         if (name.endsWith('-appearance')) {
+          if (!baseline) {
+            await tester.tap(find.text('Appearance'));
+            await tester.pumpAndSettle();
+          }
           await tester.scrollUntilVisible(find.text('Appearance mode'), 200);
           await tester.ensureVisible(find.text('Appearance mode'));
           await tester.pumpAndSettle();
         }
         if (name == 'small-root') {
           await tester.scrollUntilVisible(
-            find.text(baseline ? 'Check root access' : 'Root access'),
+            find.text(baseline ? 'Check root access' : 'Root access').last,
             100,
           );
           await Scrollable.ensureVisible(
-            tester.element(find.text('Root access')),
+            tester.element(find.text('Root access').last),
             alignment: 0.3,
           );
           await tester.pumpAndSettle();
@@ -357,7 +361,15 @@ void main() {
       }
       if (name.startsWith('quick-')) {
         final quickSleep = find.text('Quick Sleep');
-        await tester.scrollUntilVisible(quickSleep.hitTestable(), 160);
+        if (baseline) {
+          await tester.scrollUntilVisible(quickSleep.hitTestable(), 160);
+        } else {
+          await tester.tap(find.bySemanticsLabel('Add schedule'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Use a preset'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(quickSleep);
+        }
         await tester.pumpAndSettle();
         if (name == 'quick-preview') {
           await tester.tap(quickSleep);

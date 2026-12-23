@@ -9,6 +9,7 @@ The comparison sheets put **1.18.0 above 1.19.0**. The same Flutter fixture supp
 
 - [320 dp](narrow.png) and [320 dp at 165%](enlarged.png) compare identical viewports. Larger content continues below the fold.
 - [Editor widths](editors.png) show 320, 360, 390 and 430 dp with normal text.
+- [Editor dialogs](editor-dialogs.png) show presets, the saved editor, keyboard time entry, the narrow dial and deletion.
 - [Home](home.png) and [Appearance](appearances.png) show all six combinations. Each row pairs light and dark for Violet, Blue and Mint.
 - [Session dialogs](dialogs.png) show quick start, custom duration, skip, delay, extend and end.
 - [Switching setup](setup.png) shows authorization and consent using controlled snapshots. Real switching runs separately in the Android integration jobs.
