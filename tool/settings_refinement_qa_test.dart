@@ -21,7 +21,7 @@ void main() {
   final baseline = Platform.environment['VISUAL_QA_BASELINE'] == '1';
   final version =
       Platform.environment['VISUAL_QA_VERSION'] ??
-      (baseline ? '1.13.3' : '1.14.1');
+      (baseline ? '1.13.3' : '1.19.0');
   for (final palette in baseline ? [Palette.violet] : Palette.values) {
     for (final brightness in Brightness.values) {
       for (final width in [
@@ -89,6 +89,10 @@ void main() {
             await show(label);
             await tester.tap(find.text(label).first);
             await tester.pumpAndSettle();
+            if (!baseline && label == 'Automatic resume') {
+              await tester.tap(find.text(label).last);
+              await tester.pumpAndSettle();
+            }
           }
 
           Future<void> mount({
@@ -378,7 +382,7 @@ void main() {
           await open('Help & about');
           await show('Android airplane mode settings');
           await capture('help');
-          await show('App version', alignment: .78);
+          await show('Version $version', alignment: .78);
           await capture('help-more');
           if (palette == Palette.violet) {
             await mount(problem: true);

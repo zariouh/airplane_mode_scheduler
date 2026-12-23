@@ -203,7 +203,9 @@ void main() {
           tester.view.viewInsets = const FakeViewPadding(bottom: 265);
           addTearDown(tester.view.resetViewInsets);
           await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Only this session changes.'));
+          await tester.ensureVisible(
+            find.text('The start time changes. The end time stays the same.'),
+          );
         } else {
           await tester.testTextInput.receiveAction(TextInputAction.done);
         }
@@ -218,7 +220,9 @@ void main() {
         if (narrow) {
           await tester.ensureVisible(
             scene.startsWith('delay')
-                ? find.text('Only this session changes.')
+                ? find.text(
+                    'The start time changes. The end time stays the same.',
+                  )
                 : find.textContaining(
                     'A recurring schedule extends airplane mode.',
                   ),
@@ -235,7 +239,9 @@ void main() {
         expect(tester.getSize(preset).width, tester.getSize(custom).width);
         await tester.ensureVisible(
           find.text(
-            scene == 'quick-narrow' ? '10:30 PM' : 'Only this session changes.',
+            scene == 'quick-narrow'
+                ? '10:30 PM'
+                : 'The start time changes. The end time stays the same.',
           ),
         );
         await tester.pumpAndSettle();

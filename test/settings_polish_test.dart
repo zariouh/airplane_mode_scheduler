@@ -1,3 +1,4 @@
+import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'package:airplane_mode_scheduler/widgets/settings_group.dart';
 import 'package:airplane_mode_scheduler/widgets/settings_picker.dart';
 import 'package:flutter/material.dart';
@@ -53,11 +54,11 @@ void main() {
     'header padding stays scoped and fully visible content stays still',
     (t) async {
       await mount(t, top: 10);
-      expect(settingsCardHeaderPadding.vertical, 36);
+      expect(settingsCardHeaderPadding.vertical, 28);
       expect(settingsRowPadding.vertical, 24);
-      expect(settingsCardHeaderLayout.minimumHeight, 72);
+      expect(settingsCardHeaderLayout.minimumHeight, 70);
       final h = t.getSize(find.byType(SettingsGroup)).height;
-      expect(h, inInclusiveRange(84, 105));
+      expect(h, inInclusiveRange(70, 82));
       await toggle(t);
       await t.pumpAndSettle();
       expect(controller.offset, 0);
@@ -98,7 +99,7 @@ void main() {
     await t.tap(find.text('Group'));
     await t.pumpAndSettle();
     expect(controller.offset, 0);
-    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(find.byIcon(Glyph.chevronDown), findsOneWidget);
   });
   testWidgets('user drag interrupts the reveal without snapping back', (
     t,
@@ -138,7 +139,6 @@ void main() {
                   choice = await showDialog<int>(
                     context: context,
                     builder: (_) => SettingsPicker<int>(
-                      icon: Icons.timer,
                       title: 'Checking again',
                       options: const [1, 2],
                       selected: 1,

@@ -1,3 +1,4 @@
+import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:airplane_mode_scheduler/design/appearance.dart';
@@ -26,6 +27,30 @@ void main() {
         InMemorySharedPreferencesAsync.empty(),
   );
   tearDown(() => SharedPreferencesAsyncPlatform.instance = null);
+
+  testWidgets(
+    '24-hour display persists independently of palette and schedules',
+    (tester) async {
+      final service = FakeService();
+      expect(await readClockFormat(), isNull);
+      await openApp(tester, service);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
+      final clock = find.text('24-hour time');
+      await tester.ensureVisible(clock);
+      await tester.tap(clock);
+      await tester.pumpAndSettle();
+      expect(await readClockFormat(), isTrue);
+      expect(await readAppearance(), defaultAppearance);
+      await tester.tap(find.bySemanticsLabel('Add schedule'));
+      await tester.pumpAndSettle();
+      expect(find.text('22:00'), findsOneWidget);
+      expect(service.requests, isNot(contains('saveSchedule')));
+    },
+  );
+
   test('Android notification tokens match the Flutter appearance', () {
     final resources = File(
       'android/app/src/main/res/values/notification_colors.xml',
@@ -95,15 +120,15 @@ void main() {
               null => 'Unknown',
             });
           }
-          final add = find.widgetWithIcon(IconButton, Icons.add);
+          final add = find.widgetWithIcon(IconButton, Glyph.plus);
           final title = find.descendant(
             of: find.byType(AppBar),
-            matching: find.text('Schedules'),
+            matching: find.text('Go Airplane'),
           );
           final style = tester.widget<IconButton>(add).style!;
           final c = productTheme(palette, b).colorScheme;
-          expect(style.backgroundColor!.resolve(states), c.primary);
-          expect(style.foregroundColor!.resolve(states), c.onPrimary);
+          expect(style.backgroundColor!.resolve(states), c.primaryContainer);
+          expect(style.foregroundColor!.resolve(states), c.primary);
           expect(tester.getSize(add).shortestSide, greaterThanOrEqualTo(48));
           expect(find.byTooltip('Refresh schedules'), findsNothing);
           expect(title, findsOneWidget);
@@ -200,7 +225,10 @@ void main() {
     'appearance selector exposes labeled touch targets and legible text in all six appearances',
     (tester) async {
       final font = FontLoader(AppTypography.family)
-        ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+        ..addFont(rootBundle.load('assets/fonts/Roboto-400.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-500.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-600.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-700.ttf'));
       await font.load();
       for (final palette in Palette.values) {
         for (final brightness in Brightness.values) {
@@ -312,6 +340,8 @@ void main() {
     );
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Airplane mode now'));
+    await tester.pumpAndSettle();
     for (final (title, action) in [
       ('Airplane mode now', 'Keep on after session ends'),
       ('Root access', 'Allow root access'),
@@ -320,7 +350,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.text(action)).dx,
-        tester.getTopLeft(find.text(title)).dx,
+        tester.getTopLeft(find.text(title).last).dx,
       );
     }
   });

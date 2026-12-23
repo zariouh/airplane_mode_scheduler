@@ -1,3 +1,4 @@
+import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:async';
 
 import 'package:airplane_mode_scheduler/main.dart' as application;
@@ -74,10 +75,10 @@ void main() {
       await tester.pump();
       expect(snapshotCalls, 1);
       expect(find.text('Go Airplane'), findsNothing);
-      expect(find.text('Schedules'), findsNothing);
+      expect(find.text('Go Airplane'), findsNothing);
       routes.complete({'stage': 'complete'});
       await tester.pump();
-      expect(find.text('Schedules'), findsNothing);
+      expect(find.text('Go Airplane'), findsNothing);
       appearance.complete('blue/dark');
       await launched;
       await tester.pump();
@@ -90,7 +91,7 @@ void main() {
       );
       expect(
         tester
-            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add))
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Glyph.plus))
             .onPressed,
         isNull,
       );

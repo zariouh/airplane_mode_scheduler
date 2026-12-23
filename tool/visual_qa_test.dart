@@ -175,8 +175,17 @@ Future<void> registerCaptureFonts() async {
       ).readAsBytes().then(ByteData.sublistView),
     );
   final face = FontLoader(AppTypography.family)
-    ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
-  await Future.wait([material.load(), face.load()]);
+    ..addFont(rootBundle.load('assets/fonts/Roboto-400.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Roboto-500.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Roboto-600.ttf'))
+    ..addFont(rootBundle.load('assets/fonts/Roboto-700.ttf'));
+  await Future.wait([
+    material.load(),
+    face.load(),
+    (FontLoader(
+      'Lucide',
+    )..addFont(rootBundle.load('assets/fonts/Lucide.ttf'))).load(),
+  ]);
 }
 
 void main() {

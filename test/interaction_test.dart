@@ -1,3 +1,4 @@
+import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:airplane_mode_scheduler/design/theme.dart';
@@ -10,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'appearance_test.dart' show contrast;
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
-import 'scheduler_ui_test.dart' show FakeService, openApp, reveal;
+import 'scheduler_ui_test.dart' show FakeService, openApp, reveal, showPresets;
 
 void main() {
   testWidgets('Help & about is one quiet, focusable disclosure', (
@@ -37,7 +38,7 @@ void main() {
 
     final arrow = find.descendant(
       of: target,
-      matching: find.byIcon(Icons.expand_more),
+      matching: find.byIcon(Glyph.chevronDown),
     );
     final cancelled = await tester.startGesture(tester.getCenter(arrow));
     await tester.pump(const Duration(milliseconds: 500));
@@ -49,7 +50,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(option, findsNothing);
     await reveal(tester, title);
-
+    await tester.ensureVisible(arrow);
+    await tester.pumpAndSettle();
     final tap = await tester.startGesture(tester.getCenter(arrow));
     await tester.pump(const Duration(milliseconds: 500));
     expect(option, findsNothing);
@@ -57,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(option, findsOneWidget);
     expect(
-      find.descendant(of: target, matching: find.byIcon(Icons.expand_less)),
+      find.descendant(of: target, matching: find.byIcon(Glyph.chevronUp)),
       findsOneWidget,
     );
     expect(
@@ -116,31 +118,27 @@ void main() {
       );
     }
 
-    final description = find.text('Stored on v1');
-    await reveal(tester, description);
-    final card = find.ancestor(
-      of: description,
-      matching: find.byType(ScheduleCard),
-    );
-    final times = find.descendant(of: card, matching: find.byType(Wrap));
+    expect(find.text('Stored on v1'), findsNothing);
+    final card = find.byType(ScheduleCard).first;
+    await reveal(tester, find.text('Old schedule'));
     final menu = find.descendant(
       of: card,
       matching: find.byType(PopupMenuButton<String>),
     );
-    final status = find.descendant(of: card, matching: find.text('Upcoming'));
-    expect(find.text('Ends next day'), findsNothing);
-    expect(
-      tester.getTopLeft(description).dy - tester.getBottomLeft(times).dy,
-      Space.sm,
-    );
-    expect(tester.getRect(card).bottom - tester.getRect(menu).bottom, Space.sm);
     expect(
       tester.getSize(menu).shortestSide,
       greaterThanOrEqualTo(Space.touch),
     );
-    expect(tester.getCenter(status).dy, tester.getCenter(menu).dy);
-    expect(tester.widget<Text>(description).style!.fontWeight, FontWeight.w400);
-
+    expect(
+      tester.getCenter(menu).dy,
+      closeTo(
+        tester
+            .getCenter(find.descendant(of: card, matching: find.byType(Switch)))
+            .dy,
+        1,
+      ),
+    );
+    await showPresets(tester);
     for (final (name, timeRange) in [
       ('Quick Sleep', '10:00 PM – 7:00 AM'),
       ('Evening Wind Down', '7:30 PM – 9:30 PM'),
@@ -166,13 +164,17 @@ void main() {
       expect(find.text('Edit saved schedule'), findsNothing);
     }
 
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     final alarms = find.text('Alarms & reminders');
     await reveal(tester, alarms);
     final target = inkFor(alarms);
     final panel = find.ancestor(of: alarms, matching: find.byType(Panel));
-    checkArrow(target, Icons.chevron_right);
+    checkArrow(target, Glyph.chevronRight);
     expect(tester.getRect(target).left, tester.getRect(panel).left);
     expect(tester.getRect(target).right, tester.getRect(panel).right);
     expect(tester.getRect(target).bottom, tester.getRect(panel).bottom);
@@ -189,12 +191,12 @@ void main() {
 
     final header = find.text('Help & about');
     await reveal(tester, header);
-    checkArrow(inkFor(header), Icons.expand_more);
+    checkArrow(inkFor(header), Glyph.chevronDown);
     await tester.tap(header);
     await tester.pumpAndSettle();
     final system = find.text('Android airplane mode settings');
     await reveal(tester, system);
-    checkArrow(inkFor(system), Icons.chevron_right);
+    checkArrow(inkFor(system), Glyph.chevronRight);
     for (final label in [
       'Android airplane mode settings',
       'Check root access',
@@ -276,7 +278,10 @@ void main() {
     'the preset warning stays above confirmation at 320 dp and enlarged text',
     (tester) async {
       final font = FontLoader(AppTypography.family)
-        ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+        ..addFont(rootBundle.load('assets/fonts/Roboto-400.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-500.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-600.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/Roboto-700.ttf'));
       await font.load();
       tester.view.physicalSize = const Size(320, 680);
       tester.view.devicePixelRatio = 1;
@@ -285,6 +290,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await openApp(tester, FakeService());
+      await showPresets(tester);
       final evening = find.text('Evening Wind Down');
       await reveal(tester, evening);
       await tester.tap(evening);
