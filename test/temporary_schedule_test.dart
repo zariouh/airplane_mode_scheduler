@@ -1282,7 +1282,7 @@ void main() {
     await tester.tap(find.text('Skip next session'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('recurring schedule stays enabled'),
+      find.textContaining('Your schedule stays enabled'),
       findsOneWidget,
     );
     await tester.tap(find.text('Skip session'));
