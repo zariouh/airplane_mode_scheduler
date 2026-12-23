@@ -22,7 +22,7 @@ class AirplaneModePill extends StatelessWidget {
         ? Signal.active.ink(theme.brightness)
         : colors.onSurfaceVariant;
     final fill = Color.alphaBlend(
-      ink.withValues(alpha: .12),
+      ink.withValues(alpha: .08),
       colors.surfaceContainerLow,
     );
     return Semantics(

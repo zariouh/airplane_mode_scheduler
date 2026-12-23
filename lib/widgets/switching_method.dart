@@ -1,3 +1,6 @@
+import '../design/glyph.dart';
+import '../design/theme.dart';
+import 'dialog_heading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,7 +12,8 @@ import 'settings_picker.dart';
 import 'system_airplane_settings.dart';
 
 class SwitchingMethodRow extends ConsumerWidget {
-  const SwitchingMethodRow(this.snapshot, {super.key});
+  const SwitchingMethodRow(this.snapshot, {super.key, this.compact = false});
+  final bool compact;
   final SchedulerSnapshot snapshot;
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
@@ -17,7 +21,6 @@ class SwitchingMethodRow extends ConsumerWidget {
       context: context,
       builder: (_) => SettingsPicker(
         title: 'Switching method',
-        icon: Icons.swap_horiz_rounded,
         options: SwitchingMethod.values,
         selected: snapshot.method,
         label: (method) => method.label,
@@ -52,17 +55,43 @@ class SwitchingMethodRow extends ConsumerWidget {
     if (selected != SwitchingMethod.root) {
       final accepted = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: Text('Use ${selected.label}?'),
-          content: Text(
-            [
-              if (selected == SwitchingMethod.assistant)
-                'Choosing Go Airplane replaces your current assistant. It offers airplane mode shortcuts without listening or reading your screen.'
-              else
-                'Nightzuku needs to be running. You may need to start it again after restarting your phone.',
-              'If access is lost, airplane mode may stay on. You can turn it off in Quick Settings.',
-            ].join('\n\n'),
+        builder: (context) => DecisionDialog(
+          title: 'Use ${selected.label}?',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                selected == SwitchingMethod.assistant
+                    ? 'This replaces your current digital assistant. Go Airplane does not listen to you or read your screen.'
+                    : 'Nightzuku needs to be running. You may need to start it again after restarting your phone.',
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Glyph.info,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'If access is lost, airplane mode may stay on. Turn it off in Quick Settings.',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -96,17 +125,76 @@ class SwitchingMethodRow extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => AlignedRow(
-    title: 'Switching method',
-    icon: Icons.swap_horiz_rounded,
-    padding: settingsRowPadding,
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => _choose(context, ref),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    if (compact) {
+      return TonalInkWell(
+        onTap: () => _choose(context, ref),
+        child: Padding(
+          padding: settingsRowPadding,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Switching method',
+                      style: AppTypography.body.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(snapshot.method.label, style: AppTypography.title),
+                        if (snapshot.method != SwitchingMethod.root)
+                          const ExperimentalBadge(),
+                      ],
+                    ),
+                    if (snapshot.airplaneControlAccess ==
+                        AirplaneControlAccess.ready) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Access granted',
+                        style: AppTypography.meta.copyWith(
+                          color: Signal.active.ink(colors.brightness),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Glyph.chevronRight,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return AlignedRow(
+      title: 'Switching method',
+      icon: Icons.swap_horiz_rounded,
+      padding: settingsRowPadding,
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _choose(context, ref),
+    );
+  }
 }
 
 class ExperimentalAccess extends ConsumerWidget {
-  const ExperimentalAccess(this.snapshot, {super.key});
+  const ExperimentalAccess(
+    this.snapshot, {
+    super.key,
+    this.detailsOnly = false,
+  });
+  final bool detailsOnly;
   final SchedulerSnapshot snapshot;
 
   @override
@@ -114,11 +202,13 @@ class ExperimentalAccess extends ConsumerWidget {
     final assistant = snapshot.method == SwitchingMethod.assistant;
     final status = snapshot.methodStatus;
     final help = switch (status) {
-      'ready' => 'Authorized · Available',
+      'ready' => 'Access granted',
       'unsupported' => 'This phone doesn’t support this method.',
       'untrusted' =>
-        'Check the official Nightzuku apps and use the non-root server.',
-      'missing' || 'stub' =>
+        'Use the official Nightzuku apps and start the non-root server.',
+      'stub' =>
+        'Install the Nightzuku compatibility stub, then open Nightzuku.',
+      'missing' =>
         'Install Nightzuku and its Shizuku compatibility stub. Start Nightzuku, then allow Go Airplane.',
       'permission' when assistant =>
         'In Default apps, choose Go Airplane as your digital assistant. This replaces your current assistant.',
@@ -152,22 +242,35 @@ class ExperimentalAccess extends ConsumerWidget {
       onPressed: () => open(action),
       child: Text(label),
     );
+    final links = <Widget>[
+      if (assistant && status != 'unsupported')
+        link('Open default apps', 'assistantSettings')
+      else if (status == 'permission')
+        link('Allow access', 'nightPermission')
+      else if (status == 'offline')
+        link('Open Nightzuku', 'nightOpen')
+      else if (status != 'ready' && status != 'unsupported')
+        link('Get Nightzuku and stub', 'nightDownload'),
+      if (status != 'ready')
+        link(systemAirplaneSettingsLabel, 'airplaneSettings'),
+    ];
+    if (detailsOnly) {
+      if (links.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: settingsRowPadding.copyWith(top: 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [if (status != 'ready') Text(help), ...links],
+        ),
+      );
+    }
     return AlignedRow(
       title: snapshot.method.label,
       titlePill: const ExperimentalBadge(),
       icon: assistant ? Icons.assistant_outlined : Icons.verified_user_outlined,
       subtitle: help,
       padding: settingsRowPadding,
-      details: [
-        if (assistant)
-          link('Open default apps', 'assistantSettings')
-        else if (status == 'permission')
-          link('Allow access', 'nightPermission')
-        else if (status != 'ready' && status != 'unsupported')
-          link('Get Nightzuku and stub', 'nightDownload'),
-        if (status != 'ready')
-          link(systemAirplaneSettingsLabel, 'airplaneSettings'),
-      ],
+      details: links,
     );
   }
 }

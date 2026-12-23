@@ -31,17 +31,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
-      'Manrope',
-    ], await rootBundle.loadString('assets/fonts/OFL-Manrope.txt'));
+      'Roboto',
+    ], await rootBundle.loadString('assets/fonts/OFL-Roboto.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Lucide',
+    ], await rootBundle.loadString('assets/fonts/LICENSE-Lucide.txt'));
   });
   const service = SchedulerService();
   final schedules = ScheduleNotifier(service);
+  final clockFormat = readClockFormat();
   final appearanceFuture = _savedAppearance();
   final stage = await _savedStage(service);
   final appearance = await appearanceFuture;
+  final clock = await clockFormat;
   runApp(
     ProviderScope(
       overrides: [
+        initialClockFormat.overrideWithValue(clock),
         initialAppearance.overrideWithValue(appearance),
         initialSetupStage.overrideWithValue(stage),
         scheduleProvider.overrideWith((_) => schedules),

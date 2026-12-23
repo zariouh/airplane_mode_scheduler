@@ -1,4 +1,6 @@
+import '../widgets/dialog_heading.dart';
 import 'package:flutter/material.dart';
+import '../design/glyph.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/schedule_provider.dart';
@@ -7,8 +9,6 @@ import '../widgets/product_layout.dart';
 import '../widgets/settings_group.dart';
 import '../widgets/settings_picker.dart';
 
-const _followUpHelp =
-    'How Go Airplane checks whether your phone is locked if you’re still using it when the wait ends.';
 const _cancellation =
     'Changing this will cancel the current automatic resume. You can still resume manually.';
 const _consent =
@@ -46,36 +46,9 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
   Future<bool> _confirm(String title, String body, String action) async =>
       await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 24,
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-          title: Text(
-            title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontSize: 21,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Divider(height: 1),
-              const SizedBox(height: 16),
-              Text(
-                body,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(fontSize: 16, height: 1.45),
-              ),
-            ],
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        builder: (context) => DecisionDialog(
+          title: title,
+          content: Text(body),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -145,7 +118,6 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     final minutes = await showDialog<int>(
       context: context,
       builder: (_) => SettingsPicker<int>(
-        icon: Icons.timer_outlined,
         title: 'Wait at least',
         selected: snapshot.interruptionDelay,
         options: interruptionDelays,
@@ -159,7 +131,6 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     final mode = await showDialog<SmartResumeFollowUp>(
       context: context,
       builder: (_) => SettingsPicker<SmartResumeFollowUp>(
-        icon: Icons.bedtime_outlined,
         introduction:
             "What if you're still using your phone when the wait ends?",
         experimental: (value) => value != SmartResumeFollowUp.standard,
@@ -227,7 +198,6 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
   Widget _followUpRow({
     required IconData icon,
     required String title,
-    required String description,
     required String value,
     required bool experimental,
     String? status,
@@ -235,9 +205,9 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
   }) => AlignedRow(
     icon: icon,
     title: title,
-    subtitle: description,
+    layout: const AlignedRowLayout(centerIcon: true),
     padding: settingsRowPadding,
-    trailing: const Icon(Icons.chevron_right),
+    trailing: const Icon(Glyph.chevronRight),
     onTap: _busy ? null : onTap,
     details: [
       Wrap(
@@ -300,10 +270,10 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                         InterruptionPolicy.manual) ...[
                   settingsDivider,
                   AlignedRow(
-                    icon: Icons.timer_outlined,
+                    icon: Glyph.timer,
                     title: 'Wait at least',
                     subtitle: '${snapshot.interruptionDelay} minutes',
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(Glyph.chevronRight),
                     padding: settingsRowPadding,
                     onTap: _busy ? null : () => _chooseDelay(snapshot),
                   ),
@@ -316,7 +286,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
           ),
           const SizedBox(height: Space.row),
           SettingsGroup(
-            icon: Icons.info_outline,
+            icon: Glyph.info,
             title: 'How automatic resume works',
             children: [
               if (snapshot?.interruptionPolicy == InterruptionPolicy.manual)
@@ -335,9 +305,8 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
               child: Column(
                 children: [
                   _followUpRow(
-                    icon: Icons.bedtime_outlined,
+                    icon: Glyph.moon,
                     title: 'Checking again',
-                    description: _followUpHelp,
                     experimental:
                         snapshot.smartResumeFollowUp !=
                         SmartResumeFollowUp.standard,
@@ -348,13 +317,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                   if (snapshot.smartResumeFollowUp ==
                       SmartResumeFollowUp.onDemand)
                     Padding(
-                      padding: settingsRowPadding.copyWith(
-                        top: 0,
-                        left:
-                            settingsRowPadding.left +
-                            Space.iconLane +
-                            Space.row,
-                      ),
+                      padding: settingsRowPadding.copyWith(top: 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -365,7 +328,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                                       ? 'Background access allowed.'
                                       : 'Background access allowed. If the observer stops, Android-managed checks take over.'
                                 : 'Allow unrestricted battery access so Go Airplane can watch for your phone to lock while the app is closed.',
-                            style: Theme.of(context).textTheme.bodyMedium,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                           if (!snapshot.observerBatteryAccess)
                             TextButton(
@@ -458,7 +421,7 @@ class _Rules extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           rule(
-            Icons.timer_outlined,
+            Glyph.timer,
             'New wait after each pause',
             'Android may take some time to report that airplane mode is off. The wait starts when Go Airplane notices the change.',
           ),

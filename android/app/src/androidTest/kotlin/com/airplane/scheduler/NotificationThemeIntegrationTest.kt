@@ -140,7 +140,7 @@ class NotificationThemeIntegrationTest {
             }
         }
         fun assertPaused(n: Notification) {
-            assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Smart Resume waiting"))
+            assertTrue(n.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("Waiting for lock"))
             assertEquals(listOf("Resume now", "Stay paused"), n.actions.map { it.title.toString() })
             assertTrue(n.actions.first().isAuthenticationRequired)
             assertTrue(n.actions.first().actionIntent.isImmutable)
@@ -219,10 +219,10 @@ class NotificationThemeIntegrationTest {
                 publish(paletteRenderer, window = early)
                 val earliest = await("automatic-resume timing") {
                     notice()?.notification?.takeIf { it.extras.getCharSequence(Notification.EXTRA_TEXT)
-                        .toString().startsWith("Smart Resume after ") }
+                        .toString().startsWith("Automatic resume possible after ") }
                 }
                 val earlyText = earliest.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-                assertClockText(earliest, Notification.EXTRA_TEXT, earlyText.removePrefix("Smart Resume after ").removeSuffix("."))
+                assertClockText(earliest, Notification.EXTRA_TEXT, earlyText.removePrefix("Automatic resume possible after ").removeSuffix("."))
                 assertClockText(earliest, Notification.EXTRA_BIG_TEXT, clock)
                 // Same persisted interruption and notification ID across a process-independent
                 // renderer recreation and a preference change. No post or timeout reset.
@@ -264,7 +264,7 @@ class NotificationThemeIntegrationTest {
 
                 publish(renderer, window = pausedWindow.copy(stayPaused = true, resumeRequest = null))
                 val stayed = card("Session paused").notification
-                assertEquals("Auto-resume is off for this session.", stayed.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+                assertEquals("Automatic resume is off for this session.", stayed.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
                 assertEquals(listOf("Resume now"), stayed.actions.map { it.title.toString() })
                 capture("stay-paused", "Session paused", "Resume now")
 

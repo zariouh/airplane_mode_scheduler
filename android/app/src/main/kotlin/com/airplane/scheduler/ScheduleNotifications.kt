@@ -160,14 +160,14 @@ internal class ScheduleNotifications(private val context: Context, private val p
             SessionNoticeKind.PAUSED -> Message("Session paused", end.inSentence("Ends at "),
                 end.inSentence((if (model.offConfirmed) "Airplane mode was off at the last check. " else "") +
                     "Session ends at ", ".$manual"))
-            SessionNoticeKind.TIMED_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Auto-resume no earlier than "), ending)
+            SessionNoticeKind.TIMED_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Automatic resume no earlier than "), ending)
             SessionNoticeKind.TIMED_WAITING -> Message("Session paused", end.inSentence("Waiting to resume · Ends at "),
                 end.inSentence("Session ends at ", ". Android may delay the check.$manual"))
-            SessionNoticeKind.SMART_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Smart Resume after "), smartExpanded)
-            SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Smart Resume waiting · Ends at "), smartExpanded)
-            SessionNoticeKind.STAY_PAUSED -> Message("Session paused", NoticeText("Auto-resume is off for this session."), ending)
+            SessionNoticeKind.SMART_EARLY -> Message("Session paused", requireNotNull(earliest).inSentence("Automatic resume possible after "), smartExpanded)
+            SessionNoticeKind.SMART_WAITING -> Message("Session paused", end.inSentence("Waiting for lock · Ends at "), smartExpanded)
+            SessionNoticeKind.STAY_PAUSED -> Message("Session paused", NoticeText("Automatic resume is off for this session."), ending)
             SessionNoticeKind.LIMIT_REACHED -> Message("Session paused",
-                NoticeText("Auto-resume limit reached."), end.inSentence("Auto-resume limit reached. Session ends at ", ".$manual"))
+                NoticeText("Automatic resume limit reached."), end.inSentence("Automatic resume limit reached. Session ends at ", ".$manual"))
             SessionNoticeKind.MANUAL_RESUME -> Message("Session paused",
                 end.inSentence(if (model.resume) "Resume manually · Ends at " else "Ends at "), ending)
         }

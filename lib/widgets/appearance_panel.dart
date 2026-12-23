@@ -71,11 +71,43 @@ class AppearancePanel extends ConsumerWidget {
                   }),
                   selected: mode == choice.mode,
                   showCheckmark: true,
+                  padding: const EdgeInsets.all(4),
+                  labelStyle: AppTypography.meta.copyWith(
+                    color: mode == choice.mode
+                        ? colors.primary
+                        : colors.onSurface,
+                  ),
+                  side: BorderSide(
+                    color: mode == choice.mode
+                        ? colors.primary
+                        : colors.outlineVariant,
+                  ),
                   selectedColor: colors.primaryContainer,
                   backgroundColor: colors.surfaceContainerLow,
                   onSelected: (_) => select(mode: mode),
                 ),
             ],
+          ),
+          const Divider(height: 24),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('24-hour time'),
+            value:
+                ref.watch(clockFormatProvider) ??
+                MediaQuery.alwaysUse24HourFormatOf(context),
+            onChanged: (value) async {
+              try {
+                await ref.read(clockFormatProvider.notifier).select(value);
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Couldn’t save the time format.'),
+                    ),
+                  );
+                }
+              }
+            },
           ),
         ],
       ),
@@ -114,7 +146,7 @@ class _PaletteTile extends StatelessWidget {
     );
     final label = Text(
       palette.label,
-      style: AppTypography.meta.copyWith(color: c.onSurface),
+      style: AppTypography.meta.copyWith(color: c.onSurface, fontSize: 11.5),
     );
     final content = compact
         ? Row(
@@ -147,17 +179,14 @@ class _PaletteTile extends StatelessWidget {
         color: c.primaryContainer,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Corners.tile),
-          side: BorderSide(
-            color: selected ? c.primary : Colors.transparent,
-            width: 2,
-          ),
+          side: BorderSide(color: selected ? c.primary : Colors.transparent),
         ),
         clipBehavior: Clip.antiAlias,
         child: TonalInkWell(
           radius: Corners.tile,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: Space.touch),
+            constraints: BoxConstraints(minHeight: compact ? Space.touch : 67),
             child: Padding(
               padding: const EdgeInsets.all(Space.sm),
               child: content,

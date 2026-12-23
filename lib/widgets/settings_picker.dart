@@ -1,3 +1,4 @@
+import 'dialog_heading.dart';
 import 'package:flutter/material.dart';
 
 import 'product_layout.dart';
@@ -22,7 +23,7 @@ class ExperimentalBadge extends StatelessWidget {
             'Experimental',
             style: theme.textTheme.labelMedium!.copyWith(
               color: accent,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -35,7 +36,6 @@ class ExperimentalBadge extends StatelessWidget {
 class SettingsPicker<T> extends StatelessWidget {
   const SettingsPicker({
     super.key,
-    required this.icon,
     required this.title,
     required this.options,
     required this.selected,
@@ -45,7 +45,6 @@ class SettingsPicker<T> extends StatelessWidget {
     this.introduction,
     this.note,
   });
-  final IconData icon;
   final String title;
   final Iterable<T> options;
   final T selected;
@@ -66,45 +65,25 @@ class SettingsPicker<T> extends StatelessWidget {
     return Dialog(
       clipBehavior: Clip.antiAlias,
       insetPadding: EdgeInsets.symmetric(
-        horizontal: narrow ? 12 : 20,
+        horizontal: narrow ? 12 : 23,
         vertical: 16,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+        constraints: const BoxConstraints(maxWidth: 360),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(padding, 22, padding, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(icon, color: colors.primary, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      namesRoute: true,
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleLarge!.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              DialogHeading(title),
               if (introduction != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 Text(introduction!, style: theme.textTheme.bodyMedium),
               ],
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               for (final (i, option) in options.indexed) ...[
-                if (i != 0) const SizedBox(height: 8),
+                if (i != 0) const Divider(height: 9, indent: 10, endIndent: 10),
                 _option(context, option, narrow),
               ],
               if (note != null && note!.isNotEmpty) ...[
@@ -174,8 +153,8 @@ class SettingsPicker<T> extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: Space.touch),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: narrow ? 8 : 12,
-                  vertical: 12,
+                  horizontal: narrow ? 6 : 8,
+                  vertical: 10,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,7 +179,7 @@ class SettingsPicker<T> extends StatelessWidget {
                         size: 22,
                       ),
                     ),
-                    SizedBox(width: narrow ? 8 : 12),
+                    const SizedBox(width: 9),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

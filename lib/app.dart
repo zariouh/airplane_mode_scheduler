@@ -66,6 +66,7 @@ class _AirplaneModeSchedulerAppState
 
   @override
   Widget build(BuildContext context) {
+    final clock = ref.watch(clockFormatProvider);
     final appearance = ref.watch(appearanceProvider);
     final brightness = switch (appearance.mode) {
       ThemeMode.light => Brightness.light,
@@ -74,6 +75,14 @@ class _AirplaneModeSchedulerAppState
     };
     return MaterialApp(
       title: AppConstants.appName,
+      builder: (context, child) => clock == null
+          ? child!
+          : MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(alwaysUse24HourFormat: clock),
+              child: child!,
+            ),
       debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: kMaterialSupportedLanguages.map(Locale.new).toList(),

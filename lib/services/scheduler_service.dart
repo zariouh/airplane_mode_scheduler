@@ -6,11 +6,8 @@ enum ScheduleStatus { active, armed, inactive, pending, failed, unsupported }
 
 enum SwitchingMethod {
   root('Root access', 'Use root access to switch airplane mode automatically.'),
-  nightzuku('Nightzuku', 'Switch airplane mode without root using Nightzuku.'),
-  assistant(
-    'Digital assistant',
-    'Switch airplane mode without root by making Go Airplane your default assistant.',
-  );
+  nightzuku('Nightzuku', 'Uses the Nightzuku service.'),
+  assistant('Digital assistant', 'Uses Android’s default assistant role.');
 
   const SwitchingMethod(this.label, this.description);
   final String label;

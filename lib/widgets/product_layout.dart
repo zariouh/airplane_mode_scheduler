@@ -7,8 +7,14 @@ import '../design/theme.dart';
 export '../design/dimensions.dart';
 
 class PageList extends StatelessWidget {
-  const PageList({super.key, required this.children, this.controller});
+  const PageList({
+    super.key,
+    this.top = 6,
+    required this.children,
+    this.controller,
+  });
 
+  final double top;
   final ScrollController? controller;
 
   final List<Widget> children;
@@ -22,10 +28,10 @@ class PageList extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: Space.maxWidth),
         child: ListView(
           controller: controller,
-          padding: const EdgeInsets.fromLTRB(
-            Space.panel,
-            Space.sm,
-            Space.panel,
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width <= 360 ? 13 : 16,
+            top,
+            MediaQuery.sizeOf(context).width <= 360 ? 13 : 16,
             Space.section,
           ),
           children: children,
@@ -131,6 +137,7 @@ class AlignedRowLayout {
     this.subtitleGap = Space.xs,
     this.iconSize = 20,
     this.trailingGap = Space.sm,
+    this.centerIcon = false,
     this.minimumHeight = 0,
   });
 
@@ -139,6 +146,7 @@ class AlignedRowLayout {
   final double subtitleGap;
   final double iconSize;
   final double trailingGap;
+  final bool centerIcon;
   final double minimumHeight;
 }
 
@@ -254,7 +262,9 @@ class AlignedRow extends StatelessWidget {
         children: [
           Expanded(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: layout.centerIcon
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               children: [
                 leading,
                 const SizedBox(width: Space.row),

@@ -69,6 +69,19 @@ class MainActivity : FlutterActivity() {
                         result.success(mapOf("version" to installed.versionName))
                     }
                     "assistantSettings" -> open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, null, result)
+                    "nightOpen" -> {
+                        val launch = if (Night.trustIssue(this) == null) packageManager.getLaunchIntentForPackage(Night.MANAGER) else null
+                        if (launch != null) open(Intent.ACTION_MAIN, null, result, launch)
+                        else result.error("unavailable", "Check the Nightzuku installation.", null)
+                    }
+                    "releaseNotes", "repository", "reportProblem" -> {
+                        val page = when (call.method) {
+                            "releaseNotes" -> "/releases"
+                            "reportProblem" -> "/issues/new"
+                            else -> ""
+                        }
+                        open(Intent.ACTION_VIEW, Uri.parse("https://github.com/zariouh/airplane_mode_scheduler$page"), result)
+                    }
                     "nightDownload" -> open(Intent.ACTION_VIEW,
                         Uri.parse("https://github.com/kerneldroid/Nightzuku/releases/tag/v13.7.1-r67-hotfix"), result)
                     "nightPermission" -> {
