@@ -13,7 +13,8 @@ import '../utils/format_transition.dart';
 import '../widgets/bottom_nav_bar.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/product_layout.dart';
-import '../widgets/preset_row.dart';
+import '../design/glyph.dart';
+import '../widgets/dialog_heading.dart';
 import '../widgets/schedule_card.dart';
 import '../widgets/system_airplane_settings.dart';
 import '../widgets/temporary_schedule_dialog.dart';
@@ -116,7 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       });
     }
     return Scaffold(
-      appBar: _tab == 0 ? AppBar(title: const Text('Schedules')) : null,
+      appBar: _tab == 0 ? AppBar(title: const Text('Go Airplane')) : null,
       body: switch (_tab) {
         1 => const SettingsScreen(),
         _ => snapshot.when(
@@ -136,10 +137,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               EmptyState(
                 icon: Icons.error_outline,
                 title: 'Schedules couldn’t load',
-                message: 'Try loading your saved schedules again.',
+                message: 'Check your saved schedules.',
                 action: TextButton(
                   onPressed: _refresh,
-                  child: const Text('Try again'),
+                  child: const Text('Retry'),
                 ),
               ),
             ],
@@ -155,7 +156,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _schedules(SchedulerSnapshot snapshot) {
-    final next = snapshot.nextOn;
+    final next =
+        snapshot.essentialAccessReady &&
+            (snapshot.statuses.containsValue('armed') ||
+                snapshot.statuses.containsValue('active'))
+        ? snapshot.nextOn
+        : null;
     final isPaused = snapshot.manualUntil != null;
     final needsRecoveryHelp =
         snapshot.restorationFailed ||
@@ -231,8 +237,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               vertical: Space.xs,
             ),
             child: AlignedRow(
-              icon: Icons.event_outlined,
-              title: 'Next scheduled session',
+              icon: Glyph.calendarDays,
+              layout: const AlignedRowLayout(centerIcon: true, iconSize: 23),
+              title: 'Next session',
               subtitle: formatSession(context, next, snapshot.nextSessionEnd),
             ),
           ),
@@ -243,11 +250,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onTap: _busy || needsRecoveryHelp || snapshot.transitionPending
                 ? null
                 : () => _temporary(TemporaryAction.start),
-            child: const AlignedRow(
-              icon: Icons.timer_outlined,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            child: AlignedRow(
+              icon: Glyph.timer,
+              iconColor: Theme.of(context).colorScheme.primary,
+              layout: const AlignedRowLayout(centerIcon: true, iconSize: 24),
               title: 'Quick session',
-              subtitle: 'Turn on for a set duration',
-              trailing: Icon(Icons.chevron_right),
+              subtitle: 'Turn on now for a set time',
+              trailing: const Icon(Glyph.chevronRight, size: 18),
               centerTrailing: true,
             ),
           ),
@@ -300,7 +310,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     occurrence: change,
                   ),
           ),
-          const SizedBox(height: Space.sm),
+          const SizedBox(height: 10),
         ],
         if (snapshot.schedules.isEmpty) ...[
           const SizedBox(height: Space.row),
@@ -310,19 +320,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             label: const Text('Create a schedule'),
           ),
         ],
-        const SizedBox(height: Space.panel),
-        const Divider(),
-        const SectionTitle('Presets', compact: true),
-        for (final preset in SchedulePreset.values)
-          PresetRow(
-            preset: preset,
-            saved: snapshot.savedPreset(preset),
-            onTap: _busy
-                ? null
-                : () => unawaited(
-                    _openPreset(preset, snapshot.savedPreset(preset)),
-                  ),
-          ),
       ],
     );
   }
@@ -351,7 +348,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tint.withValues(alpha: .09),
             colors.surfaceContainerLow,
           )
-        : colors.primaryContainer;
+        : colors.surfaceBright;
     final end = snapshot.nextOff;
     final handlesOff =
         snapshot.restorationOwned || snapshot.scheduledOffAt != null;
@@ -398,7 +395,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _ when observed == true && upcomingOff != null =>
         'Next scheduled turn-off ${formatTransition(context, upcomingOff, relative: true)}.',
       _ when observed == true => 'You control when it turns off',
-      _ when snapshot.nextOn != null && snapshot.essentialAccessReady =>
+      _
+          when snapshot.nextOn != null &&
+              snapshot.essentialAccessReady &&
+              snapshot.statuses.containsValue('armed') =>
         'Ready for the next session',
       _ => null,
     };
@@ -408,11 +408,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         color: background,
         child: AlignedRow(
           icon: switch (observed) {
-            true => Icons.airplanemode_active,
-            false => Icons.airplanemode_inactive,
+            true => Glyph.planeTakeoff,
+            false => Glyph.planeLanding,
             null => Icons.flight_outlined,
           },
           title: 'Airplane mode',
+          layout: const AlignedRowLayout(iconSize: 26, subtitleGap: 9),
           titlePill: AirplaneModePill(observed: observed),
           titleStyle: AppTypography.status.copyWith(color: colors.onSurface),
           iconColor: tint,
@@ -536,13 +537,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final earliest = snapshot.autoResumeAt;
     final smart = automatic == InterruptionPolicy.smart;
     final autoStatus = earliest != null && earliest.isAfter(now)
-        ? '${smart ? 'Smart Resume available after' : 'Auto-resume no earlier than'} ${formatTransition(context, earliest, relative: true)}.'
+        ? '${smart ? 'Automatic resume possible after' : 'Automatic resume no earlier than'} ${formatTransition(context, earliest, relative: true)}.'
         : !smart
         ? 'Waiting to resume. Android may delay the check.'
         : snapshot.autoResumeWait == 'android_opportunity' &&
               snapshot.smartResumeFollowUpEffective !=
                   SmartResumeFollowUp.onDemand
-        ? 'Smart Resume is waiting. Android may delay the check.'
+        ? 'Automatic resume is waiting. Android may delay the check.'
         : 'Waiting for your phone to lock with the screen off.';
     return [
       Wrap(
@@ -567,9 +568,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: Space.xs),
         Text(
           snapshot.stayPaused
-              ? 'Auto-resume is off for this session.'
+              ? 'Automatic resume is off for this session.'
               : snapshot.autoResumeLimitReached
-              ? 'Auto-resume limit reached. You can still resume manually.'
+              ? 'Automatic resume limit reached. You can still resume manually.'
               : 'Resuming now turns airplane mode back on.',
           style: AppTypography.body.copyWith(color: muted),
         ),
@@ -608,7 +609,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         foreground: colors.onErrorContainer,
         subtitle: snapshot.transitionPending
             ? 'Use Android Settings to turn airplane mode off.'
-            : 'Try turning it off again, or use Android Settings.',
+            : 'Turn airplane mode off in Android Settings.',
         details: [
           Wrap(
             spacing: Space.sm,
@@ -653,7 +654,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ('recoverConnectivity', 'success') =>
           'Checking that airplane mode is off.',
         ('recoverConnectivity', _) =>
-          'Couldn’t confirm airplane mode off. Try Android Settings.',
+          'Couldn’t confirm airplane mode off. Open Android Settings.',
         ('resumeAutomation', _) when result['transitionPending'] == true =>
           'Switching airplane mode…',
         ('resumeAutomation', _) when result['manualUntil'] != null =>
@@ -674,36 +675,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final message = switch (method) {
           'stayPaused' =>
             'Couldn’t update this pause. Check the current session.',
-          'resumeAutomation' => 'Couldn’t resume scheduling. Try again.',
-          _ => 'Couldn’t start recovery. Try Android Settings.',
+          'resumeAutomation' => 'Couldn’t resume scheduling. Retry.',
+          _ => 'Couldn’t start recovery. Open Android Settings.',
         };
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(message)));
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _openPreset(SchedulePreset preset, Schedule? saved) async {
-    if (_busy) return;
-    if (saved?.isEnabled == true) {
-      await _edit(saved);
-      return;
-    }
-
-    setState(() => _busy = true);
-    try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (_) => PresetPreview(preset: preset, saved: saved),
-      );
-      if (!mounted || confirmed != true) return;
-      if (saved == null) {
-        await _updateSchedule('enablePreset', {'presetId': preset.id});
-      } else {
-        await _updateSchedule('setEnabled', {'id': saved.id, 'enabled': true});
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -739,9 +716,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _delete(Schedule schedule) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Delete schedule?'),
+      builder: (context) => DecisionDialog(
+        title: 'Delete schedule?',
         content: Text('“${schedule.name}” will be removed.'),
         actions: [
           TextButton(
@@ -800,7 +776,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Couldn’t update your schedules. Try again.'),
+            content: Text('Couldn’t update your schedules. Retry.'),
           ),
         );
       }

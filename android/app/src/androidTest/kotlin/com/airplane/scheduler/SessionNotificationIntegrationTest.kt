@@ -94,7 +94,7 @@ class SessionNotificationIntegrationTest {
             waitFor("Stay paused acknowledged") {
                 val notice = notice(SessionMonitor.SESSION_NOTICE)
                 notice?.actions?.size == 1 && notice.extras.getCharSequence(Notification.EXTRA_TEXT) ==
-                    "Auto-resume is off for this session."
+                    "Automatic resume is off for this session."
             }
             shell("cmd statusbar collapse")
             assertFalse(prefs.contains("monitorAlarmAt"))

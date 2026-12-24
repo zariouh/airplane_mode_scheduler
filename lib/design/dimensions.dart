@@ -13,6 +13,6 @@ abstract final class Space {
 abstract final class Corners {
   static const tile = 12.0;
   static const control = 14.0;
-  static const panel = 16.0;
-  static const dialog = 24.0;
+  static const panel = 17.0;
+  static const dialog = 25.0;
 }

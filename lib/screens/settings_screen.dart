@@ -1,3 +1,5 @@
+import '../design/glyph.dart';
+import '../widgets/dialog_heading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +64,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _confirmHandover() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Keep airplane mode on?'),
+      builder: (context) => DecisionDialog(
+        title: 'Keep airplane mode on?',
         content: const Text(
           'Airplane mode will stay on after this session ends until you turn it off.',
         ),
@@ -145,16 +146,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
   );
 
-  Future<String?>? _version;
-
-  void _loadVersion() {
-    if (_version != null) return;
-    final result = _installedVersion();
-    setState(() {
-      _version = result;
-    });
-  }
-
+  late final Future<String?> _version = _installedVersion();
   Future<String?> _installedVersion() async {
     try {
       final result = await ref
@@ -171,7 +163,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final state = ref.watch(scheduleProvider);
     final snapshot = state.valueOrNull;
     final appearance = ref.watch(appearanceProvider);
-    final colors = Theme.of(context).colorScheme;
     final systemLinkStyle = inlineActionStyle.copyWith(
       textStyle: WidgetStatePropertyAll(AppTypography.meta),
     );
@@ -206,89 +197,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: SafeArea(
         bottom: false,
         child: PageList(
+          top: 12,
           children: [
-            Panel(
-              color: colors.surfaceContainerHigh,
-              child: AlignedRow(
-                icon: observed == true
-                    ? Icons.airplanemode_active
-                    : Icons.airplanemode_inactive,
-                title: 'Airplane mode now',
-                subtitle: switch (observed) {
-                  true
-                      when snapshot?.transitionPending == true &&
-                          !switchingNeedsHelp =>
-                    'On · Change in progress',
-                  false
-                      when snapshot?.transitionPending == true &&
-                          !switchingNeedsHelp =>
-                    'Off · Change in progress',
-                  true => 'On',
-                  false => 'Off',
-                  null => 'Status unknown',
-                },
-                trailing: Semantics(
-                  label: 'Airplane mode now',
-                  child: SizedBox(
-                    height: Space.touch,
-                    child: Switch(
-                      value: observed ?? false,
-                      onChanged: canChange
-                          ? (value) => _toggle('manual', value)
-                          : null,
+            SettingsGroup(
+              roomyHeader: true,
+              compact: true,
+              icon: observed == true ? Glyph.planeTakeoff : Glyph.planeLanding,
+              title: 'Airplane mode now',
+              subtitle: switch (observed) {
+                true
+                    when snapshot?.transitionPending == true &&
+                        !switchingNeedsHelp =>
+                  'On · Change in progress',
+                false
+                    when snapshot?.transitionPending == true &&
+                        !switchingNeedsHelp =>
+                  'Off · Change in progress',
+                true => 'On',
+                false => 'Off',
+                null => 'Status unknown',
+              },
+              children: [
+                AlignedRow(
+                  icon: observed == true
+                      ? Glyph.planeTakeoff
+                      : Glyph.planeLanding,
+                  padding: settingsRowPadding,
+                  title: 'Airplane mode',
+                  subtitle: 'Change the current airplane mode setting.',
+                  trailing: Semantics(
+                    label: 'Airplane mode now',
+                    child: SizedBox(
+                      height: Space.touch,
+                      child: Switch(
+                        value: observed ?? false,
+                        onChanged: canChange
+                            ? (value) => _toggle('manual', value)
+                            : null,
+                      ),
+                    ),
+                  ),
+                  details: [
+                    if ((snapshot?.restorationOwned == true ||
+                            snapshot?.scheduledOffAt != null) &&
+                        observed == true)
+                      TextButton(
+                        style: inlineActionStyle,
+                        onPressed: locked ? null : _confirmHandover,
+                        child: const Text('Keep on after session ends'),
+                      ),
+                    if (switchingNeedsHelp && !rootUnavailable)
+                      TextButton(
+                        style: systemLinkStyle,
+                        onPressed: _openSystemSettings,
+                        child: const Text(systemAirplaneSettingsLabel),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SettingsGroup(
+              roomyHeader: true,
+              title: 'Automatic resume',
+              icon: Glyph.refreshCw,
+              subtitle: policy == null
+                  ? null
+                  : policy == InterruptionPolicy.manual
+                  ? policy.label
+                  : '${policy.label} · ${snapshot!.interruptionDelay} minutes',
+              children: [
+                AlignedRow(
+                  icon: Glyph.refreshCw,
+                  title: 'Automatic resume',
+                  subtitle: switch (policy) {
+                    null => null,
+                    InterruptionPolicy.manual => policy.label,
+                    _ =>
+                      '${policy.label} · Wait at least ${snapshot!.interruptionDelay} minutes',
+                  },
+                  trailing: const Icon(Glyph.chevronRight),
+                  padding: settingsRowPadding,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const AutomaticResumeScreen(),
                     ),
                   ),
                 ),
-                details: [
-                  if ((snapshot?.restorationOwned == true ||
-                          snapshot?.scheduledOffAt != null) &&
-                      observed == true)
-                    TextButton(
-                      style: inlineActionStyle,
-                      onPressed: locked ? null : _confirmHandover,
-                      child: const Text('Keep on after session ends'),
-                    ),
-                  if (switchingNeedsHelp && !rootUnavailable)
-                    TextButton(
-                      style: systemLinkStyle,
-                      onPressed: _openSystemSettings,
-                      child: const Text(systemAirplaneSettingsLabel),
-                    ),
-                ],
-              ),
+              ],
             ),
-            const SizedBox(height: Space.panel),
-            Panel(
-              padding: EdgeInsets.zero,
-              child: AlignedRow(
-                icon: Icons.pause_circle_outline,
-                title: 'Automatic resume',
-                subtitle: switch (policy) {
-                  null => null,
-                  InterruptionPolicy.manual => policy.label,
-                  _ =>
-                    '${policy.label} · Wait at least ${snapshot!.interruptionDelay} minutes',
-                },
-                trailing: const Icon(Icons.chevron_right),
-                layout: settingsCardHeaderLayout,
-                padding: settingsCardHeaderPadding,
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => const AutomaticResumeScreen(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: Space.panel),
+            const SizedBox(height: 10),
             SettingsGroup(
               roomyHeader: true,
               title: 'Notifications',
               showSummaryWhenExpanded: false,
-              icon: Icons.notifications_outlined,
+              icon: Glyph.bell,
               subtitle: notificationsBlocked
                   ? 'Blocked in Android settings'
                   : switch (selectedNotifications.length) {
-                      0 when snapshot != null => 'Off',
+                      0 when snapshot != null => 'All off',
+                      3 when snapshot != null => 'All on',
                       final count when snapshot != null => '$count of 3 on',
                       _ => null,
                     },
@@ -306,11 +314,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: Space.panel),
+            const SizedBox(height: 10),
             SettingsGroup(
               roomyHeader: true,
               title: 'Appearance',
-              icon: Icons.palette_outlined,
+              icon: Glyph.palette,
               subtitle:
                   '${appearance.palette.label} · ${switch (appearance.mode) {
                     ThemeMode.system => 'Follow system',
@@ -319,14 +327,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   }}',
               children: const [AppearancePanel()],
             ),
-            const SizedBox(height: Space.panel),
+            const SizedBox(height: 10),
             SettingsGroup(
               roomyHeader: true,
               title: 'Permissions',
-              icon: Icons.verified_user_outlined,
+              icon: Glyph.shieldCheck,
               subtitle: switch (snapshot?.essentialAccessReady) {
                 true => 'Satisfied',
-                false => 'Needs attention',
+                false => 'Action needed',
                 null when state.hasError => 'Not verified',
                 _ => 'Checking access…',
               },
@@ -341,10 +349,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       () => ref.read(scheduleProvider.notifier).refresh(),
                     ),
                   ),
-                if (snapshot != null) SwitchingMethodRow(snapshot),
+                if (snapshot != null)
+                  SwitchingMethodRow(snapshot, compact: true),
                 if (snapshot != null && snapshot.method != SwitchingMethod.root)
-                  ExperimentalAccess(snapshot)
-                else
+                  ExperimentalAccess(snapshot, detailsOnly: true)
+                else if (snapshot?.airplaneControlAccess !=
+                    AirplaneControlAccess.ready)
                   AlignedRow(
                     title: 'Root access',
                     icon: Icons.security_outlined,
@@ -403,85 +413,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 AlignedRow(
                   title: 'Alarms & reminders',
                   icon: Icons.alarm_outlined,
-                  subtitle: AppConstants.alarmsPurpose,
-                  trailing: const Icon(Icons.chevron_right),
+                  subtitle: snapshot?.exact == true
+                      ? 'Granted'
+                      : AppConstants.alarmsPurpose,
+                  trailing: snapshot?.exact == true
+                      ? Icon(
+                          Glyph.circleCheck,
+                          size: 20,
+                          color: Signal.active.ink(
+                            Theme.of(context).brightness,
+                          ),
+                        )
+                      : const Icon(Glyph.chevronRight),
                   padding: settingsRowPadding,
                   onTap: _busy || snapshot == null
                       ? null
                       : () => _open('exactAlarmSettings'),
                   details: [
-                    Text(switch (snapshot?.exact) {
-                      true => 'Granted',
-                      false => 'Not granted',
-                      _ => 'Not verified',
-                    }, style: Theme.of(context).textTheme.labelLarge),
+                    if (snapshot?.exact != true)
+                      Text(switch (snapshot?.exact) {
+                        true => 'Granted',
+                        false => 'Not granted',
+                        _ => 'Not verified',
+                      }, style: Theme.of(context).textTheme.labelLarge),
                   ],
                 ),
               ],
             ),
-            const SizedBox(height: Space.panel),
-            SettingsGroup(
-              roomyHeader: true,
-              title: 'Help & about',
-              icon: Icons.help_outline,
-              opened: _loadVersion,
-              children: [
-                _helpAction(
-                  Icons.open_in_new,
-                  'Android airplane mode settings',
-                  _openSystemSettings,
-                ),
-                settingsDivider,
-                if (snapshot?.method == SwitchingMethod.root) ...[
+            const SizedBox(height: 10),
+            FutureBuilder<String?>(
+              future: _version,
+              builder: (context, version) => SettingsGroup(
+                roomyHeader: true,
+                subtitle: version.hasData ? 'Version ${version.data}' : null,
+                title: 'Help & about',
+                icon: Glyph.info,
+
+                children: [
                   _helpAction(
-                    Icons.security_outlined,
-                    'Check root access',
-                    locked || snapshot == null
-                        ? null
-                        : () => _toggle('requestRoot'),
-                    description: 'Check whether Go Airplane has root access.',
+                    Icons.open_in_new,
+                    'Android airplane mode settings',
+                    _openSystemSettings,
                   ),
                   settingsDivider,
-                ],
-                _helpAction(
-                  Icons.fact_check_outlined,
-                  'Check airplane mode status',
-                  locked || snapshot == null
-                      ? null
-                      : () => _toggle('diagnostic'),
-                  description: 'Read the current setting without switching it.',
-                ),
-                settingsDivider,
-                _helpAction(
-                  Icons.copy_outlined,
-                  'Copy diagnostic report',
-                  _busy ? null : _copyDiagnostics,
-                  description:
-                      'Copy details to share when reporting a problem.',
-                ),
-                settingsDivider,
-                if (_version != null)
-                  FutureBuilder<String?>(
-                    future: _version,
-                    builder: (context, version) => AlignedRow(
-                      icon: Icons.info_outline,
-                      title: 'App version',
-                      subtitle: version.connectionState == ConnectionState.done
-                          ? (version.data ?? 'Unavailable')
-                          : 'Checking…',
-                      padding: settingsRowPadding,
+                  if (snapshot?.method == SwitchingMethod.root) ...[
+                    _helpAction(
+                      Icons.security_outlined,
+                      'Check root access',
+                      locked || snapshot == null
+                          ? null
+                          : () => _toggle('requestRoot'),
+                      description: 'Check whether Go Airplane has root access.',
+                    ),
+                    settingsDivider,
+                  ],
+                  _helpAction(
+                    Icons.fact_check_outlined,
+                    'Check airplane mode status',
+                    locked || snapshot == null
+                        ? null
+                        : () => _toggle('diagnostic'),
+                    description:
+                        'Read the current setting without switching it.',
+                  ),
+                  settingsDivider,
+                  _helpAction(
+                    Icons.copy_outlined,
+                    'Copy diagnostic report',
+                    _busy ? null : _copyDiagnostics,
+                    description:
+                        'Copy details to share when reporting a problem.',
+                  ),
+                  settingsDivider,
+                  _helpAction(
+                    Icons.open_in_new,
+                    'Release notes',
+                    () => _open('releaseNotes'),
+                  ),
+                  settingsDivider,
+                  _helpAction(
+                    Icons.code,
+                    'Source code',
+                    () => _open('repository'),
+                  ),
+                  settingsDivider,
+                  _helpAction(
+                    Icons.bug_report_outlined,
+                    'Report a problem',
+                    () => _open('reportProblem'),
+                  ),
+                  settingsDivider,
+                  _helpAction(
+                    Icons.article_outlined,
+                    'Open-source licenses',
+                    () => showLicensePage(
+                      context: context,
+                      applicationName: AppConstants.appName,
                     ),
                   ),
-                settingsDivider,
-                _helpAction(
-                  Icons.article_outlined,
-                  'Open-source licenses',
-                  () => showLicensePage(
-                    context: context,
-                    applicationName: AppConstants.appName,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -499,7 +530,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     title: title,
     subtitle: description,
     padding: settingsRowPadding,
-    trailing: const Icon(Icons.chevron_right),
+    trailing: const Icon(Glyph.chevronRight),
     onTap: onTap,
   );
 }

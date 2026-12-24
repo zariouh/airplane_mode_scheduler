@@ -114,6 +114,11 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.text('Settings'));
           await tester.pumpAndSettle();
+          if (!baseline && find.text('Alarms & reminders').evaluate().isEmpty) {
+            await show(find.text('Permissions'));
+            await tester.tap(find.text('Permissions'));
+            await tester.pumpAndSettle();
+          }
           final alarms = find.text('Alarms & reminders');
           await show(alarms);
           await press(alarms, 'alarms', cancelled: true);
@@ -139,8 +144,12 @@ void main() {
           await tester.pumpAndSettle();
           if (baseline) return;
 
+          await tester.tap(find.bySemanticsLabel('Add schedule'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Use a preset'));
+          await tester.pumpAndSettle();
           final preset = find.text('Evening Wind Down');
-          await show(preset);
+          await tester.ensureVisible(preset);
           await capture('presets');
           await press(preset, 'preset', release: true);
           await capture('preview');

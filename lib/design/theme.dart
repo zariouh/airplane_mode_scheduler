@@ -17,20 +17,20 @@ enum Palette {
       dark,
     )) {
       (violet, false) => (
-        0xfff7f6fb,
-        0xffffffff,
-        0xff24212c,
-        0xff625c70,
-        0xff5740a5,
-        0xffe9e3fc,
+        0xfffaf8fc,
+        0xfff1eef5,
+        0xff201e29,
+        0xff66616f,
+        0xff6550a5,
+        0xffe9dffb,
       ),
       (violet, true) => (
-        0xff111116,
-        0xff1c1c26,
-        0xfff5f3fa,
-        0xffb2adbf,
-        0xffb8aaff,
-        0xff252038,
+        0xff121116,
+        0xff1e1d25,
+        0xfff1eff7,
+        0xffaeabb9,
+        0xffb9a9fa,
+        0xff282238,
       ),
       (blue, false) => (
         0xfff3f6fa,
@@ -69,7 +69,9 @@ enum Palette {
         bg = Color(background),
         fg = Color(ink),
         t = Color(tint);
-    final onAccent = dark ? bg : Colors.white;
+    final onAccent = dark
+        ? (this == violet ? const Color(0xff201932) : bg)
+        : Colors.white;
     return ColorScheme.fromSeed(seedColor: a, brightness: brightness).copyWith(
       primary: a,
       onPrimary: onAccent,
@@ -88,12 +90,17 @@ enum Palette {
       onSurfaceVariant: Color(muted),
       surfaceContainerLowest: Color(surface),
       surfaceContainerLow: Color(surface),
-      surfaceContainer: Color.lerp(bg, t, .35),
+      surfaceContainer: this == violet
+          ? Color(dark ? 0xff191820 : 0xfff1eef5)
+          : Color.lerp(bg, t, .35),
+      surfaceBright: this == violet ? Color(dark ? 0xff211d30 : 0xffeee7f9) : t,
       surfaceContainerHigh: t,
       surfaceContainerHighest: Color.lerp(bg, t, .7),
       surfaceTint: Colors.transparent,
       outline: Color(muted),
-      outlineVariant: Color.lerp(Color(surface), Color(muted), .28),
+      outlineVariant: this == violet
+          ? Color(dark ? 0xff45434f : 0xffc9c3d1)
+          : Color.lerp(Color(surface), Color(muted), .28),
       error: dark ? const Color(0xffffb4a7) : const Color(0xffa03024),
       onError: dark ? const Color(0xff40231f) : Colors.white,
       errorContainer: dark ? const Color(0xff40231f) : const Color(0xffffe8e1),
@@ -120,7 +127,7 @@ enum Signal {
 }
 
 abstract final class AppTypography {
-  static const family = 'Manrope';
+  static const family = 'Roboto';
   static TextStyle style(
     double size,
     int weight,
@@ -133,21 +140,21 @@ abstract final class AppTypography {
     height: height,
     letterSpacing: tracking,
     fontWeight: FontWeight.values[weight ~/ 100 - 1],
-    fontVariations: [FontVariation('wght', weight.toDouble())],
+
     fontFeatures: numeric ? const [FontFeature.tabularFigures()] : null,
   );
-  static final screen = style(24, 700, 1.25, -.8);
-  static final status = style(26, 600, 1.19, -.8);
-  static final statusPill = style(12, 700, 1.2, .4);
+  static final screen = style(27, 600, 1.18, -.8);
+  static final status = style(22, 600, 1.2, -.45);
+  static final statusPill = style(11, 600, 1.2, .2);
   static final pauseDeadline = style(20, 600, 1.25, -.35, numeric: true);
   static final deadline = style(36, 600, 1.12, -1.3, numeric: true);
-  static final time = style(23, 600, 1.25, -.65, numeric: true);
-  static final section = style(18, 700, 1.3, -.4);
-  static final title = style(16, 600, 1.35, -.2);
+  static final time = style(21, 600, 1.25, -.45, numeric: true);
+  static final section = style(19, 600, 1.3, -.18);
+  static final title = style(16, 500, 1.3, 0);
   static final body = style(14, 400, 1.45, 0);
   static final meta = style(13, 500, 1.4, .05);
-  static final action = style(14, 700, 1.35, 0);
-  static final nav = style(12, 600, 1.3, .05);
+  static final action = style(14, 600, 1.35, 0);
+  static final nav = style(12, 500, 1.3, .05);
 }
 
 WidgetStateProperty<Color?> interactionOverlay(
@@ -213,6 +220,9 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
   );
   final button = ButtonStyle(
     minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    ),
     shape: WidgetStatePropertyAll(shape),
     textStyle: WidgetStatePropertyAll(AppTypography.action),
   );
@@ -244,7 +254,7 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
           (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
               .copyWith(
                 statusBarColor: Colors.transparent,
-                systemNavigationBarColor: c.surfaceContainerLow,
+                systemNavigationBarColor: c.surfaceContainer,
                 systemNavigationBarIconBrightness: dark
                     ? Brightness.light
                     : Brightness.dark,
@@ -252,6 +262,11 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: button.copyWith(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? c.primary.withValues(alpha: .36)
+              : c.primary,
+        ),
         side: focusOutline(c.onPrimary),
         overlayColor: interactionOverlay(c.onPrimary),
       ),
@@ -292,7 +307,7 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
         (s) => s.contains(WidgetState.disabled)
             ? c.surfaceContainerHighest
             : s.contains(WidgetState.selected)
-            ? c.primaryContainer
+            ? c.primary
             : c.surfaceContainerLow,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
@@ -302,7 +317,7 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
         (s) => s.contains(WidgetState.disabled)
             ? c.outline
             : s.contains(WidgetState.selected)
-            ? c.primary
+            ? c.onPrimary
             : c.onSurfaceVariant,
       ),
     ),
@@ -337,6 +352,18 @@ ThemeData _buildTheme(Palette palette, Brightness brightness) {
       backgroundColor: c.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Corners.dialog),
+      ),
+      helpTextStyle: AppTypography.style(
+        23,
+        600,
+        1.24,
+        -.4,
+      ).copyWith(color: c.onSurface),
+      confirmButtonStyle: FilledButton.styleFrom(
+        backgroundColor: c.primary,
+        foregroundColor: c.onPrimary,
+        minimumSize: const Size(64, 48),
+        shape: shape,
       ),
       hourMinuteShape: shape,
       dayPeriodShape: shape,

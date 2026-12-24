@@ -1,3 +1,4 @@
+import 'dialog_heading.dart';
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' as math;
@@ -146,9 +147,9 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
       !_busy && _validated != null && _lastRequest == _request;
 
   String get _customTitle => switch (_action) {
-    TemporaryAction.delay => 'Custom delay',
-    TemporaryAction.extend => 'Custom extension',
-    _ => 'Custom duration',
+    TemporaryAction.delay => 'Delay start by',
+    TemporaryAction.extend => 'Extend session by',
+    _ => 'Session duration',
   };
 
   @override
@@ -335,7 +336,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
 
   String _explain(Object error) => error is StateError
       ? error.message
-      : 'Couldn’t check scheduling. Try again.';
+      : 'Couldn’t check scheduling. Check your schedules.';
 
   Future<void> _confirm() async {
     if (!_canConfirm) return;
@@ -483,6 +484,16 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
 
   String _clock(DateTime time) => TimeOfDay.fromDateTime(time).format(context);
 
+  Widget _timePanel(Widget child) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(Corners.tile),
+    ),
+    child: child,
+  );
+
   Widget _deadline(DateTime? end, double width) {
     final clock = end == null ? '—:—' : _clock(end);
     final text = TextPainter(
@@ -618,7 +629,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
             ),
             const SizedBox(height: Space.sm),
             const Text(
-              'Only this session changes.',
+              'The start time changes. The end time stays the same.',
               textAlign: TextAlign.center,
             ),
             _previewNotes(
@@ -634,18 +645,24 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
       liveRegion: _showPending,
       child: Column(
         children: [
-          Text(
-            'Airplane mode turns off at',
-            style: AppTypography.meta,
-            textAlign: TextAlign.center,
-          ),
-          _deadline(end, contentWidth),
-          Text(
-            end == null || _showPending
-                ? _previewStatus
-                : formatDay(context, end),
-            style: AppTypography.meta,
-            textAlign: TextAlign.center,
+          _timePanel(
+            Column(
+              children: [
+                Text(
+                  'Turns off at',
+                  style: AppTypography.meta,
+                  textAlign: TextAlign.center,
+                ),
+                _deadline(end, contentWidth),
+                Text(
+                  end == null || _showPending
+                      ? _previewStatus
+                      : formatDay(context, end),
+                  style: AppTypography.meta,
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
           ),
           _previewNotes([
             if (own != null && end != null && own != end)
@@ -661,9 +678,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
                 'Starting resumes automation and can turn airplane mode back on immediately.',
               ),
             if (_action == TemporaryAction.extend && preview?['paused'] == true)
-              _note(
-                'Scheduling stays paused until you resume or the window ends.',
-              ),
+              _note('This session stays paused until you resume or it ends.'),
           ]),
         ],
       ),
@@ -726,10 +741,10 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
     final start = _time(preview?['start']) ?? occurrence.start;
     final end = _time(preview?['end']) ?? occurrence.end;
     return [
-      _range(start, end),
+      _timePanel(_range(start, end)),
       _note(switch (_action) {
         TemporaryAction.skip =>
-          'Only this session will be skipped. Your recurring schedule stays enabled.',
+          'Only this session is skipped. Your schedule stays enabled.',
         _ when preview?['startsNow'] == true =>
           'Restoring this occurrence turns airplane mode on now. Its ending time stays the same.',
         _ => 'The original times will apply to this occurrence.',
@@ -810,7 +825,6 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   ];
 
   Widget _customPane(double contentWidth, DateTime? start) {
-    final theme = Theme.of(context);
     final sideBySide =
         contentWidth >= MediaQuery.textScalerOf(context).scale(144);
     return Column(
@@ -824,27 +838,13 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
             Space.section,
             0,
           ),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Back to presets',
-                onPressed: _busy || _returningToPresets ? null : _backToPresets,
-                icon: const BackButtonIcon(),
-              ),
-              const SizedBox(width: Space.xs),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  namesRoute: true,
-                  child: Text(
-                    _customTitle,
-                    style:
-                        theme.dialogTheme.titleTextStyle ??
-                        theme.textTheme.headlineSmall,
-                  ),
-                ),
-              ),
-            ],
+          child: DialogHeading(
+            _customTitle,
+            leading: IconButton(
+              tooltip: 'Back to presets',
+              onPressed: _busy || _returningToPresets ? null : _backToPresets,
+              icon: const BackButtonIcon(),
+            ),
           ),
         ),
         Padding(
@@ -857,7 +857,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
                 ..._scheduleDate(start),
               ],
               // Leave room for the floating labels above the field outlines.
-              const SizedBox(height: Space.section + Space.sm),
+              const SizedBox(height: 14),
               DurationFields(
                 hours: _hours,
                 minutes: _minutes,
@@ -878,7 +878,6 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
   }
 
   Widget _presetPane(double contentWidth, DateTime? start) {
-    final theme = Theme.of(context);
     final twoColumns =
         contentWidth >= MediaQuery.textScalerOf(context).scale(232);
     return Column(
@@ -891,16 +890,7 @@ class _TemporaryScheduleDialogState extends State<TemporaryScheduleDialog>
             Space.section,
             0,
           ),
-          child: Semantics(
-            header: true,
-            namesRoute: true,
-            child: Text(
-              _action.heading,
-              style:
-                  theme.dialogTheme.titleTextStyle ??
-                  theme.textTheme.headlineSmall,
-            ),
-          ),
+          child: DialogHeading(_action.heading),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

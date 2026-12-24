@@ -292,7 +292,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: Space.section),
+                  const SizedBox(height: Space.row),
                   const _SetupHeading('Notifications', optional: true),
                   _notifications(snapshot),
                   if (_notice case final notice?) ...[
@@ -305,7 +305,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: Space.section),
+                  const SizedBox(height: Space.row),
                   if (ready)
                     FilledButton(
                       onPressed: finish,
@@ -366,8 +366,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       const Text('Schedule airplane mode to turn on and off automatically.'),
       const SizedBox(height: Space.xs),
       Text(
-        'Choose root access or an experimental non-root method.',
-        style: theme.textTheme.bodyMedium?.copyWith(
+        'Use root or choose an experimental option. Nightzuku needs to keep running. Digital assistant replaces your current assistant.\nIf access is lost, airplane mode may stay on. Turn it off in Quick Settings.',
+        style: AppTypography.meta.copyWith(
+          fontWeight: FontWeight.w400,
           color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
@@ -384,7 +385,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           _NotificationOption(
             title: option.title,
             icon: option.icon,
-            description: option.description,
+            description: option == NotificationPreference.updates
+                ? null
+                : option.description,
             value: option.selected(snapshot),
             onChanged: snapshot == null || _busy
                 ? null
@@ -453,7 +456,7 @@ class _SetupDivider extends StatelessWidget {
 
 const _setupRowPadding = EdgeInsets.symmetric(
   horizontal: Space.panel,
-  vertical: Space.row,
+  vertical: Space.sm,
 );
 
 class _Capability extends StatelessWidget {

@@ -358,7 +358,7 @@ void main() {
       expect(find.text('15 min later'), findsOneWidget);
       await tester.tap(choice('Custom delay'));
       await tester.pumpAndSettle();
-      expect(find.text('Custom delay'), findsOneWidget);
+      expect(find.text('Delay start by'), findsOneWidget);
       expect(find.byType(DurationChoice), findsNothing);
       expect(service.changes.length, 1);
       final input = find.widgetWithText(TextField, 'Minutes');
@@ -485,7 +485,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(choice('Custom duration'));
     await tester.pumpAndSettle();
-    expect(find.text('Custom extension'), findsOneWidget);
+    expect(find.text('Extend session by'), findsOneWidget);
     expect(tester.widget<TextField>(field('Hours')).controller!.text, '2');
     expect(tester.widget<TextField>(field('Minutes')).controller!.text, '0');
     await tester.tap(find.text('Cancel'));
@@ -727,9 +727,9 @@ void main() {
   }
 
   for (final (action, customChoice, title) in [
-    ('Quick session', 'Custom duration', 'Custom duration'),
-    ('Extend session', 'Custom duration', 'Custom extension'),
-    ('Delay next start', 'Custom delay', 'Custom delay'),
+    ('Quick session', 'Custom duration', 'Session duration'),
+    ('Extend session', 'Custom duration', 'Extend session by'),
+    ('Delay next start', 'Custom delay', 'Delay start by'),
   ]) {
     testWidgets('$action changes height on one centered dialog surface', (
       tester,
@@ -1282,7 +1282,7 @@ void main() {
     await tester.tap(find.text('Skip next session'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('recurring schedule stays enabled'),
+      find.textContaining('Your schedule stays enabled'),
       findsOneWidget,
     );
     await tester.tap(find.text('Skip session'));
@@ -1296,7 +1296,7 @@ void main() {
     expect(find.text('Adjusted session'), findsNothing);
     await tester.tap(find.text('Delay start'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Next session ·'), findsOneWidget);
+    expect(find.textContaining('Delayed ·'), findsOneWidget);
     final undo = find.text('Undo');
     await tester.ensureVisible(undo);
     await tester.pumpAndSettle();

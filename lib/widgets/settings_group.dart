@@ -1,3 +1,4 @@
+import '../design/glyph.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flutter/rendering.dart';
@@ -11,16 +12,17 @@ const settingsRowPadding = EdgeInsets.symmetric(
 
 const settingsCardHeaderPadding = EdgeInsets.symmetric(
   horizontal: Space.panel,
-  vertical: 18,
+  vertical: 14,
 );
 
 const settingsCardHeaderLayout = AlignedRowLayout(
-  titleSize: 20,
-  subtitleSize: 16,
-  subtitleGap: 6,
-  iconSize: 24,
+  centerIcon: true,
+  titleSize: 16,
+  subtitleSize: 13.5,
+  subtitleGap: 3,
+  iconSize: 22,
   trailingGap: Space.xs,
-  minimumHeight: 72,
+  minimumHeight: 70,
 );
 
 const settingsDivider = Divider(
@@ -36,6 +38,7 @@ class SettingsGroup extends StatefulWidget {
     required this.title,
     required this.children,
     this.subtitle,
+    this.compact = false,
     this.roomyHeader = false,
     this.showSummaryWhenExpanded = true,
     this.keepOpen = false,
@@ -45,6 +48,7 @@ class SettingsGroup extends StatefulWidget {
   final IconData icon;
   final String title;
   final String? subtitle;
+  final bool compact;
   final bool roomyHeader;
   final bool showSummaryWhenExpanded;
   final bool keepOpen;
@@ -125,17 +129,24 @@ class _SettingsGroupState extends State<SettingsGroup>
         children: [
           AlignedRow(
             icon: widget.icon,
+            iconColor: Theme.of(context).colorScheme.primary,
             title: widget.title,
             subtitle: !expanded || widget.showSummaryWhenExpanded
                 ? widget.subtitle
                 : null,
             trailing: widget.keepOpen
                 ? null
-                : Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                : Icon(
+                    expanded ? Glyph.chevronUp : Glyph.chevronDown,
+                    size: 19,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             layout: widget.roomyHeader
                 ? settingsCardHeaderLayout
                 : const AlignedRowLayout(),
-            padding: widget.roomyHeader
+            padding: widget.compact
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
+                : widget.roomyHeader
                 ? settingsCardHeaderPadding
                 : settingsRowPadding,
             expanded: expanded,

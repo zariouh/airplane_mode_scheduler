@@ -106,7 +106,10 @@ void main() {
   final capture = Platform.environment['ONBOARDING_VISUAL_DIR'];
   setUpAll(() async {
     final typography = FontLoader(AppTypography.family)
-      ..addFont(rootBundle.load('assets/fonts/Manrope.ttf'));
+      ..addFont(rootBundle.load('assets/fonts/Roboto-400.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Roboto-500.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Roboto-600.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/Roboto-700.ttf'));
     await typography.load();
     if (capture != null) {
       final sdk = Platform.environment['FLUTTER_ROOT']!;
@@ -204,7 +207,10 @@ void main() {
         await tap(tester, 'Switching method');
         await tap(tester, method.label);
         expect(
-          find.textContaining('airplane mode may stay on'),
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('airplane mode may stay on'),
+          ),
           findsOneWidget,
         );
         await tap(tester, decision);
@@ -242,7 +248,7 @@ void main() {
     for (final label in [
       'Go Airplane',
       'Schedule airplane mode to turn on and off automatically.',
-      'Choose root access or an experimental non-root method.',
+
       'Essential access',
       'Root access',
       'Alarms & reminders',
@@ -254,6 +260,18 @@ void main() {
     ]) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(
+      find.textContaining('Nightzuku needs to keep running'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('replaces your current assistant'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Turn it off in Quick Settings'),
+      findsOneWidget,
+    );
     expect(find.byType(Switch), findsNWidgets(3));
     for (final obsolete in [
       'Set up scheduling',
@@ -309,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, 'Explore the app');
     expect(service.mutations.single, {'stage': 'skipped'});
-    expect(find.text('Schedules'), findsWidgets);
+    expect(find.text('Go Airplane'), findsWidgets);
     expect(service.methods, ['snapshot', 'saveSetupStage']);
   });
 
@@ -323,7 +341,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await show(tester, service, SetupStage.parse(wire));
-      expect(find.text('Go Airplane'), findsNothing);
+      expect(find.text('Explore the app'), findsNothing);
       final home = find.byType(HomeScreen, skipOffstage: false);
       final homeElement = tester.element(home);
       final entry = find.text('Finish setup');
@@ -613,7 +631,7 @@ void main() {
     expect(service.openings, ['exactAlarmSettings']);
     await tap(tester, 'Open schedules');
     expect(service.mutations.single, {'stage': 'complete'});
-    expect(find.text('Schedules'), findsWidgets);
+    expect(find.text('Go Airplane'), findsWidgets);
     expect(service.methods, [
       'snapshot',
       'requestRoot',
@@ -717,7 +735,7 @@ void main() {
     expect(find.textContaining('Couldn’t verify root access'), findsOneWidget);
     await tap(tester, 'Explore the app');
     expect(service.mutations.single, {'stage': 'skipped'});
-    expect(find.text('Schedules'), findsWidgets);
+    expect(find.text('Go Airplane'), findsWidgets);
   });
 
   testWidgets(
@@ -847,8 +865,7 @@ void main() {
       expect(
         tester.getSemantics(session),
         matchesSemantics(
-          label:
-              'Session controls\nManage the current session without opening the app.',
+          label: 'Session controls\nResume or stay paused from a notification.',
           hasTapAction: true,
           hasFocusAction: true,
           hasToggledState: true,

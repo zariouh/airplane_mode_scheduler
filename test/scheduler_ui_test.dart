@@ -1,3 +1,4 @@
+import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:async';
 import 'dart:ui' show SemanticsAction;
 
@@ -17,6 +18,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
 
 void main() {
+  testWidgets(
+    'card opens the saved note and only changed drafts ask before discard',
+    (tester) async {
+      final service = FakeService({
+        ...snapshotData,
+        'schedules': [legacySchedule],
+        'statuses': {'legacy-id': 'inactive'},
+      });
+      await openApp(tester, service);
+      expect(find.text('Stored on v1'), findsNothing);
+      expect(find.text('Next session'), findsNothing);
+      await reveal(tester, find.text('Old schedule'));
+      await tester.tap(find.text('Old schedule'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit schedule'), findsOneWidget);
+      expect(find.text('Stored on v1'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'New name');
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('New name'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Old schedule'), findsOneWidget);
+      expect(service.saved, isNull);
+    },
+  );
+
+  testWidgets(
+    'schedule day selection controls validity without changing the draft name',
+    (tester) async {
+      await openApp(tester, FakeService());
+      await tester.tap(find.bySemanticsLabel('Add schedule'));
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save schedule');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).first, 'Study');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.ensureVisible(find.text('Clear all'));
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Study'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    },
+  );
+
   testWidgets(
     'Enable commits Smart with the previous wait and updates Settings',
     (tester) async {
@@ -74,7 +130,9 @@ void main() {
           (w) => w is AlignedRow && w.title == 'Airplane mode now',
         ),
       );
-      expect(now.layout.titleSize, isNot(20));
+      expect(now.layout.titleSize, 16);
+      await tester.tap(find.text('Airplane mode now'));
+      await tester.pumpAndSettle();
       expect(
         find.descendant(
           of: find.widgetWithText(Panel, 'Airplane mode now'),
@@ -83,6 +141,8 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.text('Automatic resume'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic resume').last);
       await tester.pumpAndSettle();
       final header = find.text('How automatic resume works');
       await reveal(tester, header);
@@ -395,7 +455,7 @@ void main() {
             appearance: (palette: palette, mode: mode),
           );
           expect(
-            find.textContaining('Smart Resume available after'),
+            find.textContaining('Automatic resume possible after'),
             findsOneWidget,
           );
           await reveal(tester, find.text('Stay paused'));
@@ -432,7 +492,10 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(service.requests, ['snapshot', 'snapshot']);
+      expect(service.requests.where((item) => item != 'appVersion'), [
+        'snapshot',
+        'snapshot',
+      ]);
       expect(find.text('Granted'), findsOneWidget);
 
       await tester.tap(find.text('Home'));
@@ -449,7 +512,7 @@ void main() {
       expect(find.text('ON'), findsOneWidget);
       await reveal(tester, find.text('Old schedule'));
       expect(find.text('Old schedule'), findsOneWidget);
-      expect(service.requests, ['snapshot', 'snapshot']);
+      expect(service.requests, ['snapshot', 'appVersion', 'snapshot']);
     },
   );
 
@@ -461,7 +524,7 @@ void main() {
     await openApp(tester, service);
     expect(find.text('Schedules couldn’t load'), findsOneWidget);
     service.failSnapshot = false;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('OFF'), findsOneWidget);
     expect(service.requests, ['snapshot', 'snapshot']);
@@ -524,19 +587,13 @@ void main() {
       expect(find.text('Root access'), findsNothing);
       await tester.tap(find.text('Permissions'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Required to switch airplane mode automatically.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Required to run schedules at their set times.'),
-        findsOneWidget,
-      );
+      expect(find.text('Access granted'), findsOneWidget);
+      expect(find.text('Granted'), findsOneWidget);
       await reveal(tester, find.text('Help & about'));
       await tester.tap(find.text('Help & about'));
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('App version'));
-      expect(find.text('1.13.4'), findsOneWidget);
+      await reveal(tester, find.text('Version 1.13.4'));
+      expect(find.text('Version 1.13.4'), findsOneWidget);
       expect(
         service.requests.where((method) => method == 'appVersion'),
         hasLength(1),
@@ -556,7 +613,7 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Satisfied'), findsNothing);
-      expect(find.text('Needs attention'), findsOneWidget);
+      expect(find.text('Action needed'), findsOneWidget);
       expect(find.text('Granted · Switching not verified'), findsOneWidget);
       await reveal(tester, find.text('Check airplane mode status'));
       await tester.tap(find.text('Check airplane mode status'));
@@ -582,7 +639,7 @@ void main() {
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Manage the current session without opening the app.'),
+      find.text('Resume or stay paused from a notification.'),
       findsOneWidget,
     );
     final link = find.text('Open notification settings');
@@ -630,12 +687,13 @@ void main() {
     (tester) async {
       final service = FakeService();
       await openApp(tester, service);
+      await showPresets(tester);
 
       final quickSleep = find.text('Quick Sleep');
       await reveal(tester, quickSleep);
       expect(
         tester.getTopLeft(quickSleep).dy,
-        greaterThan(tester.getTopLeft(find.text('Presets')).dy),
+        greaterThan(tester.getTopLeft(find.text('Use a preset').last).dy),
       );
       await tester.tap(quickSleep);
       await tester.tap(quickSleep, warnIfMissed: false);
@@ -647,12 +705,17 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(service.presetCalls, 0);
-
+      await showPresets(tester, editor: true);
       await tester.tap(quickSleep);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add schedule'));
       await tester.pumpAndSettle();
-      await tester.tap(quickSleep, warnIfMissed: false);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Use a preset'))
+            .onPressed,
+        isNull,
+      );
       expect(service.presetCalls, 1);
       expect(service.requestArguments['enablePreset'], {
         'presetId': 'quick-sleep',
@@ -693,6 +756,7 @@ void main() {
         ],
       });
       await openApp(tester, service);
+      await showPresets(tester);
       await reveal(tester, find.text('Quick Sleep'));
       expect(
         find.text('Enable saved schedule'),
@@ -732,6 +796,7 @@ void main() {
     (tester) async {
       final service = FakeService();
       await openApp(tester, service);
+      await showPresets(tester);
       final evening = find.text('Evening Wind Down');
       await reveal(tester, evening);
       expect(find.text('Quick Sleep'), findsOneWidget);
@@ -759,11 +824,17 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(service.presetCalls, 0);
+      await showPresets(tester, editor: true);
       await tester.tap(evening);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add schedule'));
       await tester.pumpAndSettle();
-      await tester.tap(evening, warnIfMissed: false);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Use a preset'))
+            .onPressed,
+        isNull,
+      );
       expect(service.presetCalls, 1);
       expect(service.requestArguments['enablePreset'], {
         'presetId': 'evening-wind-down',
@@ -795,6 +866,7 @@ void main() {
           'statuses': {'evening-wind-down': enabled ? 'armed' : 'inactive'},
         });
         await openApp(tester, service);
+        await showPresets(tester);
         final evening = find.text('Evening Wind Down');
         await reveal(tester, evening);
         expect(find.text('6:15 PM – 8:45 PM'), findsOneWidget);
@@ -807,7 +879,7 @@ void main() {
           expect(service.requests, ['snapshot']);
         } else {
           expect(find.text('Enable Evening Wind Down?'), findsOneWidget);
-          expect(find.text('6:15 PM – 8:45 PM'), findsNWidgets(2));
+          expect(find.text('6:15 PM – 8:45 PM'), findsOneWidget);
           await tester.tap(find.text('Enable schedule'));
           await tester.pumpAndSettle();
           expect(service.requestArguments['setEnabled'], {
@@ -860,7 +932,7 @@ void main() {
     await openApp(tester, FakeService());
     expect(find.text('History'), findsNothing);
     expect(find.text('Create a schedule'), findsOneWidget);
-    for (final title in ['Schedules', 'Automatic resume']) {
+    for (final title in ['Go Airplane', 'Automatic resume']) {
       if (title == 'Automatic resume') {
         await tester.tap(find.text('Settings'));
         await tester.pumpAndSettle();
@@ -888,9 +960,10 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Add schedule'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'New evening');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save schedule'));
     await tester.pumpAndSettle();
-    expect(find.text('Schedules'), findsOneWidget);
+    expect(find.text('Go Airplane'), findsOneWidget);
     expect(find.text('New evening').hitTestable(), findsOneWidget);
     expect(service.requests, isNot(contains('history')));
   });
@@ -908,7 +981,10 @@ void main() {
       'autoResumeLimitReached': true,
     });
     await openApp(tester, service);
-    expect(find.textContaining('Auto-resume limit reached'), findsOneWidget);
+    expect(
+      find.textContaining('Automatic resume limit reached'),
+      findsOneWidget,
+    );
     expect(find.text('Stay paused'), findsNothing);
     await reveal(tester, find.text('Resume now'));
     await tester.tap(find.text('Resume now'));
@@ -999,7 +1075,7 @@ void main() {
             )
             .first;
         final off = find.text('OFF');
-        final icon = find.byIcon(Icons.airplanemode_inactive);
+        final icon = find.byIcon(Glyph.planeLanding);
         expect(off, findsOneWidget);
         expect(find.text('ON'), findsNothing);
         expect(find.text('Active now'), findsOneWidget);
@@ -1033,6 +1109,7 @@ void main() {
       FakeService({
         ...readyWindow,
         'observed': null,
+        'switchingCapability': 'supported',
         'scheduleWantsOn': false,
         'nextOn': DateTime.now()
             .add(const Duration(hours: 1))
@@ -1040,7 +1117,7 @@ void main() {
       }),
     );
     expect(find.text('Unknown'), findsOneWidget);
-    expect(find.text('Next scheduled session'), findsOneWidget);
+    expect(find.text('Next session'), findsOneWidget);
     expect(find.text('Ready for the next session'), findsNothing);
   });
 
@@ -1137,6 +1214,8 @@ void main() {
         'root': 'authorized',
         'exact': true,
         'manualUntil': until.millisecondsSinceEpoch,
+        'statuses': {'legacy-id': 'active'},
+        'switchingCapability': 'supported',
         'nextOn': next.millisecondsSinceEpoch,
         'nextOff': until.millisecondsSinceEpoch,
         'overrideReason': 'manual_off',
@@ -1193,10 +1272,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Airplane mode now'));
+      await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(service.opened, ['airplaneSettings', 'airplaneSettings']);
-      expect(service.requests, ['snapshot']);
+      expect(service.requests, ['snapshot', 'appVersion']);
     },
   );
 
@@ -1372,7 +1453,7 @@ void main() {
     final time = find.text('A note that also needs room to wrap');
     final disabled = find.text('Disabled');
     await reveal(tester, disabled);
-    expect(tester.getTopLeft(time).dx, tester.getTopLeft(title).dx);
+    expect(time, findsNothing);
     expect(tester.getTopLeft(disabled).dx, tester.getTopLeft(title).dx);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(
@@ -1458,13 +1539,15 @@ void main() {
         ...snapshotData,
         'root': 'authorized',
         'exact': true,
+        'statuses': {'legacy-id': 'armed'},
+        'switchingCapability': 'supported',
         'nextOn': date.millisecondsSinceEpoch,
         'nextSessionEnd': date
             .add(const Duration(hours: 1))
             .millisecondsSinceEpoch,
       }),
     );
-    final context = tester.element(find.text('Next scheduled session'));
+    final context = tester.element(find.text('Next session'));
     expect(Localizations.localeOf(context), const Locale('fr', 'FR'));
     expect(find.textContaining('21:00'), findsOneWidget);
     expect(find.textContaining('déc.'), findsOneWidget);
@@ -1542,10 +1625,16 @@ Future<void> openAutomaticResume(
   await tester.pumpAndSettle();
   await tester.tap(find.text('Automatic resume'));
   await tester.pumpAndSettle();
+  await tester.tap(find.text('Automatic resume').last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> reveal(WidgetTester tester, Finder finder) async {
-  await tester.scrollUntilVisible(finder.hitTestable(), 120);
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder);
+  } else {
+    await tester.scrollUntilVisible(finder.hitTestable(), 120);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -1642,4 +1731,14 @@ class _UpdatingService extends FakeService {
     if (failSnapshot) throw StateError('Snapshot unavailable');
     return current;
   }
+}
+
+Future<void> showPresets(WidgetTester tester, {bool editor = false}) async {
+  if (!editor) {
+    expect(find.text('Use a preset'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Add schedule'));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.text('Use a preset').last);
+  await tester.pumpAndSettle();
 }

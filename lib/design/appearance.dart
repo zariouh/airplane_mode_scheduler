@@ -65,3 +65,28 @@ class AppearanceController extends Notifier<Appearance> {
     return write;
   }
 }
+
+// Leave the device format in control until the user chooses an override.
+const _clockKey = 'use24HourClock.v1';
+Future<bool?> readClockFormat() async {
+  try {
+    return await SharedPreferencesAsync().getBool(_clockKey);
+  } on PlatformException {
+    return null;
+  }
+}
+
+final initialClockFormat = Provider<bool?>((_) => null);
+final clockFormatProvider = NotifierProvider<ClockFormat, bool?>(
+  ClockFormat.new,
+);
+
+class ClockFormat extends Notifier<bool?> {
+  @override
+  bool? build() => ref.read(initialClockFormat);
+
+  Future<void> select(bool value) async {
+    await SharedPreferencesAsync().setBool(_clockKey, value);
+    state = value;
+  }
+}

@@ -250,7 +250,12 @@ class ContentObservationIntegrationTest {
             val bounds = Rect()
             requireNotNull(find("Settings")).getBoundsInScreen(bounds)
             shell("input tap ${bounds.centerX()} ${bounds.centerY()}")
-            await("Saved mode and delay in Flutter Settings") { find("When locked · Wait at least 5 minutes") != null }
+            // The same instrumentation drives the 1.18.0 baseline and the upgraded APK.
+            // Assert the actual collapsed summary for each installation.
+            val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            val summary = if (version == "1.18.0") "When locked · Wait at least 5 minutes"
+                else "When locked · 5 minutes"
+            await("Saved mode and delay in Flutter Settings ($version)") { find(summary) != null }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

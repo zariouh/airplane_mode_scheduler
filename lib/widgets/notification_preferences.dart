@@ -6,14 +6,14 @@ import 'product_layout.dart';
 enum NotificationPreference {
   session(
     'Session controls',
-    'Manage the current session without opening the app.',
+    'Resume or stay paused from a notification.',
     Icons.pause_circle_outline,
     'sessionControls',
     'notificationSessionSettings',
   ),
   updates(
     'Start and end updates',
-    null,
+    'See when a session starts or ends.',
     Icons.event_available_outlined,
     'notifications',
     'notificationUpdateSettings',

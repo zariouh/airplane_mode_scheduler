@@ -1,25 +1,25 @@
-# Appearance in 1.4
+# Appearance in 1.19
 
 Settings → Appearance stores the palette and brightness together in the Android preferences store. The first launch uses Refined Violet and Follow system. The Flutter app reads the saved choice at launch and applies changes to the open interface immediately. Appearance preferences and Android’s launch-window brightness are updated independently of schedule evaluation.
 
 ## Typography and layout
 
-We rendered Manrope and Inter on the same screens at the same sizes and weights. On the 390 dp overnight schedule, Manrope kept the end time and its AM marker together where Inter needed a second line. Manrope’s open shapes also kept the smaller permission labels legible beside large times. The APK includes the variable Manrope font and its SIL Open Font License. Settings → Help & about → Open-source licenses includes the license.
+The shared Flutter theme uses bundled Roboto and Lucide symbols. Home uses the custom chimney outline. The editor switches to stacked time cards when needed. Native time entry, assistive text scaling and minimum 48 dp controls take precedence over fitting content on one screen. [Flutter comparisons](docs/qa/1.19.0/) cover the transition from 1.18.0.
 
 | Role | Base size in sp | Weight |
 | --- | ---: | ---: |
-| Screen title | 24 | 700 |
-| Current setting | 26 | 600 |
+| Screen title | 27 | 600 |
+| Current setting | 22 | 600 |
 | Session deadline | 36 | 600 |
-| Schedule range | 23 | 600 |
-| Section heading | 18 | 700 |
-| Component title | 16 | 600 |
+| Schedule range | 21 | 600 |
+| Section heading | 19 | 600 |
+| Component title | 16 | 500 |
 | Body | 14 | 400 |
 | Metadata | 13 | 500 |
-| Action | 14 | 700 |
-| Navigation | 12 | 600 |
+| Action | 14 | 600 |
+| Navigation | 12 | 500 |
 
-Time values use tabular numerals. Each end of a range can wrap as a unit. Device preferences supply the clock format, and Android text scaling applies throughout. Related rows use a 24 dp leading column and 12 dp text gap. Inline actions align their visible labels to the supporting text and keep a 48 dp touch target. Weekday controls share a width measured against the longest localized day.
+Time values use tabular numerals. Each end of a range can wrap as a unit. Device preferences supply the default clock format, and Android text scaling applies throughout. Related rows use a 24 dp leading column and 12 dp text gap. Inline actions align their visible labels to the supporting text and keep a 48 dp touch target. Weekday controls share a width measured against the longest localized day.
 
 ## Surfaces and status
 
@@ -27,25 +27,17 @@ The palette definitions and component styles live in `lib/design/theme.dart`. Ea
 
 ## Rendering the screens
 
-With the pinned SDK, set `FLUTTER_ROOT` to the SDK directory and run `flutter test tool/visual_qa_test.dart`. Images go to `build/visual-qa` or the directory selected by `VISUAL_QA_DIR`. The Flutter renderer uses the real app, its bundled font and simulated Android snapshots. The keyboard case sets the Android keyboard inset. System permission dialogs, the keyboard application, TalkBack, actual radio transitions and reboot persistence require device testing.
+With the pinned SDK, set `FLUTTER_ROOT` to the SDK directory and run `flutter test tool/consolidation_qa_test.dart`. Images go to `build/review` or the folder set in `VISUAL_QA_DIR`. Use `tool/temporary_schedule_qa_test.dart` for Quick session, changes to one occurrence and recovery states.
 
-## 1.4.1 refinements
+## Navigation and Settings
 
-The airplane-mode card in Settings shows the observed setting and the manual control. Android’s own airplane-mode settings are under Advanced and appear near relevant switching, recovery and root access problems. The platform action opens Android Settings directly, independently of the scheduler’s root command. On devices that do not provide this settings activity, use the Android Quick Settings tile.
+The bottom bar contains Home, a central Add schedule action and Settings. The selected tab uses accent ink. Presets belong to New schedule. A saved schedule’s whole card opens Edit schedule, with separate hit targets for the switch, menu and exception actions. Only the editor displays a saved note.
 
-An explicit in-app switch can pause automatic scheduling. Android reporting an unexpected OFF during a schedule can also pause it, and the app cannot establish who made that change. A pause lasts to the boundary of the combined window, including any overlapping schedules. Outside a window the boundary is the next scheduled start. Expiry restores normal scheduling rules. Choosing Resume automation during an active window can switch airplane mode on if the phone reads OFF and the scheduler can register a safe end. If an automatic session still needs a scheduled switch-off, pausing can suppress the switch-on while leaving that protection in place. Airplane mode enabled independently remains under the user’s control.
-
-Quick Sleep lives in Quick tools. Adding the preset or enabling an existing disabled preset previews the time range, recurrence and possible immediate effect. Opening an already enabled preset goes straight to its saved schedule. Single-line actions center their label and icons inside the 48 dp touch target.
-
-## Pre-release Settings
-
-The Settings tab identifies the page. The first card shows **Airplane mode now** as a live phone control. Below it are **Automatic resume**, **Notifications**, **Appearance**, **Permissions**, and **Help & about**, in that order. Use expandable groups for details. Keep missing or unverified permissions visible and show **Satisfied** only when Android alarm access and switching capability are both verified. The version in **Help & about** comes from the installed Android package.
-
-The five section headers below the live phone control use 20 sp Manrope titles at weight 600, 16 sp summaries, 24 dp leading icons and 18 dp vertical padding. Leave 6 dp between a title and its summary and 16 dp between cards. Single-line headers have a 72 dp minimum. Headers can grow when text wraps, and expanded content uses the regular row styles.
+The six Settings disclosures use 16 sp titles, 13.5 sp summaries and 22 dp icons. Allow a 70 dp minimum header height with a slightly more compact live status. The Help & about summary uses Android’s installed version. Permissions shows the chosen switching method and verified access. Unresolved setup remains visible.
 
 On deliberate expansion, measure the group in its actual viewport after layout. Reveal a hidden bottom edge with up to 16 dp of breathing room, or show the heading first if the group is taller than the viewport. Respect reduced motion and user drags. Never initiate a reveal during a status refresh.
 
-Use SettingsPicker for the three resume selections. Keep the icon and heading above a divider, whole-row radio choices below it and optional context at the end of the same scrolling surface. Mark experimental choices with a wrapping badge. Show the saved value separately from temporary status. Use short mode-specific rules and keep consent dialogs separate.
+Use SettingsPicker for the three resume selections. Keep the dialog title above a divider, whole-row radio choices below it and optional context at the end of the same scrolling surface. Mark experimental choices with a wrapping badge. Show the saved value separately from temporary status. Use short mode-specific rules and keep consent dialogs separate.
 
 **Automatic resume** presents **Manually**, **After a delay**, and **When locked**, backed by the existing native policies. Show the minimum wait only for automatic choices. Request consent when enabling an automatic behavior. Warn when a changed policy or delay would cancel a current waiting request. A switching command already in progress is a separate scheduler state. The pause remains available for manual resume, and the original ending time stays in effect. Show **Checking again** directly after the expandable explanation only for **When locked**. Separate the saved selection from any temporary fallback.
 
