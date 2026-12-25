@@ -61,15 +61,20 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
             buildList { while (cursor.moveToNext()) add(cursor.asMap()) }
         }
 
+    fun sameSchedule(values: Map<*, *>): Boolean {
+        if (values["editing"] != true) return false
+        val saved = schedules().singleOrNull { it["id"] == values["id"] } ?: return false
+        val rule = parseRule(saved) ?: return false
+        return rule == parseRule(values + mapOf("revision" to rule.revision)) &&
+            saved["description"] == (values["description"] as? String)?.trim()?.ifEmpty { null }
+    }
+
     fun save(values: Map<*, *>, now: Instant): String {
         val id = (values["id"] as? String)?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
         val name = (values["name"] as? String)?.trim().orEmpty()
         val rule = parseRule(values + mapOf("id" to id, "name" to name, "revision" to "validation"))
         requireNotNull(rule) { "Use a name, valid distinct times and at least one weekday." }
-        val previous = schedules().firstOrNull { it["id"] == id }
-        val oldRule = previous?.let { parseRule(it) }
-        val unchanged = oldRule?.copy(revision = "validation") == rule &&
-            previous?.get("description") == (values["description"] as? String)?.trim()?.ifEmpty { null }
+        val unchanged = sameSchedule(values)
         val record = ContentValues().apply {
             for (key in listOf("wifiStart", "wifiEnd")) {
                 if (values.containsKey(key)) put(key, WifiPair.choice(values[key]))

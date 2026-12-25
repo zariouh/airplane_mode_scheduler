@@ -224,7 +224,8 @@ class WifiCard extends StatelessWidget {
           row('At start or resume', start, onStart),
           row('At the end', end, onEnd),
           for (final note in [
-            if (!supported)
+            if (method == null) 'Wi-Fi choices require Android 15 or later.',
+            if (method == SwitchingMethod.assistant)
               'Digital assistant can’t change Wi-Fi. Android controls it instead.',
             if (supported && start != WifiChoice.system)
               'Android may remember this choice next time you use airplane mode.',

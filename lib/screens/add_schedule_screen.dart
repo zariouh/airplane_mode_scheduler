@@ -237,7 +237,9 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                 start: _start,
                 end: _end,
                 enabled: !_isLoading,
-                method: snapshot?.method,
+                method: snapshot?.wifiControls == true
+                    ? snapshot?.method
+                    : null,
                 conflict: wifiConflict(
                   snapshot?.schedules ?? [],
                   widget.schedule?.id,
