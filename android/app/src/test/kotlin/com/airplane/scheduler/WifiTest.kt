@@ -62,5 +62,9 @@ class WifiTest {
             assertEquals(WifiSession.Result.KEEP,session.reconcile(null,pending,empty,w.end))
         }
         assertEquals(WifiSession.Result.FINISH,session.reconcile(null,off,empty,w.end))
+        val next = planner.plan(listOf(rule("a",22,6)),Instant.ofEpochMilli(w.end))
+        assertEquals(WifiSession.Result.KEEP, session.reconcile(null, off.copy(scheduledOffAt = plan.nextOff), next, w.end))
+        assertNotNull(next.nextSessionEnd)
+        assertEquals(WifiSession.Result.FINISH, session.reconcile(null, off.copy(scheduledOffAt = next.nextSessionEnd), next, w.end+3000))
     }
 }

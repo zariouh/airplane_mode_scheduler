@@ -36,7 +36,9 @@ internal data class WifiSession(val id: String, val pair: WifiPair, val deadline
         // Removal before the deadline (delete/disable), another session, or stale boot recovery.
         if (plan.active.isNotEmpty() || now < deadline || now - deadline > 120_000) return Result.ABANDON
         // OFF recovery and command settlement always take precedence, including after a reboot.
-        if (state.owned || state.scheduledOffAt != null || state.pendingOn || state.retryCount != 0 ||
+        // trackScheduledOff may already protect the next occurrence after release.
+        val outstanding = state.scheduledOffAt?.toEpochMilli()?.let { it <= now } == true
+        if (state.owned || outstanding || state.pendingOn || state.retryCount != 0 ||
             state.command != null || state.observed != false) return Result.KEEP
         return Result.FINISH
     }
