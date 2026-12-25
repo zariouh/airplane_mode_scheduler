@@ -1,4 +1,4 @@
-"""Disposable CI AVDs only. The host never enables airplane mode."""
+"""Disposable CI AVDs only. Host Quick Settings simulations are identified in run.py."""
 import os, subprocess as sp, sys, time, re
 import xml.etree.ElementTree as ET
 

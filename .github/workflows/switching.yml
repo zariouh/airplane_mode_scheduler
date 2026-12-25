@@ -1,9 +1,6 @@
 name: Experimental switching on stock Android
 on:
   workflow_call:
-  push:
-    branches: [experimental/schedule-wifi]
-    paths: [.github/workflows/switching.yml]
 permissions:
   contents: read
 env:

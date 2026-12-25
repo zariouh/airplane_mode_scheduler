@@ -18,22 +18,16 @@ class Lab : BroadcastReceiver() {
             pending.finish()
         }
         when(val op = i.getStringExtra("op")) {
-            "wifiOn", "wifiOff" -> Thread {
-                runCatching {
-                    val target = op == "wifiOn"
-                    val wifi = c.getSystemService(android.net.wifi.WifiManager::class.java)!!
-                    if (AirAssistant.selected(c)) {
-                        @Suppress("DEPRECATION")
-                        Log.i("GoLab", "assistant setWifiEnabled=" + wifi.setWifiEnabled(target))
-                    } else {
-                        Night.switch(c, SwitchRequest(target, { null }, {}), wifi = true)
-                        Log.i("GoLab", "Nightzuku Wi-Fi shell success")
-                    }
-                    Thread.sleep(2200)
-                    Log.i("GoLab", "target=$target wifiState=" + wifi.wifiState)
-                }.onFailure { Log.e("GoLab", "wifi failure", it) }
-                pending.finish()
-            }.start()
+            "wifiSchedule" -> {
+                val now = java.time.ZonedDateTime.now()
+                val end = now.plusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+                fun clock(t: java.time.ZonedDateTime) = """{"hour":${t.hour},"minute":${t.minute}}"""
+                val fields = SchedulePreset.WIND_DOWN.defaults() + mapOf("id" to "wifi-test",
+                    "enableTime" to clock(now.minusMinutes(1)), "disableTime" to clock(end),
+                    "wifiStart" to "on", "wifiEnd" to "off")
+                Log.i("GoLab", "wifiDeadline=" + end.toEpochSecond())
+                runtime.call("saveSchedule",fields,::result)
+            }
             "immediate" -> runtime.call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0), ::result)
             "start", "extended", "end" -> {
                 val args = when (op) {
