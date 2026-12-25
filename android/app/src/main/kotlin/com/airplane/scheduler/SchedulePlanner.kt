@@ -41,6 +41,7 @@ internal data class SchedulePlan(
     val nextOff: Instant?,
     val nextSessionEnd: Instant? = null,
     val activeSince: Instant? = null,
+    val initiators: Set<String> = emptySet(),
 ) {
     val nextBoundary: Instant? get() = nextEdges.minOfOrNull { it.at }
 }
@@ -85,8 +86,9 @@ internal class SchedulePlanner(private val clock: Clock) {
                 if (nextOn != null && nextSessionEnd == null) nextSessionEnd = instant
             }
         }
+        val first = current.minOfOrNull { it.first.at }
         return SchedulePlan(active, transitions.distinctBy { it.rule.id to it.edge }, nextOn, nextOff, nextSessionEnd,
-            current.minOfOrNull { it.first.at })
+            first, current.filter { it.first.at == first }.mapTo(mutableSetOf()) { it.first.rule.id })
     }
 
     fun nextOccurrence(rule: ScheduleRule, now: Instant): ScheduleOccurrence? =

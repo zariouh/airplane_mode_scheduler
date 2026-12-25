@@ -27,7 +27,8 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT,
                 enableTime TEXT NOT NULL, disableTime TEXT NOT NULL, daysOfWeek TEXT NOT NULL,
                 isEnabled INTEGER NOT NULL DEFAULT 1, createdAt TEXT NOT NULL, lastExecuted TEXT,
-                revision TEXT NOT NULL DEFAULT 'legacy'
+                revision TEXT NOT NULL DEFAULT 'legacy',
+                wifiStart TEXT NOT NULL DEFAULT 'system', wifiEnd TEXT NOT NULL DEFAULT 'system'
             )"""
         )
         createHistory(db)
@@ -37,6 +38,10 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE schedules ADD COLUMN revision TEXT NOT NULL DEFAULT 'legacy'")
             createHistory(db)
+        }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE schedules ADD COLUMN wifiStart TEXT NOT NULL DEFAULT 'system'")
+            db.execSQL("ALTER TABLE schedules ADD COLUMN wifiEnd TEXT NOT NULL DEFAULT 'system'")
         }
     }
 
@@ -61,13 +66,21 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
         val name = (values["name"] as? String)?.trim().orEmpty()
         val rule = parseRule(values + mapOf("id" to id, "name" to name, "revision" to "validation"))
         requireNotNull(rule) { "Use a name, valid distinct times and at least one weekday." }
+        val previous = schedules().firstOrNull { it["id"] == id }
+        val oldRule = previous?.let { parseRule(it) }
+        val unchanged = oldRule?.copy(revision = "validation") == rule &&
+            previous?.get("description") == (values["description"] as? String)?.trim()?.ifEmpty { null }
         val record = ContentValues().apply {
+            for (key in listOf("wifiStart", "wifiEnd")) {
+                if (values.containsKey(key)) put(key, WifiPair.choice(values[key]))
+                else require(values["editing"] != true) { "Missing Wi-Fi choice" }
+            }
             put("name", name)
             put("description", (values["description"] as? String)?.trim()?.ifEmpty { null })
             put("enableTime", values["enableTime"] as String)
             put("disableTime", values["disableTime"] as String)
             put("daysOfWeek", values["daysOfWeek"] as String)
-            put("revision", UUID.randomUUID().toString())
+            if (!unchanged) put("revision", UUID.randomUUID().toString())
         }
         val db = writableDatabase
         if (db.update("schedules", record, "id=?", arrayOf(id)) == 0) {
@@ -111,7 +124,7 @@ internal class DatabaseHelper(context: Context, databaseName: String = NAME) :
     companion object {
         const val NAME = "airplane_scheduler.db"
         const val QUICK_SLEEP = "quick-sleep"
-        private const val VERSION = 2
+        private const val VERSION = 3
 
         fun parseRule(row: Map<*, *>): ScheduleRule? = runCatching {
             fun time(key: String): LocalTime {
