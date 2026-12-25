@@ -50,7 +50,10 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun allowed() = notificationPreferences.allowed(NoticeChannel.SESSION)
     fun enabled() = notificationPreferences.enabled(NoticeChannel.SESSION)
     fun policy() = ResumePolicy.read(prefs.getString("interruptionPolicy", null))
-    fun delay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
+    private fun positiveDelay() = prefs.getInt("interruptionDelay", 15).takeIf { it in ResumePolicy.delays } ?: 15
+    private fun smartImmediate() = prefs.getBoolean("smartImmediate", false)
+    fun delay(forPolicy: ResumePolicy = policy()) =
+        if (forPolicy == ResumePolicy.SMART && smartImmediate()) 0 else positiveDelay()
     fun followUp() = SmartFollowUp.read(prefs.getString("smartResumeFollowUp", null))
     // Called only on the scheduler worker. A legacy window must decode before rewriting it.
     init {
@@ -71,10 +74,13 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     }
 
     fun changePolicy(next: ResumePolicy, minutes: Int) {
+        require(next.accepts(minutes))
         if (next == policy() && minutes == delay()) return
         val reason = if (next != policy()) "Resume policy changed" else "minimum Resume delay changed"
         val w = window
-        val edit = prefs.edit().putString("interruptionPolicy", next.wire).putInt("interruptionDelay", minutes)
+        val edit = prefs.edit().putString("interruptionPolicy", next.wire)
+        if (minutes > 0) edit.putInt("interruptionDelay", minutes)
+        if (next == ResumePolicy.SMART) edit.putBoolean("smartImmediate", minutes == 0)
         if (w?.resumeRequest != null) log("Auto-resume cancelled reason=$reason session=${w.id}")
         save(w?.copy(resumeRequest = null), edit)
         scheduleResume()
@@ -154,7 +160,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         return null
     }
 
-    /** Runs after the scheduler has persisted the interruption and registered the original alarm. */
+    /** Runs after the scheduler has persisted the interruption and any timed alarm. */
     fun configureOnDemand(startNew: Boolean, settling: Boolean, preserveCommandFence: Boolean): Boolean {
         if (preserveCommandFence) return true
         val w = window
@@ -408,6 +414,8 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
     fun resumeSnapshot(): Map<String, Any?> = mapOf(
         "interruptionPolicy" to policy().wire,
         "interruptionDelay" to delay(),
+        "positiveDelay" to positiveDelay(),
+        "smartImmediate" to smartImmediate(),
         "detectionChangeNotice" to prefs.getBoolean("detectionChangeNotice", false),
         "detectionUnavailable" to (window?.detectionProblem(policy()) != null),
         "stayPaused" to (window?.stayPaused == true),
@@ -450,7 +458,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
         }
     }
 
-    private fun resumeTime(): Long? = window?.resumeRequest?.earliest?.let {
+    private fun resumeTime(): Long? = window?.resumeRequest?.takeUnless { it.immediate }?.earliest?.let {
         System.currentTimeMillis() + (it - SystemClock.elapsedRealtime())
     }
     private fun save(value: ObservationWindow?, edit: SharedPreferences.Editor? = null, rewrite: Boolean = false) {
@@ -761,7 +769,7 @@ internal class SessionMonitor(private val context: Context, private val prefs: S
             "Observation session=${w?.id} startWall=${w?.sessionStart} confirmedWall=${w?.confirmedAt} detectedWall=${w?.detectedAt} " +
             "processSamples=$samples lastSampleAt=${prefs.getLong("sessionReadAt", 0)} " +
             "lastSetting=${prefs.getString("sessionReadValue", null)}\n" +
-            "Auto-resume policy=${policy().wire} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +
+            "Auto-resume policy=${policy().wire} wait=${if (delay() == 0) "immediate" else delay()} armed=$resumeAlarm attempts=${w?.automaticAttempts}/$MAX_AUTOMATIC_ATTEMPTS " +
             "remainingAttempts=${w?.remainingAttempts} interruption=${w?.interruption} " +
             "detectedElapsed=${request?.detectedElapsed} earliestElapsed=${request?.earliest} " +
             "suppressed=${w?.stayPaused} requestEvaluations=${w?.resumeRequest?.evaluations} " +

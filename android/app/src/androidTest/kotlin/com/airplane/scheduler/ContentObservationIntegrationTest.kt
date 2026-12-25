@@ -195,7 +195,8 @@ class ContentObservationIntegrationTest {
             assertEquals(policy, result["interruptionPolicy"])
             assertEquals(minutes, result["interruptionDelay"])
             assertEquals(policy, prefs.getString("interruptionPolicy", null))
-            assertEquals(minutes, prefs.getInt("interruptionDelay", -1))
+            if (minutes == 0) assertTrue(prefs.getBoolean("smartImmediate", false))
+            assertEquals(if (minutes == 0) 5 else minutes, prefs.getInt("interruptionDelay", -1))
         }
         // Second instrumentation invocation starts a new application process.
         if (InstrumentationRegistry.getArguments().getString("reopen") == "true") {
@@ -207,6 +208,10 @@ class ContentObservationIntegrationTest {
                 assertEquals("Evening", saved["name"])
             }
             verifyFlutterSummary()
+            verify(call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0)), "smart", 0)
+            verify(call("snapshot"), "smart", 0)
+            verify(call("interruptionPreferences", mapOf("policy" to "timed")), "timed", 5)
+            verify(call("interruptionPreferences", mapOf("policy" to "smart")), "smart", 0)
             return
         }
         DatabaseHelper(context).use { db ->

@@ -16,6 +16,8 @@ internal const val LIVE_CHECK_VALID_MS = 3_000L
 internal enum class ResumePolicy {
     MANUAL, TIMED, SMART;
 
+    fun accepts(minutes: Int) = minutes in delays || (this == SMART && minutes == 0)
+
     val wire get() = name.lowercase()
 
     companion object {
@@ -81,7 +83,9 @@ internal data class ResumeRequest(
 
     val managed get() = followUp != SmartFollowUp.STANDARD && fallback == null
     private val waiting get() = managed && evaluations > 0
-    val alarmAt get() = next.takeUnless { waiting }
+    val immediate get() = policy == ResumePolicy.SMART && earliest == detectedElapsed
+    val initialImmediate get() = immediate && evaluations == 0
+    val alarmAt get() = next.takeUnless { waiting || initialImmediate }
     fun liveTicket(session: String) = LiveResumeTicket(session, pause, boot, detectedElapsed)
     fun canCheckLive(elapsed: Long, separate: Boolean = false) = elapsed >= earliest &&
         if (separate) managed && followUp == SmartFollowUp.ON_DEMAND &&
@@ -151,7 +155,7 @@ internal data class ResumeRequest(
     companion object {
         fun create(policy: ResumePolicy, pause: String, boot: Int, elapsed: Long, minutes: Int,
             followUp: SmartFollowUp = SmartFollowUp.STANDARD): ResumeRequest? {
-            if (policy == ResumePolicy.MANUAL || boot < 0 || minutes !in ResumePolicy.delays) return null
+            if (policy == ResumePolicy.MANUAL || boot < 0 || !policy.accepts(minutes)) return null
             val earliest = elapsed + minutes * RESUME_MINUTE
             return ResumeRequest(policy, pause, boot, elapsed, earliest, earliest,
                 followUp = if (policy == ResumePolicy.SMART) followUp else SmartFollowUp.STANDARD)

@@ -14,6 +14,58 @@ class AutomaticResumeTest {
     private val window = ObservationWindow.start("effective", now, 4, plan)
         .copy(interruption = request.pause, resumeRequest = request)
 
+    @Test fun immediateIsSmartOnlyAndUsesExistingFollowUpsWithoutAnInitialAlarm() {
+        for (policy in listOf(ResumePolicy.TIMED, ResumePolicy.MANUAL)) {
+            assertFalse(policy.accepts(0))
+            assertNull(ResumeRequest.create(policy, "pause", 4, minute(20), 0))
+        }
+        for (follow in SmartFollowUp.entries) {
+            val r = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 4, minute(20), 0, follow))
+            assertNull(r.alarmAt)
+            assertFalse(r.due(minute(20) - 1, false))
+            assertTrue(r.due(minute(20), false))
+            assertTrue(r.policy.permits(false, true))
+            assertFalse(r.policy.permits(true, true))
+            assertFalse(r.policy.permits(false, false))
+            val checked = r.evaluated(minute(20), ResumeTrigger.OBSERVATION)
+            assertFalse(checked.initialImmediate)
+            assertFalse(checked.due(minute(20), false))
+            assertEquals(0, checked.liveOpportunities)
+            if (follow == SmartFollowUp.STANDARD) {
+                assertEquals(minute(35), checked.alarmAt)
+                assertEquals(minute(65), checked.evaluated(minute(35)).alarmAt)
+            } else {
+                assertNull(checked.alarmAt)
+                assertNotNull(checked.deferredGeneration)
+                assertTrue(checked.canUseOpportunity(minute(20)))
+            }
+        }
+    }
+
+    @Test fun immediateLockAtListenerRegistrationIsFencedAndNeverRenewsTheSession() {
+        val elapsed = minute(20)
+        val r = requireNotNull(ResumeRequest.create(ResumePolicy.SMART, "pause", 4, elapsed, 0,
+            SmartFollowUp.ON_DEMAND)).withObservationWindow(window, now.toEpochMilli())
+        val w = window.copy(resumeRequest = r)
+        assertNull(w.evaluationBlock(r, r.policy, 4, paused, plan, now))
+        assertNotNull(w.copy(stayPaused = true).evaluationBlock(r, r.policy, 4, paused, plan, now))
+        assertNotNull(w.evaluationBlock(r, r.policy, 4, paused, plan, plan.nextOff!!.minusSeconds(299)))
+        val edges = LockEdges()
+        assertEquals(LockEdges.Decision.LOCK, edges.receive(true, false, elapsed, r.earliest))
+        assertEquals(LockEdges.Decision.DUPLICATE, edges.receive(true, false, elapsed + 1, r.earliest))
+        val waiting = r.evaluated(elapsed, ResumeTrigger.OBSERVATION)
+        assertTrue(waiting.acceptsObserverEvent(elapsed, elapsed + 1))
+        val checked = waiting.evaluated(elapsed + 1, ResumeTrigger.OPPORTUNITY, elapsed)
+        assertFalse(checked.acceptsObserverEvent(elapsed, elapsed + 2))
+        assertTrue(checked.withoutObserver().canUseOpportunity(elapsed + 2))
+        assertEquals(minute(35), checked.standard("idle unavailable").alarmAt)
+        assertFalse(checked.canUseOpportunity(requireNotNull(r.observerUntil), separate = true))
+        val submitted = w.reserveCommand("on")
+        assertFalse(submitted.attemptAvailable)
+        assertEquals(2, submitted.remainingAttempts)
+        assertEquals(w.end, submitted.end)
+    }
+
     @Test fun unspecifiedPoliciesNeverGrantConsent() {
         assertEquals(ResumePolicy.MANUAL, ResumePolicy.read(null))
         assertEquals(ResumePolicy.MANUAL, ResumePolicy.read("unknown"))

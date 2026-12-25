@@ -199,6 +199,42 @@ void main() {
     );
   });
 
+  testWidgets('Immediately is first for Smart and preserves the timed wait', (
+    tester,
+  ) async {
+    final service = FakeService({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+      'interruptionDelay': 30,
+    });
+    await openAutomaticResume(tester, service);
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Wait at least');
+    expect(
+      tester.getTopLeft(find.text('Immediately')).dy,
+      lessThan(tester.getTopLeft(find.text('5 minutes')).dy),
+    );
+    await tap('Immediately');
+    expect(service.initial['interruptionDelay'], 0);
+    expect(find.text('0 minutes'), findsNothing);
+    await tap('After a delay');
+    await tap('Enable');
+    expect(service.initial['interruptionDelay'], 30);
+    await tap('Wait at least');
+    expect(find.text('Immediately'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap('When locked');
+    await tap('Enable');
+    expect(service.initial['interruptionDelay'], 0);
+    expect(find.text('Immediately'), findsOneWidget);
+  });
+
   testWidgets('all minimum delays persist and cancel only a waiting request', (
     tester,
   ) async {
@@ -1681,6 +1717,11 @@ class FakeService extends SchedulerService {
         ...initial,
         'interruptionPolicy': arguments?['policy'],
         'interruptionDelay': arguments?['minutes'],
+        if (arguments?['policy'] == 'smart')
+          'smartImmediate': arguments?['minutes'] == 0,
+        'positiveDelay': arguments?['minutes'] == 0
+            ? initial['positiveDelay'] ?? initial['interruptionDelay']
+            : arguments?['minutes'],
         'autoResumePolicy': null,
       };
     }

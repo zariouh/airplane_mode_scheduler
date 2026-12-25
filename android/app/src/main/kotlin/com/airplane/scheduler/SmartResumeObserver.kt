@@ -26,6 +26,8 @@ internal val Context.observerBatteryAccess: Boolean
 
 /** Only the scheduler issues this lease. The service has no scheduler, preference store, or switching port. */
 internal data class ObserverLease(val ticket: LiveResumeTicket, val earliest: Long, val until: Long) {
+    val immediate get() = earliest == ticket.generation
+
     fun intent(context: Context, action: String? = null, event: Long = -1): Intent {
         val component = if (action == null) SmartResumeObserver::class.java else SessionActionReceiver::class.java
         return Intent(context, component).setAction(action).setData(Uri.Builder().scheme("resume-observer")
@@ -89,15 +91,17 @@ class SmartResumeObserver : Service() {
     private var cleanupAt = Long.MAX_VALUE
     private val expiry = Runnable { finishLease("lease expired") }
     private val screens = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
+        override fun onReceive(context: Context, intent: Intent) = checkScreen(context, intent)
+
+        fun checkScreen(context: Context, intent: Intent?) {
             val current = lease ?: return
             val now = SystemClock.elapsedRealtime()
-            val action = intent.action?.substringAfterLast('.')
+            val action = intent?.action?.substringAfterLast('.') ?: "registration"
             when {
                 now >= cleanupAt -> finishLease("$action: lease or handoff expired")
                 !grant.matches(current.ticket, current.until) -> finishLease("$action: lease revoked")
                 needsExemption && !observerBatteryAccess -> finishLease("$action: battery access changed")
-                intent.action == HANDOFF -> {
+                intent?.action == HANDOFF -> {
                     if (ObserverLease.read(context, intent) == current) {
                         // Keep the screen fence alive briefly while the serialized native
                         // command reaches its final suitability check. Never renew a lease.
@@ -107,7 +111,7 @@ class SmartResumeObserver : Service() {
                 else -> {
                     val interactive = power.isInteractive
                     val previous = edges.event
-                    val decision = edges.receive(intent.action == Intent.ACTION_SCREEN_OFF, interactive, now, current.earliest)
+                    val decision = edges.receive(intent == null || intent.action == Intent.ACTION_SCREEN_OFF, interactive, now, current.earliest)
                     val detail = "$action received=$now interactive=$interactive edge=$previous->${edges.event} $decision"
                     if (previous != edges.event && !edge.record(current.ticket, edges.event)) {
                         finishLease("$detail screen fence unavailable")
@@ -145,7 +149,7 @@ class SmartResumeObserver : Service() {
         needsExemption = intent?.getBooleanExtra("batteryExempt", false) == true
         cleanupAt = Long.MAX_VALUE
         try {
-            startForeground(NOTICE, notification())
+            startForeground(NOTICE, notification(requested?.immediate == true))
             history.record("Foreground promotion successful")
             val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
             if (requested == null || started >= requested.until || requested.ticket.boot != boot ||
@@ -171,22 +175,27 @@ class SmartResumeObserver : Service() {
             history.record("Listener registered")
             shortenLease(requested.until)
             report(READY, "listener registered")
+            // A lock during process startup may predate receiver registration.
+            // Feed the current state through the same duplicate and handoff fences.
+            if (requested.immediate && !power.isInteractive) screens.checkScreen(this, null)
         } catch (failure: RuntimeException) {
             finishLease("observer startup failed (${failure.javaClass.simpleName})")
         }
         return START_NOT_STICKY
     }
 
-    private fun notification(): Notification {
+    private fun notification(immediate: Boolean): Notification {
         val channel = NoticeChannel.SERVICE
         ScheduleNotifications.ensureChannel(this, channel)
         val public = NotificationCompat.Builder(this, channel.id).setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle("Go Airplane").setShowWhen(false).build()
         return NotificationCompat.Builder(this, channel.id).setSmallIcon(R.drawable.ic_stat_airplane)
             .setContentTitle("Waiting to resume")
-            .setContentText("After the wait, airplane mode can resume when your phone is locked.")
+            .setContentText(if (immediate) "Waiting for your phone to lock with the screen off."
+                else "After the wait, airplane mode can resume when your phone is locked.")
             .setStyle(NotificationCompat.BigTextStyle()
-                .bigText("After the minimum wait, airplane mode can resume while your phone is locked and the screen is off."))
+                .bigText(if (immediate) "Airplane mode can resume when your phone is locked and the screen is off."
+                    else "After the minimum wait, airplane mode can resume while your phone is locked and the screen is off."))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setShowWhen(false).setOnlyAlertOnce(true).setSilent(true).setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build()

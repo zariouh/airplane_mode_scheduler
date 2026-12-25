@@ -3,6 +3,31 @@ import 'package:airplane_mode_scheduler/services/scheduler_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only Smart accepts zero, old snapshots keep their duration', () {
+    for (final policy in ['manual', 'timed']) {
+      expect(
+        () => SchedulerSnapshot({
+          ...snapshotData,
+          'interruptionPolicy': policy,
+          'interruptionDelay': 0,
+        }),
+        throwsFormatException,
+      );
+    }
+    final legacy = SchedulerSnapshot({
+      ...snapshotData,
+      'interruptionDelay': 60,
+    });
+    expect(legacy.waitFor(InterruptionPolicy.smart), 60);
+    final smart = SchedulerSnapshot({
+      ...snapshotData,
+      'interruptionPolicy': 'smart',
+      'interruptionDelay': 0,
+      'positiveDelay': 10,
+    });
+    expect(smart.waitFor(InterruptionPolicy.timed), 10);
+    expect(smart.waitFor(InterruptionPolicy.smart), 0);
+  });
   test(
     'missing or malformed resume preferences cannot impersonate manual mode',
     () {
