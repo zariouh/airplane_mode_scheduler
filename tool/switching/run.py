@@ -1,4 +1,4 @@
-"""Android alarm trial. No adb root or settings-value injection. Host simulates only the external OFF interruption."""
+"""Android alarm trial. No adb root or settings-value injection. Host simulates manual Quick Settings changes only."""
 from trial import *
 
 
@@ -87,6 +87,44 @@ def immediate_offline():
     time.sleep(10)
     radio("assistant ended", 0)
 
+def wifi_schedule():
+    # Real recurring rule, selected provider and original OFF alarms on a locked AVD.
+    # Host simulates manual changes. App must issue both Wi-Fi ONs and the final OFF.
+    act("wifiSchedule")
+    deadline = int(re.findall(r"wifiDeadline=(\d+)", sh("logcat -d -s GoLab:I"))[-1])
+    def check_wifi(label, state):
+        status = sh("cmd wifi status | head -1")
+        log(label, status)
+        assert "Wifi is "+state in status, status
+    time.sleep(13)
+    radio("Wi-Fi schedule start",1)
+    check_wifi("explicit start","enabled")
+    sh("svc wifi disable")
+    time.sleep(4)
+    act("snapshot")
+    time.sleep(2)
+    check_wifi("manual change respected","disabled")
+    log("manual pause",sh("cmd connectivity airplane-mode disable"))
+    time.sleep(6)
+    radio("paused",0)
+    act("snapshot")
+    check_wifi("no end action on pause","disabled")
+    log("manual external resume",sh("cmd connectivity airplane-mode enable"))
+    time.sleep(13)
+    radio("external resume",1)
+    check_wifi("resume choice","enabled")
+    remaining = deadline-int(sh("date +%s"))
+    assert 0 < remaining < 110
+    time.sleep(remaining+13)
+    xml=sh("run-as "+pkg+" cat shared_prefs/native_scheduler.xml")
+    trace=ET.fromstring(xml).findtext("string[@name='boundedDiagnosticTrace']", "")
+    log("Wi-Fi decisions",[line for line in trace.splitlines() if "Wi-Fi phase=" in line])
+    radio("scheduled OFF with Wi-Fi",0)
+    check_wifi("explicit end","disabled")
+    for phase in ("start/resume","end"):
+        events=[line for line in trace.splitlines() if "Wi-Fi phase="+phase in line]
+        assert len(events)==(1 if phase=="end" else 2) and all("result=confirmed" in e for e in events),events
+
 def test(method):
     act(method)
     if method=='nightzuku':
@@ -119,6 +157,8 @@ def test(method):
     assert 'restorationOwned=false' in sh('logcat -d -s GoLab:I | tail -1')
     if method=='assistant':
         immediate_offline()
+    if method=="nightzuku":
+        wifi_schedule()
     sh('input keyevent WAKEUP; wm dismiss-keyguard')
     if method=='assistant':
         log("simulate role removal",sh('cmd role remove-role-holder --user 0 android.app.role.ASSISTANT '+pkg))

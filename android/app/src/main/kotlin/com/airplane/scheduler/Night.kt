@@ -80,7 +80,7 @@ internal object Night {
         Shizuku.addRequestPermissionResultListener { _, _ -> refresh() }
     }
 
-    fun switch(c: Context, request: SwitchRequest): Operation? {
+    fun switch(c: Context, request: SwitchRequest, wifi: Boolean = false): Operation? {
         val attached = CountDownLatch(1)
         val listener = Shizuku.OnBinderReceivedListener { attached.countDown() }
         Shizuku.addBinderReceivedListenerSticky(listener)
@@ -91,7 +91,8 @@ internal object Night {
         }
         val server = Shizuku.getBinder()
         val args = Shizuku.UserServiceArgs(ComponentName(c, NightSwitch::class.java))
-            .daemon(false).processNameSuffix("switch").version(1)
+            .daemon(false).processNameSuffix(if (wifi) "wifi" else "switch").version(1)
+        if (wifi) args.tag("com.airplane.scheduler.wifi")
         val pending = ArrayBlockingQueue<IBinder>(1)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) { pending.offer(service) }
@@ -109,7 +110,7 @@ internal object Night {
                 request.authorize()?.let { return it }
                 check(!request.expired())
                 request.dispatched()
-                check(service.transact(if (request.target) 1 else 2, data, reply, 0))
+                check(service.transact((if (request.target) 1 else 2) + (if (wifi) 2 else 0), data, reply, 0))
                 reply.readException()
                 check(reply.readInt() == 2000 && reply.readInt() == 0)
             } finally {

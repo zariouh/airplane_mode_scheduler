@@ -188,6 +188,20 @@ internal class ScheduleNotifications(private val context: Context, private val p
         if (newInterruption) prefs.edit().putString("lastNoticeInterruption", model.pause).apply()
     }
 
+    fun wifiResult(target: Boolean, success: Boolean) = safely("Wi-Fi") {
+        if (success || !preferences.enabled(NoticeChannel.PROBLEMS)) {
+            cancel(WIFI_ID)
+            return@safely
+        }
+        val message = Message("Check Wi-Fi", "Couldn’t confirm Wi-Fi turned ${if (target) "on" else "off"}.")
+        val settings = settingsIntent(WIFI_ID, Intent(Settings.ACTION_WIFI_SETTINGS))
+        val timeout = 300_000L
+        publish(WIFI_ID, NoticeChannel.PROBLEMS, "wifi/${android.os.SystemClock.elapsedRealtime()}", "wifi", timeout) {
+            builder(NoticeChannel.PROBLEMS, message).setContentIntent(settings)
+                .addAction(0, "Open Wi-Fi settings", settings).setAutoCancel(true).setTimeoutAfter(timeout).build()
+        }
+    }
+
     private fun showProblem(problem: NotificationProblem?, state: SessionState, episode: String?,
         now: Instant, end: Instant?) {
         val previous = prefs.getString("noticeProblemFamily", null)
@@ -395,6 +409,7 @@ internal class ScheduleNotifications(private val context: Context, private val p
     }
 
     companion object {
+        private const val WIFI_ID = 35
         const val SESSION_ID = 32
         const val UPDATE_ID = 1
         const val PROBLEM_ID = 33

@@ -18,6 +18,16 @@ class Lab : BroadcastReceiver() {
             pending.finish()
         }
         when(val op = i.getStringExtra("op")) {
+            "wifiSchedule" -> {
+                val now = java.time.ZonedDateTime.now()
+                val end = now.plusSeconds(120).truncatedTo(java.time.temporal.ChronoUnit.MINUTES)
+                fun clock(t: java.time.ZonedDateTime) = """{"hour":${t.hour},"minute":${t.minute}}"""
+                val fields = SchedulePreset.WIND_DOWN.defaults() + mapOf("id" to "wifi-test",
+                    "enableTime" to clock(now.minusMinutes(1)), "disableTime" to clock(end),
+                    "wifiStart" to "on", "wifiEnd" to "off")
+                Log.i("GoLab", "wifiDeadline=" + end.toEpochSecond())
+                runtime.call("saveSchedule",fields,::result)
+            }
             "immediate" -> runtime.call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0), ::result)
             "start", "extended", "end" -> {
                 val args = when (op) {

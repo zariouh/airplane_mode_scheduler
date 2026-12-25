@@ -146,16 +146,8 @@ void main() {
 
           await tester.tap(find.bySemanticsLabel('Add schedule'));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('Use a preset'));
-          await tester.pumpAndSettle();
-          final preset = find.text('Evening Wind Down');
-          await tester.ensureVisible(preset);
-          await capture('presets');
-          await press(preset, 'preset', release: true);
-          await capture('preview');
-          await press(find.text('Add schedule'), 'confirm');
-          await press(find.text('Cancel'), 'cancel', release: true);
-          expect(find.text('Add Evening Wind Down?'), findsNothing);
+          await tester.ensureVisible(find.text('Wi-Fi'));
+          await capture('wifi');
         });
       }
     }

@@ -116,6 +116,7 @@ class SchedulerSnapshot {
       revision = data['snapshotRevision'] as int?,
       exact = data['exact'] == true,
       root = data['root'] as String,
+      wifiControls = data['wifiControls'] != false,
       method = SwitchingMethod.values.byName(
         data['switchingMethod'] as String? ?? 'root',
       ),
@@ -202,6 +203,7 @@ class SchedulerSnapshot {
   final int? revision;
   final bool exact;
   final String root;
+  final bool wifiControls;
   final SwitchingMethod method;
   final String methodStatus;
   final bool restorationFailed;

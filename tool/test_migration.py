@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'android/app/src/main/kotlin/com/airplane/scheduler/DatabaseHelper.kt').read_text()
 ADD_REVISION = re.search(r'db\.execSQL\("(ALTER TABLE schedules [^"]+)"\)', SOURCE)[1]
+ADD_WIFI = re.findall(r'db\.execSQL\("(ALTER TABLE schedules ADD COLUMN wifi[^"]+)"\)', SOURCE)
 CREATE_HISTORY = re.search(r'"""(CREATE TABLE execution_history .*?)"""', SOURCE, re.S)[1]
 CREATE_SCHEDULES = re.search(r'"""(CREATE TABLE schedules .*?)"""', SOURCE, re.S)[1]
 
@@ -48,9 +49,17 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual(self.db.execute('SELECT * FROM schedules').fetchone(), V1_ROW + ('legacy',))
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM execution_history').fetchone(), (0,))
 
+    def test_v2_preserves_revision_and_defaults(self):
+        self.db.execute(V1_SCHEMA)
+        self.db.execute(ADD_REVISION)
+        self.db.execute("INSERT INTO schedules VALUES (?,?,?,?,?,?,?,?,?,?)", V1_ROW + ('delayed',))
+        for sql in ADD_WIFI: self.db.execute(sql)
+        self.assertEqual(self.db.execute("SELECT * FROM schedules").fetchone(), V1_ROW + ('delayed','system','system'))
+
     def test_migrated_schema_matches_fresh_schema(self):
         self.db.execute(V1_SCHEMA)
         self.db.execute(ADD_REVISION)
+        for sql in ADD_WIFI: self.db.execute(sql)
         migrated = self.db.execute('PRAGMA table_info(schedules)').fetchall()
 
         self.db.execute('DROP TABLE schedules')

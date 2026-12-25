@@ -200,12 +200,25 @@ class ContentObservationIntegrationTest {
         }
         // Second instrumentation invocation starts a new application process.
         if (InstrumentationRegistry.getArguments().getString("reopen") == "true") {
-            verify(call("snapshot"), "smart", 5)
+            verify(call("snapshot"), "smart", 0)
+            verify(call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 5)), "smart", 5)
             DatabaseHelper(context).use { db ->
                 val saved = db.schedules().single()
                 assertEquals("upgrade-schedule", saved["id"])
                 assertEquals(0L, saved["isEnabled"])
                 assertEquals("Evening", saved["name"])
+                assertEquals("system", saved["wifiStart"])
+                assertEquals("system", saved["wifiEnd"])
+                for (start in listOf("system", "on", "off")) for (end in listOf("system", "on", "off")) {
+                    db.save(saved + mapOf("editing" to true, "wifiStart" to start, "wifiEnd" to end), java.time.Instant.now())
+                    val row = db.schedules().single()
+                    assertEquals(start, row["wifiStart"])
+                    assertEquals(end, row["wifiEnd"])
+                    assertEquals(saved["revision"], row["revision"])
+                }
+                val result = (call("snapshot")["schedules"] as List<*>).single() as Map<*, *>
+                assertEquals("off", result["wifiStart"])
+                assertEquals("off", result["wifiEnd"])
             }
             verifyFlutterSummary()
             verify(call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0)), "smart", 0)
@@ -229,6 +242,7 @@ class ContentObservationIntegrationTest {
                 verify(call("snapshot"), mode, minutes)
             }
         }
+        verify(call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0)), "smart", 0)
         assertTrue(call("diagnosticReport")["report"].toString().contains("root switching jobs=0"))
     }
 

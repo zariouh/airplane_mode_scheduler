@@ -1,4 +1,5 @@
 import '../design/glyph.dart';
+import '../models/schedule_model.dart';
 import '../design/theme.dart';
 import 'dialog_heading.dart';
 import 'package:flutter/material.dart';
@@ -24,7 +25,15 @@ class SwitchingMethodRow extends ConsumerWidget {
         options: SwitchingMethod.values,
         selected: snapshot.method,
         label: (method) => method.label,
-        description: (method) => method.description,
+        description: (method) =>
+            method == SwitchingMethod.assistant &&
+                snapshot.schedules.any(
+                  (s) =>
+                      s.wifiStart != WifiChoice.system ||
+                      s.wifiEnd != WifiChoice.system,
+                )
+            ? '${method.description} Saved Wi-Fi choices won’t run.'
+            : method.description,
         experimental: (method) => method != SwitchingMethod.root,
       ),
     );

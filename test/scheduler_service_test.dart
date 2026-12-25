@@ -60,7 +60,29 @@ void main() {
     expect(schedule.isEnabled, isFalse);
     expect(schedule.createdAt, DateTime.parse('2026-04-03T16:00:00'));
     expect(schedule.lastExecuted, DateTime.parse('2026-04-06T22:00:00'));
-    expect(schedule.toMap(), legacySchedule);
+    expect(schedule.toMap(), {
+      ...legacySchedule,
+      'wifiStart': 'system',
+      'wifiEnd': 'system',
+    });
+    for (final start in WifiChoice.values) {
+      for (final end in WifiChoice.values) {
+        final saved = schedule.copyWith(wifiStart: start, wifiEnd: end);
+        expect(Schedule.fromJson(saved.toJson()).toMap(), saved.toMap());
+      }
+    }
+    expect(
+      () => Schedule.fromMap({...legacySchedule, 'wifiStart': 'on'}),
+      throwsFormatException,
+    );
+    expect(
+      () => Schedule.fromMap({
+        ...legacySchedule,
+        'wifiStart': 'on',
+        'wifiEnd': 'invalid',
+      }),
+      throwsFormatException,
+    );
   });
 
   test('desired enabled state is independent from native readiness', () {

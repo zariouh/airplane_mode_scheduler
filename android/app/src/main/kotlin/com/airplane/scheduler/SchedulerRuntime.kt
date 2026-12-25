@@ -46,6 +46,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
     @VisibleForTesting @Volatile
     internal var readPhoneRest = { PhoneRest.read(context) }
     private val notices by lazy { ScheduleNotifications(context, prefs, log = diagnostics::add) }
+    private val wifi by lazy { SessionWifi(context, prefs, mode, alarms, notices, diagnostics::add) }
     private val monitor by lazy { SessionMonitor(context, prefs, log = diagnostics::add) }
     private var foreground = false
     private var opening = false
@@ -297,7 +298,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     diagnostics.add("Selected switching method=${next.wire}")
                     reconcile("switching method")
                 }
-                "saveSchedule" -> edit {
+                "saveSchedule" -> if (db.sameSchedule(args)) {
+                    // No schedule mutation alarm, revision or attempt fence for a Wi-Fi-only edit.
+                    val id = db.save(args, Instant.now())
+                    reconcile("Wi-Fi choices", observationOnly = true) + ("savedId" to id)
+                } else edit {
                     rememberLegacyPresetBeforeEdit(args["id"] as? String)
                     val id = db.save(args, Instant.now())
                     reconcile("schedule edit") + ("savedId" to id)
@@ -962,6 +967,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             "upcomingOccurrences" to timing.upcoming(),
             "occurrenceExceptions" to timing.exceptions(),
             "exact" to exact, "root" to mode.access().name.lowercase(),
+            "wifiControls" to (Build.VERSION.SDK_INT >= 35),
             "switchingMethod" to mode.method.wire, "switchingStatus" to mode.method.status(context),
             "restorationFailed" to (current.owned && (current.command?.phase in setOf(CommandPhase.UNCERTAIN, CommandPhase.STALLED) ||
                 current.retryCount > 0 && current.command == null)),
@@ -1022,6 +1028,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         if (!resumablePause(state, plan, now)) return state
         automaticFence.incrementAndGet()
         saveSession(active)
+        runCatching { wifi.resumed(monitor.window) }.onFailure { diagnostics.add("Wi-Fi resume unavailable") }
         diagnostics.add("External resume confirmed source=$source pause=${monitor.window?.interruption} " +
             "remaining=${monitor.window?.remainingAttempts} submitted=false protectedOff=${plan.nextOff}")
         return active
@@ -1063,6 +1070,8 @@ internal class SchedulerRuntime private constructor(private val context: Context
             }
             configureObserver(startSeparate = monitor.window?.resumeRequest?.let { it.pause != previousPause } == true)
         }.onFailure { diagnostics.add("Observation configuration failed type=${it.javaClass.simpleName}") }
+        if (fresh) runCatching { wifi.reconcile(monitor.window, reconciled, plan, now) }
+            .onFailure { diagnostics.add("Wi-Fi reconciliation unavailable") }
         if (deliver) updateNotices(reconciled, plan, now, fresh)
         return reconciled
     }
@@ -1087,6 +1096,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
         if ((recover || takeOver) && (operation.outcome == Outcome.SUCCESS ||
                 after.command?.purpose == CommandPurpose.RESTORE && operation.pending)) {
             automaticFence.incrementAndGet()
+            runCatching { wifi.abandon() }
             monitor.suppress("explicit recovery or handover", handover = true)
         }
         return reconcile("manual") + ("operation" to operation.wire())
@@ -1278,8 +1288,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
         check(edit.commit()) { "Could not save connectivity ownership" }
         if (establish) runCatching {
             val at = confirmed.startedAt // finish() sets this to actual confirmed completion.
-            val plan = temporaryPlan(db.schedules(), at).plan()
+            val rows = db.schedules()
+            val plan = temporaryPlan(rows, at).plan()
             monitor.confirmed(confirmed.id, plan, at)
+            runCatching { wifi.confirmed(monitor.window, confirmed.id, plan, rows) }
+                .onFailure { diagnostics.add("Wi-Fi start unavailable") }
         }.onFailure { diagnostics.add("Could not persist observation start type=${it.javaClass.simpleName}") }
     }
 

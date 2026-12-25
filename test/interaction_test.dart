@@ -2,7 +2,6 @@ import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:airplane_mode_scheduler/design/theme.dart';
-import 'package:airplane_mode_scheduler/widgets/preset_row.dart';
 import 'package:airplane_mode_scheduler/widgets/product_layout.dart';
 import 'package:airplane_mode_scheduler/widgets/schedule_card.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'appearance_test.dart' show contrast;
 import 'scheduler_service_test.dart' show legacySchedule, snapshotData;
-import 'scheduler_ui_test.dart' show FakeService, openApp, reveal, showPresets;
+import 'scheduler_ui_test.dart' show FakeService, openApp, reveal;
 
 void main() {
   testWidgets('Help & about is one quiet, focusable disclosure', (
@@ -75,9 +74,7 @@ void main() {
     expect(option, findsNothing);
   });
 
-  testWidgets('full Settings rows and preset chevrons align at large text', (
-    tester,
-  ) async {
+  testWidgets('full Settings rows align at large text', (tester) async {
     tester.view.physicalSize = const Size(320, 680);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.65;
@@ -138,35 +135,6 @@ void main() {
         1,
       ),
     );
-    await showPresets(tester);
-    for (final (name, timeRange) in [
-      ('Quick Sleep', '10:00 PM – 7:00 AM'),
-      ('Evening Wind Down', '7:30 PM – 9:30 PM'),
-    ]) {
-      final label = find.text(name);
-      await reveal(tester, label);
-      final target = inkFor(label);
-      final times = find.descendant(of: target, matching: find.text(timeRange));
-      checkArrow(target, Icons.chevron_right);
-      expect(
-        find.ancestor(of: target, matching: find.byType(PresetRow)),
-        findsOneWidget,
-      );
-      expect(
-        tester.getRect(times).top - tester.getRect(label).bottom,
-        Space.xs,
-      );
-      expect(
-        tester.getRect(target).bottom - tester.getRect(times).bottom,
-        Space.row,
-      );
-      expect(tester.getSize(target).height, greaterThanOrEqualTo(Space.touch));
-      expect(find.text('Edit saved schedule'), findsNothing);
-    }
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
@@ -275,7 +243,7 @@ void main() {
   );
 
   testWidgets(
-    'the preset warning stays above confirmation at 320 dp and enlarged text',
+    'Wi-Fi has accessible targets and discard protection at 320 dp and enlarged text',
     (tester) async {
       final font = FontLoader(AppTypography.family)
         ..addFont(rootBundle.load('assets/fonts/Roboto-400.ttf'))
@@ -290,23 +258,18 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await openApp(tester, FakeService());
-      await showPresets(tester);
-      final evening = find.text('Evening Wind Down');
-      await reveal(tester, evening);
-      await tester.tap(evening);
+      await tester.tap(find.bySemanticsLabel('Add schedule'));
       await tester.pumpAndSettle();
-      final warning = find.textContaining(
-        'Airplane mode may turn on right away',
-      );
-      final confirm = find.widgetWithText(FilledButton, 'Add schedule');
-      expect(warning.hitTestable(), findsOneWidget);
-      expect(
-        tester.getBottomLeft(warning).dy,
-        lessThan(tester.getTopLeft(confirm).dy),
-      );
-      await tester.tap(find.text('Cancel'));
+      final off = find.bySemanticsLabel('Wi-Fi, At the end, Off');
+      await tester.drag(find.byType(ListView).last, const Offset(0,-1200)); await tester.pumpAndSettle();
+      await tester.ensureVisible(off);
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.getSize(off).height, greaterThanOrEqualTo(48));
+      await tester.tap(off);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Your changes won’t be saved.'), findsOneWidget);
     },
   );
 
