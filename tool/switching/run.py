@@ -104,6 +104,11 @@ def test(method):
     sleep_until(t+14)
     radio(method+' ON',1)
     sample_memory(method)
+    for op in ("wifiOn","wifiOff"):
+        act(op)
+        time.sleep(4)
+        log(method,op,sh("logcat -d -s GoLab | tail -4"),sh("cmd wifi status | head -1"))
+    log("voice handler",sh("cmd package resolve-activity -c android.intent.category.VOICE -a android.settings.VOICE_CONTROL_WIFI"))
     act('root')
     assert "Finish the current session" in sh('logcat -d -s GoLab:I | tail -2')
     if method=='nightzuku':
@@ -145,6 +150,13 @@ def main():
             traceback.print_exc()
             failed.append(m)
             sh('input keyevent WAKEUP; wm dismiss-keyguard')
+    log("root bootstrap",adb("root"))
+    adb("wait-for-device",timeout=20)
+    assert sh("id -u")=="0"
+    for cmd in ["wifi set-wifi-enabled enabled","connectivity airplane-mode enable","wifi set-wifi-enabled enabled","connectivity airplane-mode disable","connectivity airplane-mode enable","wifi set-wifi-enabled disabled","connectivity airplane-mode disable"]:
+        r=sh("cmd "+cmd)
+        time.sleep(3)
+        log("root",cmd,r[:120],sh("cmd wifi status | head -1; settings get global airplane_mode_on"))
     assert not failed,failed
 try: main()
 finally:
