@@ -1,4 +1,4 @@
-"""Android alarm trial. No adb root, host connectivity switch or settings-value injection."""
+"""Android alarm trial. No adb root or settings-value injection. Host simulates only the external OFF interruption."""
 from trial import *
 
 
@@ -60,6 +60,33 @@ def sample_memory(method):
         else:
             log(method,name,"not resident")
 
+def immediate_offline():
+    # Keep the screen asleep for the entire pause. Only the app can restore ON.
+    sh("svc data disable")
+    time.sleep(2)
+    data = sh("settings get global mobile_data")
+    log("mobile data enabled", data)
+    assert data == "0"
+    act("immediate")
+    act("extended")
+    time.sleep(12)
+    radio("assistant before pause", 1)
+    log("external interruption", sh("cmd connectivity airplane-mode disable"))
+    for _ in range(35):
+        time.sleep(1)
+        xml = sh("run-as "+pkg+" cat shared_prefs/native_scheduler.xml")
+        trace = ET.fromstring(xml).findtext("string[@name='boundedDiagnosticTrace']", "")
+        if "Automatic ON reserved" in trace and sh("settings get global airplane_mode_on") == "1":
+            break
+    log("immediate evidence",trace[-5400:])
+    assert "detail=immediate lock check" in trace and "commandAuthorized=true" in trace
+    assert trace.count("Automatic ON reserved") == 1
+    radio("Smart Resume without mobile data", 1)
+    time.sleep(6)
+    act("end")
+    time.sleep(10)
+    radio("assistant ended", 0)
+
 def test(method):
     act(method)
     if method=='nightzuku':
@@ -90,6 +117,8 @@ def test(method):
     radio(method+' OFF',0)
     act('snapshot')
     assert 'restorationOwned=false' in sh('logcat -d -s GoLab:I | tail -1')
+    if method=='assistant':
+        immediate_offline()
     sh('input keyevent WAKEUP; wm dismiss-keyguard')
     if method=='assistant':
         log("simulate role removal",sh('cmd role remove-role-holder --user 0 android.app.role.ASSISTANT '+pkg))

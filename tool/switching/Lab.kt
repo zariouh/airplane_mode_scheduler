@@ -18,8 +18,13 @@ class Lab : BroadcastReceiver() {
             pending.finish()
         }
         when(val op = i.getStringExtra("op")) {
-            "start" -> {
-                val args = mapOf("action" to "start","minutes" to 1)
+            "immediate" -> runtime.call("interruptionPreferences", mapOf("policy" to "smart", "minutes" to 0), ::result)
+            "start", "extended", "end" -> {
+                val args = when (op) {
+                    "end" -> mapOf("action" to "end")
+                    "extended" -> mapOf("action" to "start", "minutes" to 10)
+                    else -> mapOf("action" to "start", "minutes" to 1)
+                }
                 runtime.call("temporaryPreview",args) { preview ->
                     runtime.call("temporaryApply",args + ("token" to preview["token"]),::result)
                 }

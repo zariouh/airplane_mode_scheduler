@@ -1,4 +1,4 @@
-"""Disposable CI AVDs only. The host never issues an airplane-mode switch."""
+"""Disposable CI AVDs only. The host never enables airplane mode."""
 import os, subprocess as sp, sys, time, re
 import xml.etree.ElementTree as ET
 
