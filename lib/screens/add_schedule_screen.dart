@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design/theme.dart';
 import '../widgets/weekdays.dart';
-import '../widgets/preset_row.dart';
+import '../widgets/wifi_card.dart';
 import '../widgets/dialog_heading.dart';
 import '../design/glyph.dart';
 import '../models/schedule_model.dart';
@@ -27,6 +27,7 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
   TimeOfDay _enableTime = const TimeOfDay(hour: 22, minute: 0);
   TimeOfDay _disableTime = const TimeOfDay(hour: 7, minute: 0);
   List<bool> _selectedDays = [true, true, true, true, true, true, true];
+  WifiChoice _start = WifiChoice.system, _end = WifiChoice.system;
   bool _isLoading = false;
   bool get _isEditing => widget.schedule != null;
 
@@ -34,6 +35,8 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
   void initState() {
     super.initState();
     if (widget.schedule case final schedule?) {
+      _start = schedule.wifiStart;
+      _end = schedule.wifiEnd;
       _nameController.text = schedule.name;
       _descriptionController.text = schedule.description ?? '';
       _enableTime = TimeOfDay(
@@ -58,13 +61,25 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
     super.dispose();
   }
 
-  late final (String, String, TimeOfDay, TimeOfDay, String) _original;
-  (String, String, TimeOfDay, TimeOfDay, String) get _draft => (
+  late final (
+    String,
+    String,
+    TimeOfDay,
+    TimeOfDay,
+    String,
+    WifiChoice,
+    WifiChoice,
+  )
+  _original;
+  (String, String, TimeOfDay, TimeOfDay, String, WifiChoice, WifiChoice)
+  get _draft => (
     _nameController.text,
     _descriptionController.text,
     _enableTime,
     _disableTime,
     _selectedDays.join(),
+    _start,
+    _end,
   );
   bool get _changed => _draft != _original;
 
@@ -90,76 +105,10 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
         false;
   }
 
-  Future<void> _preset() async {
-    final snapshot = ref.read(scheduleProvider).valueOrNull;
-    if (snapshot == null || _isLoading) return;
-    final choice = await showDialog<SchedulePreset>(
-      context: context,
-      builder: (c) => DecisionDialog(
-        title: 'Use a preset',
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final preset in SchedulePreset.values)
-              PresetRow(
-                preset: preset,
-                saved: snapshot.savedPreset(preset),
-                onTap: () => Navigator.pop(c, preset),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || !mounted) return;
-    final saved = snapshot.savedPreset(choice);
-    if (saved?.isEnabled == true) {
-      final id = await Navigator.push<String>(
-        context,
-        MaterialPageRoute(builder: (_) => AddScheduleScreen(schedule: saved)),
-      );
-      if (mounted && id != null && !_changed) Navigator.pop(context, id);
-      return;
-    }
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (_) => PresetPreview(preset: choice, saved: saved),
-    );
-    if (!mounted || confirm != true || !await _canDiscard() || !mounted) return;
-    setState(() => _isLoading = true);
-    try {
-      final notifier = ref.read(scheduleProvider.notifier);
-      final result = saved == null
-          ? await notifier.update('enablePreset', {'presetId': choice.id})
-          : await notifier.update('setEnabled', {
-              'id': saved.id,
-              'enabled': true,
-            });
-      final id = saved?.id ?? result['savedId'] as String? ?? choice.id;
-      if (mounted) Navigator.pop(context, id);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Couldn’t enable the schedule. Check your schedules.',
-            ),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final snapshot = ref.watch(scheduleProvider).valueOrNull;
     final overnight = _disableTime.compareTo(_enableTime) < 0;
     final all = _selectedDays.every((d) => d);
     final empty = !_selectedDays.contains(true);
@@ -195,25 +144,8 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                     ? 'Enter a schedule name.'
                     : null,
               ),
-              if (!_isEditing)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    style: inlineActionStyle,
-                    onPressed: _isLoading ? null : _preset,
-                    child: const Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 5,
-                      children: [
-                        Icon(Glyph.moon, size: 17),
-                        Text('Use a preset'),
-                        Icon(Glyph.chevronRight, size: 16),
-                      ],
-                    ),
-                  ),
-                ),
               Padding(
-                padding: EdgeInsets.only(top: _isEditing ? 24 : 10, bottom: 12),
+                padding: const EdgeInsets.only(top: 20, bottom: 12),
                 child: Semantics(
                   header: true,
                   child: Text('Schedule times', style: AppTypography.section),
@@ -301,7 +233,24 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
                   'Choose at least one start day.',
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
-              const SizedBox(height: 10),
+              WifiCard(
+                start: _start,
+                end: _end,
+                enabled: !_isLoading,
+                method: snapshot?.method,
+                conflict: wifiConflict(
+                  snapshot?.schedules ?? [],
+                  widget.schedule?.id,
+                  _selectedDays,
+                  _enableTime,
+                  _disableTime,
+                  _start,
+                  _end,
+                ),
+                onStart: (value) => setState(() => _start = value),
+                onEnd: (value) => setState(() => _end = value),
+              ),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: _descriptionController,
                 enabled: !_isLoading,
@@ -383,6 +332,8 @@ class _AddScheduleScreenState extends ConsumerState<AddScheduleScreen> {
       final existing = widget.schedule;
       final schedule = Schedule(
         id: existing?.id ?? '',
+        wifiStart: _start,
+        wifiEnd: _end,
         name: _nameController.text.trim(),
         description: _descriptionController.text.trim(),
         enableTime: TimeOfDayInfo(

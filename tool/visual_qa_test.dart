@@ -207,8 +207,6 @@ void main() {
     'stalled',
     'settings-denied',
     'settings-stalled',
-    'quick-tools',
-    'quick-preview',
     'pending',
     'unknown',
     'pending-unknown',
@@ -298,7 +296,6 @@ void main() {
         'handover' || 'small-root' => 'active',
         'settings-denied' => 'denied',
         'settings-stalled' => 'stalled',
-        'quick-tools' || 'quick-preview' => 'multiple',
         _ when name.endsWith('-paused') => 'paused',
         _ when name.endsWith('-active') => 'active',
         _ => name,
@@ -356,23 +353,6 @@ void main() {
           await tester.tap(find.text('Help & about'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Copy diagnostic report'));
-          await tester.pumpAndSettle();
-        }
-      }
-      if (name.startsWith('quick-')) {
-        final quickSleep = find.text('Quick Sleep');
-        if (baseline) {
-          await tester.scrollUntilVisible(quickSleep.hitTestable(), 160);
-        } else {
-          await tester.tap(find.bySemanticsLabel('Add schedule'));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Use a preset'));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(quickSleep);
-        }
-        await tester.pumpAndSettle();
-        if (name == 'quick-preview') {
-          await tester.tap(quickSleep);
           await tester.pumpAndSettle();
         }
       }

@@ -1,6 +1,6 @@
 import 'package:airplane_mode_scheduler/design/glyph.dart';
 import 'dart:async';
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show SemanticsAction, CheckedState;
 
 import 'package:airplane_mode_scheduler/app.dart';
 import 'package:airplane_mode_scheduler/design/appearance.dart';
@@ -33,7 +33,11 @@ void main() {
       await tester.tap(find.text('Old schedule'));
       await tester.pumpAndSettle();
       expect(find.text('Edit schedule'), findsOneWidget);
+      await tester.drag(find.text('Start days'), const Offset(0, -320));
+      await tester.pumpAndSettle();
       expect(find.text('Stored on v1'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, 400));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'New name');
       await tester.pumpAndSettle();
       await tester.pageBack();
@@ -67,6 +71,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(save).onPressed, isNull);
       await tester.tap(find.text('Select all'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).last, const Offset(0, 400));
       await tester.pumpAndSettle();
       expect(find.text('Study'), findsOneWidget);
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
@@ -719,211 +725,85 @@ void main() {
   });
 
   testWidgets(
-    'Quick Sleep previews the switch, cancel does nothing and confirmation adds once',
+    'new schedules default to Android and save independent Wi-Fi choices',
     (tester) async {
       final service = FakeService();
       await openApp(tester, service);
-      await showPresets(tester);
-
-      final quickSleep = find.text('Quick Sleep');
-      await reveal(tester, quickSleep);
-      expect(
-        tester.getTopLeft(quickSleep).dy,
-        greaterThan(tester.getTopLeft(find.text('Use a preset').last).dy),
-      );
-      await tester.tap(quickSleep);
-      await tester.tap(quickSleep, warnIfMissed: false);
+      await tester.tap(find.bySemanticsLabel('Add schedule'));
       await tester.pumpAndSettle();
-      expect(find.text('Add Quick Sleep?'), findsOneWidget);
-      expect(find.textContaining('Airplane mode may turn on'), findsOneWidget);
-      expect(find.text('10:00 PM – 7:00 AM'), findsOneWidget);
-      expect(service.presetCalls, 0);
-      await tester.tap(find.text('Cancel'));
+      expect(find.text('Use a preset'), findsNothing);
+      await tester.enterText(find.byType(TextFormField).first, 'Night');
       await tester.pumpAndSettle();
-      expect(service.presetCalls, 0);
-      await showPresets(tester, editor: true);
-      await tester.tap(quickSleep);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add schedule'));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Use a preset'))
-            .onPressed,
-        isNull,
-      );
-      expect(service.presetCalls, 1);
-      expect(service.requestArguments['enablePreset'], {
-        'presetId': 'quick-sleep',
-      });
-      service.presetRequest.complete({
-        ...snapshotData,
-        'savedId': 'quick-sleep',
-        'statuses': {'quick-sleep': 'unsupported'},
-      });
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Schedule saved. Finish setup to switch automatically.'),
-        findsOneWidget,
-      );
-    },
-  );
-
-  for (final enabled in [true, false]) {
-    testWidgets('Quick Sleep reuses a legacy preset with enabled=$enabled', (
-      tester,
-    ) async {
-      final service = FakeService({
-        ...snapshotData,
-        'root': 'authorized',
-        'exact': true,
-        'statuses': {'12': enabled ? 'armed' : 'inactive'},
-        'presetScheduleIds': {'quick-sleep': '12'},
-        'schedules': [
-          {
-            ...legacySchedule,
-            'id': '12',
-            'name': 'My evening quiet time',
-            'description':
-                'Automatically enable airplane mode at bedtime and disable at wake time',
-            'enableTime': '{"hour":21,"minute":15}',
-            'isEnabled': enabled ? 1 : 0,
-          },
-        ],
-      });
-      await openApp(tester, service);
-      await showPresets(tester);
-      await reveal(tester, find.text('Quick Sleep'));
-      expect(
-        find.text('Enable saved schedule'),
-        enabled ? findsNothing : findsOneWidget,
-      );
-      expect(find.text('Edit saved schedule'), findsNothing);
-      await tester.tap(find.text('Quick Sleep'));
-      await tester.pumpAndSettle();
-      if (enabled) {
-        expect(find.text('Edit schedule'), findsOneWidget);
-        expect(find.text('9:15 PM'), findsOneWidget);
-        expect(service.requests, ['snapshot']);
-      } else {
-        expect(find.text('Enable Quick Sleep?'), findsOneWidget);
-        expect(find.text('9:15 PM – 7:00 AM'), findsOneWidget);
+      for (final label in ['At start or resume', 'At the end']) {
+        final control = find.bySemanticsLabel('Wi-Fi, $label, Android default');
+        await tester.ensureVisible(control);
         expect(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Mon'),
-          ),
-          findsOneWidget,
+          tester
+              .getSemantics(control)
+              .getSemanticsData()
+              .flagsCollection
+              .isChecked,
+          CheckedState.isTrue,
         );
-        expect(service.requests, ['snapshot']);
-        await tester.tap(find.text('Enable schedule'));
-        await tester.pumpAndSettle();
-        expect(service.requestArguments['setEnabled'], {
-          'id': '12',
-          'enabled': true,
-        });
       }
-      expect(service.presetCalls, 0);
-    });
-  }
-
-  testWidgets(
-    'Evening Wind Down previews a daily same-day interval and creates only after confirmation',
-    (tester) async {
-      final service = FakeService();
-      await openApp(tester, service);
-      await showPresets(tester);
-      final evening = find.text('Evening Wind Down');
-      await reveal(tester, evening);
-      expect(find.text('Quick Sleep'), findsOneWidget);
-      expect(find.text('7:00 PM – 9:00 PM'), findsOneWidget);
-      await tester.tap(evening);
+      await tester.tap(find.bySemanticsLabel('Wi-Fi, At start or resume, On'));
       await tester.pumpAndSettle();
-      final dialog = find.byType(AlertDialog);
-      expect(find.text('Add Evening Wind Down?'), findsOneWidget);
-      expect(
-        find.descendant(of: dialog, matching: find.text('7:00 PM – 9:00 PM')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('Every day')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: dialog, matching: find.text('Ends next day')),
-        findsNothing,
-      );
-      expect(
-        find.textContaining('Airplane mode may turn on right away'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Cancel'));
+      expect(find.textContaining('Android may remember'), findsOneWidget);
+      final off = find.bySemanticsLabel('Wi-Fi, At the end, Off');
+      await tester.ensureVisible(off);
+      await tester.tap(off);
       await tester.pumpAndSettle();
-      expect(service.presetCalls, 0);
-      await showPresets(tester, editor: true);
-      await tester.tap(evening);
+      expect(service.saved, isNull);
+      await tester.tap(find.text('Save schedule'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add schedule'));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Use a preset'))
-            .onPressed,
-        isNull,
-      );
-      expect(service.presetCalls, 1);
-      expect(service.requestArguments['enablePreset'], {
-        'presetId': 'evening-wind-down',
-      });
-      service.presetRequest.complete({
-        ...snapshotData,
-        'savedId': 'evening-wind-down',
-      });
-      await tester.pumpAndSettle();
+      expect(service.saved?['wifiStart'], 'on');
+      expect(service.saved?['wifiEnd'], 'off');
     },
   );
 
   for (final enabled in [true, false]) {
     testWidgets(
-      'Customized Evening Wind Down opens its own saved schedule with enabled=$enabled',
+      'saved presets retain Wi-Fi choices with enabled=$enabled and assistant can reset',
       (tester) async {
         final service = FakeService({
           ...snapshotData,
+          'switchingMethod': 'assistant',
           'schedules': [
             {
               ...legacySchedule,
-              'id': 'evening-wind-down',
-              'name': 'After dinner reading',
-              'enableTime': '{"hour":18,"minute":15}',
-              'disableTime': '{"hour":20,"minute":45}',
+              'id': 'quick-sleep',
               'isEnabled': enabled ? 1 : 0,
+              'wifiStart': 'on',
+              'wifiEnd': 'off',
             },
           ],
-          'statuses': {'evening-wind-down': enabled ? 'armed' : 'inactive'},
+          'statuses': {'quick-sleep': enabled ? 'armed' : 'inactive'},
         });
         await openApp(tester, service);
-        await showPresets(tester);
-        final evening = find.text('Evening Wind Down');
-        await reveal(tester, evening);
-        expect(find.text('6:15 PM – 8:45 PM'), findsOneWidget);
-        await tester.tap(evening);
+        await reveal(tester, find.text('Old schedule'));
+        await tester.tap(find.text('Old schedule'));
         await tester.pumpAndSettle();
-        if (enabled) {
-          expect(find.text('Edit schedule'), findsOneWidget);
-          expect(find.text('After dinner reading'), findsOneWidget);
-          expect(find.text('6:15 PM'), findsOneWidget);
-          expect(service.requests, ['snapshot']);
-        } else {
-          expect(find.text('Enable Evening Wind Down?'), findsOneWidget);
-          expect(find.text('6:15 PM – 8:45 PM'), findsOneWidget);
-          await tester.tap(find.text('Enable schedule'));
-          await tester.pumpAndSettle();
-          expect(service.requestArguments['setEnabled'], {
-            'id': 'evening-wind-down',
-            'enabled': true,
-          });
-        }
-        expect(service.presetCalls, 0);
+        final target = find.bySemanticsLabel(
+          'Wi-Fi, At start or resume, Android default',
+        );
+        await tester.ensureVisible(target);
+        expect(
+          tester
+              .getSemantics(
+                find.bySemanticsLabel('Wi-Fi, At start or resume, On'),
+              )
+              .getSemanticsData()
+              .flagsCollection
+              .isChecked,
+          CheckedState.isTrue,
+        );
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save schedule'));
+        await tester.pumpAndSettle();
+        expect(service.saved?['wifiStart'], 'system');
+        expect(service.saved?['wifiEnd'], 'off');
+        expect(service.saved?['id'], 'quick-sleep');
       },
     );
   }
@@ -1772,14 +1652,4 @@ class _UpdatingService extends FakeService {
     if (failSnapshot) throw StateError('Snapshot unavailable');
     return current;
   }
-}
-
-Future<void> showPresets(WidgetTester tester, {bool editor = false}) async {
-  if (!editor) {
-    expect(find.text('Use a preset'), findsNothing);
-    await tester.tap(find.bySemanticsLabel('Add schedule'));
-    await tester.pumpAndSettle();
-  }
-  await tester.tap(find.text('Use a preset').last);
-  await tester.pumpAndSettle();
 }

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 /// Lucide 0.456.0. Keep glyphs const so release builds can subset the font.
 abstract final class Glyph {
+  static const wifi = IconData(0xe1ae, fontFamily: 'Lucide');
   static const planeLanding = IconData(0xe3d1, fontFamily: 'Lucide');
   static const planeTakeoff = IconData(0xe3d2, fontFamily: 'Lucide');
   static const calendarDays = IconData(0xe2b9, fontFamily: 'Lucide');

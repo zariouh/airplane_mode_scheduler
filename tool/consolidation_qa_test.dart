@@ -156,7 +156,22 @@ void main() {
             await shot('time');
             await back();
           }
+          final wifi = find.bySemanticsLabel('Wi-Fi, At start or resume, On');
+          await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(wifi);
+          await tester.pumpAndSettle();
+          await tester.tap(wifi);
+          await tester.pumpAndSettle();
+          final end = find.bySemanticsLabel('Wi-Fi, At the end, Off');
+          await tester.ensureVisible(end);
+          await tester.pumpAndSettle();
+          await tester.tap(end);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Wi-Fi'));
+          await shot('wifi');
           await back();
+          await tap('Discard');
           await tap('Settings');
           await shot('settings');
           await tap('Appearance');

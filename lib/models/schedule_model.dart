@@ -1,6 +1,27 @@
 import 'dart:convert';
 
+enum WifiChoice {
+  system('Default'),
+  on('On'),
+  off('Off');
+
+  const WifiChoice(this.label);
+  final String label;
+  static WifiChoice read(Map<String, dynamic> row, String key) {
+    // Legacy fixtures have neither field. A partial or unknown pair is invalid.
+    if (!row.containsKey('wifiStart') && !row.containsKey('wifiEnd')) {
+      return system;
+    }
+    return values.singleWhere(
+      (e) => e.name == row[key],
+      orElse: () =>
+          throw const FormatException('Missing or invalid Wi-Fi choice'),
+    );
+  }
+}
+
 class Schedule {
+  final WifiChoice wifiStart, wifiEnd;
   final String id;
   final String name;
   final String? description;
@@ -21,6 +42,8 @@ class Schedule {
     this.isEnabled = true,
     required this.createdAt,
     this.lastExecuted,
+    this.wifiStart = WifiChoice.system,
+    this.wifiEnd = WifiChoice.system,
   });
 
   // Create a copy with modified fields
@@ -34,9 +57,13 @@ class Schedule {
     bool? isEnabled,
     DateTime? createdAt,
     DateTime? lastExecuted,
+    WifiChoice? wifiStart,
+    WifiChoice? wifiEnd,
   }) {
     return Schedule(
       id: id ?? this.id,
+      wifiStart: wifiStart ?? this.wifiStart,
+      wifiEnd: wifiEnd ?? this.wifiEnd,
       name: name ?? this.name,
       description: description ?? this.description,
       enableTime: enableTime ?? this.enableTime,
@@ -52,6 +79,8 @@ class Schedule {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'wifiStart': wifiStart.name,
+      'wifiEnd': wifiEnd.name,
       'name': name,
       'description': description,
       'enableTime': jsonEncode(enableTime.toMap()),
@@ -67,6 +96,8 @@ class Schedule {
   factory Schedule.fromMap(Map<String, dynamic> map) {
     return Schedule(
       id: map['id'] as String,
+      wifiStart: WifiChoice.read(map, 'wifiStart'),
+      wifiEnd: WifiChoice.read(map, 'wifiEnd'),
       name: map['name'] as String,
       description: map['description'] as String?,
       enableTime: TimeOfDayInfo.fromMap(
