@@ -131,6 +131,19 @@ internal class SchedulerRuntime private constructor(private val context: Context
                     @Suppress("DEPRECATION")
                     context.registerReceiver(screenState, filter)
                 }
+                // Close the gap between the initial check and registering this listener.
+                if (liveRequest?.immediate == true && liveRequest.liveOpportunities == 0 &&
+                    PhoneRest.read(context).interactive == false) {
+                    val cycle = screenCycle.get()
+                    val elapsed = SystemClock.elapsedRealtime()
+                    val at = Instant.now()
+                    enqueue("lock at registration", safetyRecovery = false) {
+                        if (listeningForResume && monitor.liveRequest()?.pause == liveRequest.pause) {
+                            screenOffOpportunity(cycle, elapsed, at)
+                        }
+                        emptyMap()
+                    }
+                }
             } else context.unregisterReceiver(screenState)
             listeningForResume = resumeOpportunity
             diagnostics.add("Smart Resume screen-state listener registered=$resumeOpportunity " +
@@ -312,7 +325,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 "stayPaused" -> stayPaused(args["session"] as? String, args["pause"] as? String)
                 "interruptionPreferences" -> {
                     val policy = requireNotNull(ResumePolicy.entries.find { it.wire == args["policy"] })
-                    val minutes = if ("minutes" in args) requireNotNull((args["minutes"] as? Int)?.takeIf { it in ResumePolicy.delays }) else monitor.delay()
+                    val minutes = if ("minutes" in args) requireNotNull((args["minutes"] as? Int)?.takeIf { policy.accepts(it) }) else monitor.delay(policy)
                     if (policy != monitor.policy() || minutes != monitor.delay()) automaticFence.incrementAndGet()
                     monitor.changePolicy(policy, minutes)
                     reconcile("interruption preferences", observationOnly = true)
@@ -629,6 +642,13 @@ internal class SchedulerRuntime private constructor(private val context: Context
         return reconcile("stay paused", observationOnly = true)
     }
 
+    // Evaluate only after the pause is durable and observation has been configured.
+    // The same serialized entry handles an already locked device, including cold delivery.
+    private fun immediateRequest(state: SessionState): ResumeRequest? =
+        monitor.evaluation(opportunistic = false)?.takeIf {
+            it.initialImmediate && state.command == null && !mode.busy()
+        }
+
     private fun reconcile(
         source: String,
         event: AlarmEvent? = null,
@@ -687,6 +707,9 @@ internal class SchedulerRuntime private constructor(private val context: Context
             if (repairTicket != null) diagnostics.add("Detection recovery result setting=${reconciled.observed} " +
                 "armed=${monitor.window?.contentArmed} interruption=${monitor.window?.interruption} " +
                 "protectedOff=${alarms.expectedRecovery(AlarmScheduler.RESTORE)?.at}")
+            immediateRequest(reconciled)?.let {
+                return reconcile("immediate lock check", requestedAuto = it, autoTrigger = ResumeTrigger.OBSERVATION)
+            }
             return emptyMap()
         }
         var readOnly = observationOnly || monitorTick
@@ -696,7 +719,7 @@ internal class SchedulerRuntime private constructor(private val context: Context
             if (!foreground) return emptyMap()
             checkedSetting = mode.observe()
             monitor.sampled(now, checkedSetting, source)
-            opportunisticAuto = monitor.evaluation(opportunistic = true)?.takeIf { it.alarmAt == null }
+            opportunisticAuto = monitor.evaluation(opportunistic = true)?.takeIf { it.alarmAt == null && !it.initialImmediate }
         } else if (observationOnly) checkedSetting = mode.observe()
 
         listenForNight()
@@ -973,6 +996,11 @@ internal class SchedulerRuntime private constructor(private val context: Context
                 else -> "success"
             },
         )
+        // One bounded second pass through the normal authorization and OFF guards.
+        // A settling manual command will instead enter here on completion.
+        if (auto == null) immediateRequest(current)?.let {
+            return reconcile("immediate lock check", requestedAuto = it, autoTrigger = ResumeTrigger.OBSERVATION)
+        }
         lastSnapshot = snapshot
         return if (source == "foreground") snapshot + monitor.resumeSnapshot() else publishSnapshot(snapshot)
     }

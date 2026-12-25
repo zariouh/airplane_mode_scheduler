@@ -83,7 +83,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
       final current = _current;
       if (current == null) return;
       final nextPolicy = policy ?? current.interruptionPolicy;
-      final minutes = delay ?? current.interruptionDelay;
+      final minutes = delay ?? current.waitFor(nextPolicy);
       if (nextPolicy == current.interruptionPolicy &&
           minutes == current.interruptionDelay) {
         return;
@@ -120,8 +120,11 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
       builder: (_) => SettingsPicker<int>(
         title: 'Wait at least',
         selected: snapshot.interruptionDelay,
-        options: interruptionDelays,
-        label: (value) => '$value minutes',
+        options: [
+          if (snapshot.interruptionPolicy == InterruptionPolicy.smart) 0,
+          ...interruptionDelays,
+        ],
+        label: waitLabel,
       ),
     );
     if (mounted && minutes != null) await _change(delay: minutes);
@@ -131,8 +134,9 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
     final mode = await showDialog<SmartResumeFollowUp>(
       context: context,
       builder: (_) => SettingsPicker<SmartResumeFollowUp>(
-        introduction:
-            "What if you're still using your phone when the wait ends?",
+        introduction: snapshot.interruptionDelay == 0
+            ? "What if you're still using your phone when airplane mode turns off?"
+            : "What if you're still using your phone when the wait ends?",
         experimental: (value) => value != SmartResumeFollowUp.standard,
         title: 'Checking again',
         selected: snapshot.smartResumeFollowUp,
@@ -258,7 +262,11 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                   if (policy != InterruptionPolicy.manual) settingsDivider,
                   _choice(
                     title: policy.label,
-                    description: policy.description,
+                    description:
+                        policy == InterruptionPolicy.smart &&
+                            snapshot?.smartImmediate == true
+                        ? 'Can turn back on as soon as your phone is locked and the screen is off.'
+                        : policy.description,
                     selected: policy == snapshot?.interruptionPolicy,
                     onTap: _busy || snapshot == null
                         ? null
@@ -272,13 +280,15 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                   AlignedRow(
                     icon: Glyph.timer,
                     title: 'Wait at least',
-                    subtitle: '${snapshot.interruptionDelay} minutes',
+                    subtitle: waitLabel(snapshot.interruptionDelay),
                     trailing: const Icon(Glyph.chevronRight),
                     padding: settingsRowPadding,
                     onTap: _busy ? null : () => _chooseDelay(snapshot),
                   ),
-                  const _SettingNote(
-                    'The wait starts when Go Airplane notices you turned airplane mode off. Resuming may take longer.',
+                  _SettingNote(
+                    snapshot.interruptionDelay == 0
+                        ? 'There’s no added wait. Android may take time to report a change.'
+                        : 'The wait starts when Go Airplane notices you turned airplane mode off. Resuming may take longer.',
                   ),
                 ],
               ],
@@ -294,7 +304,7 @@ class _AutomaticResumeState extends ConsumerState<AutomaticResumeScreen> {
                   'Airplane mode stays off until you choose Resume now or turn it back on yourself.',
                 )
               else
-                const _Rules(),
+                _Rules(immediate: snapshot?.interruptionDelay == 0),
             ],
           ),
           if (snapshot != null &&
@@ -382,7 +392,8 @@ class _SettingNote extends StatelessWidget {
 }
 
 class _Rules extends StatelessWidget {
-  const _Rules();
+  const _Rules({required this.immediate});
+  final bool immediate;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -422,8 +433,10 @@ class _Rules extends StatelessWidget {
         children: [
           rule(
             Glyph.timer,
-            'New wait after each pause',
-            'Android may take some time to report that airplane mode is off. The wait starts when Go Airplane notices the change.',
+            immediate ? 'After each pause' : 'New wait after each pause',
+            immediate
+                ? 'If your phone is already locked with the screen off, you don’t need to lock it again.'
+                : 'Android may take some time to report that airplane mode is off. The wait starts when Go Airplane notices the change.',
           ),
           const SizedBox(height: 14),
           rule(

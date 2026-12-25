@@ -265,7 +265,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ? null
                   : policy == InterruptionPolicy.manual
                   ? policy.label
-                  : '${policy.label} · ${snapshot!.interruptionDelay} minutes',
+                  : '${policy.label} · ${waitLabel(snapshot!.interruptionDelay)}',
               children: [
                 AlignedRow(
                   icon: Glyph.refreshCw,
@@ -274,7 +274,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     null => null,
                     InterruptionPolicy.manual => policy.label,
                     _ =>
-                      '${policy.label} · Wait at least ${snapshot!.interruptionDelay} minutes',
+                      snapshot!.interruptionDelay == 0
+                          ? 'When locked · Immediately'
+                          : '${policy.label} · Wait at least ${snapshot.interruptionDelay} minutes',
                   },
                   trailing: const Icon(Glyph.chevronRight),
                   padding: settingsRowPadding,

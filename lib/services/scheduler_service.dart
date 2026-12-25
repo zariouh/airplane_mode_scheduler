@@ -24,6 +24,9 @@ enum AirplaneControlAccess {
   unverified,
 }
 
+String waitLabel(int minutes) =>
+    minutes == 0 ? 'Immediately' : '$minutes minutes';
+
 const interruptionDelays = [5, 10, 15, 30, 60];
 
 enum InterruptionPolicy {
@@ -145,7 +148,15 @@ class SchedulerSnapshot {
       interruptionPolicy =
           InterruptionPolicy.read(data['interruptionPolicy']) ??
           (throw const FormatException('Invalid automatic resume policy')),
+      positiveDelay = switch (data['positiveDelay'] ??
+          data['interruptionDelay']) {
+        final int minutes when interruptionDelays.contains(minutes) => minutes,
+        _ => 15,
+      },
+      smartImmediate =
+          data['smartImmediate'] == true || data['interruptionDelay'] == 0,
       interruptionDelay = switch (data['interruptionDelay']) {
+        0 when data['interruptionPolicy'] == 'smart' => 0,
         final int delay when interruptionDelays.contains(delay) => delay,
         _ => throw const FormatException('Invalid automatic resume wait'),
       },
@@ -208,6 +219,10 @@ class SchedulerSnapshot {
   final ObserverReason? observerReason;
   final InterruptionPolicy interruptionPolicy;
   final int interruptionDelay;
+  final int positiveDelay;
+  final bool smartImmediate;
+  int waitFor(InterruptionPolicy policy) =>
+      policy == InterruptionPolicy.smart && smartImmediate ? 0 : positiveDelay;
   final SmartResumeFollowUp smartResumeFollowUp;
   final SmartResumeFollowUp? smartResumeFollowUpEffective;
   final bool smartResumeFollowUpFallback;

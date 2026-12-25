@@ -536,7 +536,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final automatic = snapshot.autoResumePolicy;
     final earliest = snapshot.autoResumeAt;
     final smart = automatic == InterruptionPolicy.smart;
-    final autoStatus = earliest != null && earliest.isAfter(now)
+    final autoStatus = smart && snapshot.interruptionDelay == 0
+        ? 'Waiting for your phone to lock with the screen off. Android may delay the check.'
+        : earliest != null && earliest.isAfter(now)
         ? '${smart ? 'Automatic resume possible after' : 'Automatic resume no earlier than'} ${formatTransition(context, earliest, relative: true)}.'
         : !smart
         ? 'Waiting to resume. Android may delay the check.'
